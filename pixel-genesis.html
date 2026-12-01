@@ -123,7 +123,9 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
   #top{gap:5px;padding:4px 6px}
   #panel{left:8px;right:8px;width:auto;top:auto;bottom:calc(var(--tb,100px) + 14px);max-height:min(52%,calc(100% - var(--th,48px) - var(--tb,100px) - 36px))}
   #mini{display:none}
-  #toasts{top:auto;bottom:calc(var(--tb,100px) + 14px)}
+  #toasts{top:calc(var(--th,48px) + 10px)}
+  .toast{font-size:15px;padding:3px 7px}
+  #paused{display:none}
   .tool{min-width:52px}
 }
 </style>
@@ -136,6 +138,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
   <div class="grp" id="speeds" role="group" aria-label="Simulation speed"></div>
   <div class="grp">
     <button id="bWorld" title="Countries, cultures, history and stats">World</button>
+    <button id="bWars" class="on" title="Allow or forbid wars between countries">Wars: On</button>
     <button id="bBorders" class="on" title="Toggle territory borders">Borders</button>
     <button id="bNames" class="on" title="Toggle place names">Names</button>
     <button id="bNew" title="Create a new world">New World</button>
@@ -288,7 +291,7 @@ tech('shields','Shields',200,['bronze','tanning'],'mil','Shields soften blows',{
 tech('religion','Religion',200,['writing'],'sci','Temples',{birth:.04});
 tech('literature','Literature',250,['writing','language'],'sci','Epics and chronicles',{research:.08});
 tech('warfare','Warfare',240,['bronze','leadership'],'mil','Barracks, metal armor',{hp:4});
-tech('currency','Currency',230,['bronze','writing'],'eco','Coins ease trade',{stock:.15});
+tech('currency','Currency',230,['bronze','writing'],'eco','Countries mint their own money',{stock:.15,wealth:.1});
 tech('codeLaws','Code of Laws',240,['writing','tribalLaw'],'gov','Written laws',{relations:5});
 // --- Iron Age
 tech('math','Mathematics',280,['writing'],'sci','+15% research',{research:.15});
@@ -298,7 +301,7 @@ tech('medicine','Medicine',290,['herbalism','writing'],'sci','Healers lengthen l
 tech('chariots','Chariots',310,['wheel','horseback','bronze'],'mil','Chariot charges',{dmg:1});
 tech('monarchy','Monarchy',320,['codeLaws','leadership'],'gov','Crowned rulers',{hp:3,relations:2});
 tech('astronomy','Astronomy',320,['calendar','math'],'sci','Stars guide scholars',{research:.1});
-tech('trade','Trade',320,['math'],'eco','Markets, better relations',{relations:6});
+tech('trade','Trade',320,['math'],'eco','Markets, better relations',{relations:6,trade:.3});
 tech('roads','Road Building',300,['construction'],'eco','Paved roads',{speed:.08});
 tech('ironPlow','Iron Plow',380,['iron','irrigation'],'eco','Deeper furrows',{farm:.25});
 tech('aqueducts','Aqueducts',400,['construction','math'],'eco','Clean water, aqueducts',{life:2,birth:.05});
@@ -306,7 +309,7 @@ tech('aqueducts','Aqueducts',400,['construction','math'],'eco','Clean water, aqu
 tech('engineering','Engineering',450,['iron','math'],'eco','Defensive towers',{build:.1});
 tech('philosophy','Philosophy',550,['religion','math'],'sci','+25% research',{research:.25});
 tech('cartography','Cartography',400,['sailing','astronomy'],'sci','Maps for settlers',{colony:.2});
-tech('banking','Banking',520,['trade','currency'],'eco','Vaults and loans',{stock:.25});
+tech('banking','Banking',520,['trade','currency'],'eco','Banks pay interest',{stock:.25,wealth:.15});
 tech('democracy','Democracy',620,['philosophy','codeLaws'],'gov','Citizens vote for peace',{relations:10,research:.05});
 tech('theology','Theology',560,['religion','philosophy'],'sci','Faith unites peoples',{birth:.05,relations:5});
 tech('education','Education',620,['philosophy','literature'],'sci','Universities',{research:.12});
@@ -325,15 +328,15 @@ tech('printing','Printing Press',820,['education','guilds'],'sci','Books for eve
 tech('metallurgy','Metallurgy',850,['steel','guilds'],'mil','Better alloys',{dmg:1,ore:.2});
 // --- Renaissance
 tech('gunpowder','Gunpowder',900,['steel','philosophy'],'mil','Muskets');
-tech('navigation','Navigation',820,['compass','optics'],'sci','Ocean voyages',{colony:.2,fish:.15});
+tech('navigation','Navigation',820,['compass','optics'],'sci','Ocean voyages, far trade',{colony:.2,fish:.15,trade:.2});
 tech('physics','Physics',850,['optics','math'],'sci','Laws of motion',{research:.1});
-tech('economics','Economics',1000,['banking','printing'],'eco','Markets understood',{stock:.25,food:.05});
+tech('economics','Economics',1000,['banking','printing'],'eco','Markets understood',{stock:.25,food:.05,wealth:.1});
 tech('chemistry','Chemistry',950,['medicine','physics'],'sci','Compounds and cures',{heal:.3,ore:.1});
 tech('tactics','Military Tactics',1100,['gunpowder','chivalry'],'mil','Drilled formations',{dmg:1,hp:5});
 tech('scimethod','Scientific Method',1200,['physics','printing'],'sci','Experiment and proof',{research:.2});
 tech('anatomy','Anatomy',1150,['medicine','scimethod'],'sci','Surgeons save lives',{life:3,heal:.3});
 tech('nationalism','Nationalism',1250,['monarchy','printing'],'gov','Pride in the nation',{hp:5,relations:-6});
-tech('mercantilism','Mercantilism',1400,['economics','navigation'],'eco','Overseas trade',{stock:.25,relations:5});
+tech('mercantilism','Mercantilism',1400,['economics','navigation'],'eco','Overseas trade',{stock:.25,relations:5,trade:.3});
 tech('rotation','Crop Rotation',1200,['windmills','scimethod'],'eco','Fields never rest',{farm:.25});
 tech('gravity','Theory of Gravity',1300,['scimethod','astronomy'],'sci','Universal laws',{research:.1});
 // --- Industrial Age
@@ -341,7 +344,7 @@ tech('rifling','Rifling',1400,['gunpowder','metallurgy'],'mil','Rifles');
 tech('sanitation','Sanitation',1400,['aqueducts','anatomy'],'eco','Sewers end plagues',{life:3,birth:.05});
 tech('steam','Steam Power',1800,['physics','metallurgy'],'eco','Engines drive industry',{build:.3,ore:.2});
 tech('conscription','Conscription',1800,['nationalism','tactics'],'mil','Every citizen a soldier',{hp:5});
-tech('railroad','Railroad',2200,['steam','roads'],'eco','Trains cross the land',{speed:.15});
+tech('railroad','Railroad',2200,['steam','roads'],'eco','Trains cross the land',{speed:.15,trade:.2});
 tech('industry','Industrialization',2400,['steam','economics'],'eco','Factories',{wood:.3,stone:.3,ore:.3});
 tech('vaccines','Vaccination',2400,['sanitation','chemistry'],'sci','Diseases conquered',{life:4,heal:.5});
 tech('dynamite','Dynamite',2600,['chemistry','rifling'],'mil','Blasting rock',{stone:.4,dmg:1});
@@ -358,13 +361,83 @@ tech('massMedia','Mass Media',4500,['electronics','telegraph'],'gov','News for a
 tech('flight','Flight',5000,['combustion','electronics'],'sci','Wings over the world',{colony:.3,research:.1});
 tech('computers','Computers',6500,['electronics','flight'],'sci','Thinking machines',{research:.4});
 tech('globalization','Globalization',8000,['computers','massMedia','flight'],'gov','One connected world',{relations:20,stock:.5});
+tech('stockMarket','Stock Exchange',1300,['banking','printing'],'eco','Shares make citizens richer',{wealth:.2});
+tech('centralBank','Central Banking',1700,['stockMarket','economics'],'gov','Steadier currency',{stable:.5});
+// --- Atomic Age
+tech('plastics','Plastics',4200,['refrigeration','combustion'],'eco','Cheap durable goods',{stock:.2});
+tech('radio','Radio',4000,['electronics'],'gov','Voices across nations',{relations:5});
+tech('automatics','Automatic Weapons',4600,['ballistics','combustion'],'mil','Machine guns');
+tech('tanks','Armored Vehicles',5200,['automatics','combustion'],'mil','Steel on tracks',{hp:8});
+tech('airpower','Air Power',5600,['flight','ballistics'],'mil','Bombers and fighters',{dmg:2});
+tech('surgery','Modern Surgery',5000,['antibiotics','anatomy'],'sci','Operating theatres',{life:3,heal:.5});
+tech('mechanization','Mechanized Farming',4800,['fertilizer','combustion'],'eco','Tractors and harvesters',{farm:.3});
+tech('assembly','Assembly Line',4600,['industry','electricity'],'eco','Mass production',{build:.3,craft:.3});
+tech('atomTheory','Atomic Theory',4400,['electricity','chemistry'],'sci','The atom revealed',{research:.05});
+tech('fission','Nuclear Fission',6200,['atomTheory','computers'],'sci','Splitting the atom',{ore:.2});
+tech('nuclearPower','Nuclear Power',7000,['fission','assembly'],'eco','Reactors power cities',{build:.2,stone:.2});
+tech('kevlar','Kevlar',6000,['plastics','tactics'],'mil','Kevlar vests');
+tech('suburbs','Suburbs',5200,['railroad','plastics'],'eco','Homes spread out',{cap:.1});
+tech('unions','Labor Unions',4800,['industry','socialContract'],'gov','Fair wages',{wealth:.1,birth:.03});
+tech('publicHealth','Public Health',5400,['vaccines','sanitation'],'eco','Clinics everywhere',{life:2,birth:.04});
+tech('ecology','Ecology',5000,['fertilizer','scimethod'],'sci','Living with nature',{forage:.3,fish:.2});
+tech('radar','Radar',5600,['radio','electronics'],'mil','Towers see further',{tower:5});
+tech('rocketry','Rocketry',6000,['combustion','gravity'],'sci','Rockets reach the sky',{research:.05});
+// --- Information Age
+tech('transistors','Transistors',8000,['computers','atomTheory'],'sci','Tiny switches',{research:.1});
+tech('internet','Internet',10000,['transistors','massMedia'],'gov','A connected world',{relations:10,research:.08,trade:.2});
+tech('satellites','Satellites',9500,['rocketry','transistors'],'sci','Eyes in orbit',{colony:.2});
+tech('spaceflight','Spaceflight',11000,['satellites','rocketry'],'sci','Humans in space, spaceports',{research:.05});
+tech('robotics','Robotics',10500,['transistors','assembly'],'eco','Robot workers',{build:.3,wood:.2,stone:.2,ore:.2});
+tech('genetics','Genetics',10000,['surgery','transistors'],'sci','Reading DNA',{life:4});
+tech('greenRev','Green Revolution',10500,['mechanization','genetics'],'eco','Super crops',{farm:.4});
+tech('lasers','Lasers',11500,['transistors','fission'],'mil','Laser rifles');
+tech('stealth','Stealth',12000,['satellites','airpower'],'mil','Unseen armies',{def:1.5});
+tech('globalFinance','Global Finance',12500,['internet','centralBank'],'eco','Money moves at light speed',{wealth:.2,stable:.2,trade:.3});
+tech('renewables','Renewable Energy',12000,['ecology','nuclearPower'],'eco','Sun and wind power',{build:.2});
+tech('smartphones','Smartphones',12500,['internet','transistors'],'gov','Everyone in touch',{social:.3});
+tech('cloning','Cloning',14000,['genetics','robotics'],'sci','Copies of life',{birth:.05});
+tech('ai','Artificial Intelligence',16000,['robotics','internet'],'sci','Thinking machines help research',{research:.12});
+tech('drones','Drones',16500,['ai','stealth'],'mil','Robot soldiers',{dmg:3});
+tech('nanotech','Nanotechnology',18000,['ai','genetics'],'sci','Machines the size of cells',{heal:1,craft:.3});
+tech('fusion','Fusion Power',19000,['renewables','lasers'],'eco','Star power on earth',{ore:.3,stone:.3});
+tech('powerArmor','Powered Exoskeleton',20000,['nanotech','kevlar'],'mil','Power armor');
+tech('vertFarms','Vertical Farms',19000,['greenRev','robotics'],'eco','Farms in towers',{farm:.3,cap:.1});
+tech('quantum','Quantum Computing',23000,['ai','fusion'],'sci','Impossible calculations',{research:.12});
+tech('longevity','Longevity Therapy',24000,['nanotech','cloning'],'sci','Aging slowed',{life:8});
+// --- Space Age
+tech('moonBase','Lunar Colony',26000,['spaceflight','fusion'],'sci','A home on the moon',{colony:.2});
+tech('plasma','Plasma Weapons',28000,['fusion','lasers'],'mil','Plasma rifles');
+tech('arcologies','Arcologies',27000,['vertFarms','fusion'],'eco','Cities in a single tower',{cap:.2});
+tech('mindLink','Neural Interfaces',30000,['nanotech','ai'],'sci','Mind to machine',{social:.3,research:.05});
+tech('spaceElevator','Space Elevator',32000,['moonBase','nanotech'],'eco','A cable to orbit',{build:.3});
+tech('asteroidMining','Asteroid Mining',34000,['spaceElevator'],'eco','Metals from the sky',{ore:.5,stone:.3});
+tech('terraforming','Terraforming',36000,['asteroidMining','greenRev'],'eco','Shaping worlds',{farm:.3,forage:.3});
+tech('energyShields','Energy Shields',36000,['plasma','fusion'],'mil','Force fields',{def:3});
+tech('worldGov','World Government',38000,['internet','mindLink'],'gov','One voice for all',{relations:25});
+tech('postScarcity','Post-Scarcity Economy',42000,['asteroidMining','quantum','robotics'],'eco','Plenty for everyone',{stock:.5,food:.2,wealth:.3});
+tech('marsColony','Mars Colony',44000,['moonBase','terraforming'],'sci','A second planet',{colony:.3});
+tech('cybernetics','Cybernetics',44000,['powerArmor','mindLink'],'mil','Augmented soldiers',{hp:15});
+tech('climateControl','Climate Control',46000,['terraforming','quantum'],'eco','Weather on demand',{food:.15});
+tech('warpTheory','Warp Theory',50000,['quantum','marsColony'],'sci','Bending space',{research:.08});
+// --- Future Age
+tech('digitalMinds','Digital Consciousness',56000,['mindLink','quantum'],'sci','Minds live forever',{life:10});
+tech('antimatter','Antimatter',60000,['warpTheory','fusion'],'sci','Perfect energy',{ore:.3});
+tech('dysonSwarm','Dyson Swarm',66000,['antimatter','spaceElevator'],'eco','Harvesting the sun',{build:.5});
+tech('warpDrive','Warp Drive',70000,['antimatter','warpTheory'],'sci','Faster than light',{speed:.2});
+tech('starships','Starships',76000,['warpDrive','marsColony'],'sci','Voyages to the stars',{colony:.5});
+tech('galacticTrade','Interstellar Trade',82000,['starships','postScarcity'],'eco','Commerce among the stars',{wealth:.2,trade:.5,relations:10});
+tech('utopia','Utopia',88000,['worldGov','postScarcity','digitalMinds'],'gov','A perfect society',{birth:.1,relations:20});
+tech('singularity','Technological Singularity',96000,['digitalMinds','dysonSwarm','galacticTrade'],'sci','Intelligence explodes',{research:.15});
+tech('transcendence','Transcendence',110000,['singularity','utopia','starships'],'sci','The final discovery');
 const TECH=Object.fromEntries(TECHS.map(t=>[t.id,t]));
 (function computeTechDepth(){const d=t=>t.depth!==undefined?t.depth:(t.depth=t.req.length?1+Math.max(...t.req.map(r=>d(TECH[r]))):0);TECHS.forEach(d);})();
-const ERAS=[[0,'Stone Age'],[2,'Neolithic'],[4,'Bronze Age'],[6,'Classical Era'],[8,'Medieval Era'],[10,'Renaissance'],[11,'Industrial Age'],[13,'Modern Age']];
+/* research cost: early eras as listed, later eras take far longer (a full tree takes roughly 800 years) */
+function techCost(t){return t.cost*TECH_MULT*(t.depth<=9?1:t.depth<=14?1.5:3.0);}
+const ERAS=[[0,'Stone Age'],[2,'Neolithic'],[4,'Bronze Age'],[6,'Classical Era'],[8,'Medieval Era'],[10,'Renaissance'],[11,'Industrial Age'],[13,'Modern Age'],[15,'Atomic Age'],[17,'Information Age'],[20,'Space Age'],[24,'Future Age']];
 function eraOf(depth){let n=ERAS[0][1];for(const [d,name] of ERAS)if(depth>=d)n=name;return n;}
 const FX_LABEL={food:'food',forage:'foraging',farm:'farm yield',fish:'fishing',wood:'wood',stone:'stone',ore:'ore',hide:'hides',research:'research',
   build:'build speed',craft:'crafting',speed:'walking speed',colony:'settling',stock:'storage',cap:'housing',birth:'births',social:'friendship',heal:'healing',
-  life:'lifespan',dmg:'attack',def:'defense',hp:'soldier health',tower:'tower damage',relations:'relations'};
+  life:'lifespan',dmg:'attack',def:'defense',hp:'soldier health',tower:'tower damage',relations:'relations',wealth:'income',stable:'currency stability',trade:'trade volume'};
 function fxText(fx){return Object.entries(fx).map(([k,v])=>{const sign=v<0?'−':'+';const a=Math.abs(v);
   if(k==='life')return `${sign}${a} yrs ${FX_LABEL[k]}`;if(k==='dmg'||k==='def'||k==='hp'||k==='tower'||k==='relations')return `${sign}${a} ${FX_LABEL[k]}`;
   return `${sign}${Math.round(a*100)}% ${FX_LABEL[k]}`;}).join(', ');}
@@ -372,11 +445,12 @@ function recomputeBonus(c){const B={};for(const id of c.techs){const t=TECH[id];
 const NO_BONUS={};
 function bonusOf(cid){const c=cid?G.cultures.get(cid):null;return c&&c.bonus?c.bonus:NO_BONUS;}
 
-const WEAPONS=[{name:'Fists',dmg:0},{name:'Stone Spear',dmg:3},{name:'Bronze Sword',dmg:5},{name:'Iron Sword',dmg:7},{name:'Steel Sword',dmg:9},{name:'Musket',dmg:12,range:3.5},{name:'Rifle',dmg:15,range:4.5}];
+const WEAPONS=[{name:'Fists',dmg:0},{name:'Stone Spear',dmg:3},{name:'Bronze Sword',dmg:5},{name:'Iron Sword',dmg:7},{name:'Steel Sword',dmg:9},{name:'Musket',dmg:12,range:3.5},{name:'Rifle',dmg:15,range:4.5},{name:'Machine Gun',dmg:20,range:5},{name:'Laser Rifle',dmg:28,range:6},{name:'Plasma Rifle',dmg:36,range:6}];
 const rangeOf=u=>WEAPONS[u.weapon].range||.9;
-const ARMORS=[{name:'None',def:0},{name:'Leather',def:1},{name:'Bronze Mail',def:2.2},{name:'Iron Armor',def:3.4},{name:'Steel Plate',def:4.6}];
-const W_COST=[null,{wood:1,stone:1},{wood:1,ore:2},{wood:1,ore:3},{ore:4},{wood:2,ore:4},{wood:2,ore:5}];
-const A_COST=[null,{hide:2},{ore:3},{ore:4},{ore:5}];
+const ARMORS=[{name:'None',def:0},{name:'Leather',def:1},{name:'Bronze Mail',def:2.2},{name:'Iron Armor',def:3.4},{name:'Steel Plate',def:4.6},{name:'Kevlar Vest',def:6.5},{name:'Power Armor',def:9}];
+const W_COST=[null,{wood:1,stone:1},{wood:1,ore:2},{wood:1,ore:3},{ore:4},{wood:2,ore:4},{wood:2,ore:5},{ore:6},{ore:7},{ore:8}];
+const A_COST=[null,{hide:2},{ore:3},{ore:4},{ore:5},{ore:6},{ore:8}];
+const W_PRICE=[0,3,8,12,16,22,30,45,70,100],A_PRICE=[0,4,10,14,20,35,60];
 
 /* ---------------- buildings ---------------- */
 const BUILD={
@@ -397,6 +471,9 @@ const BUILD={
   aqueduct:{name:'Aqueduct', cost:{stone:60},         time:220,tech:'aqueducts'},
   university:{name:'University',cost:{wood:30,stone:50},time:260,tech:'education'},
   factory: {name:'Factory',  cost:{wood:40,stone:60,ore:20},time:300,tech:'industry'},
+  bank:    {name:'Bank',     cost:{wood:20,stone:40},  time:220,tech:'banking'},
+  hospital:{name:'Hospital', cost:{wood:30,stone:50},  time:260,tech:'sanitation'},
+  spaceport:{name:'Spaceport',cost:{stone:120,ore:60},time:500,tech:'spaceflight'},
 };
 const HOUSING=['house','hut','tent'];
 const LEVEL_NAMES=['Camp','Village','Town','City'];
@@ -414,7 +491,7 @@ function resetState(){
 }
 resetState();
 
-const LOUD_KINDS=new Set(['war','peace','country','culture','fall','capture','alliance']);
+const LOUD_KINDS=new Set(['war','peace','country','culture','fall','capture','alliance','tribute','economy']);
 function log(msg,kind,x,y){
   const e={year:G.year,msg,kind:kind||'info',x,y};
   G.log.push(e);
@@ -674,7 +751,8 @@ function flipped(c){const o=makeCanvas(c.width,c.height),x=o.getContext('2d');x.
 /* ---------------- humans ---------------- */
 const SKINS=['#f4cfa6','#e2ad80','#c68a5a','#9a6440','#6b4428'];
 const HAIRS=['#2a1d14','#5a3a1e','#8a5a2a','#dcb452','#a83a1a','#151515'];
-const ARMOR_COL=[null,'#8a5a30','#c88a3a','#9aa2ac','#dfe5ee'];
+const ARMOR_COL=[null,'#8a5a30','#c88a3a','#9aa2ac','#dfe5ee','#5f6b45','#c9d2e3'];
+const GUN_COL={5:'#3a2a1a',6:'#2a2a30',7:'#1a1a1e',8:'#d8dce6',9:'#d8dce6'},GUN_TIP={5:'#c8c8c8',6:'#c8c8c8',7:'#808080',8:'#ff4040',9:'#40e8ff'};
 const BLADE_COL=[null,null,'#d89a4a','#b8c0c8','#eef4ff'];
 const humanCache=new Map();
 function clothOf(u){
@@ -705,9 +783,9 @@ function humanSprite(u,frame){
   if(crown&&!child){rows[0][1]='Y';rows[0][2]='Y';}
   if(wp===1){for(let y=1;y<=5;y++)rows[y][4]='w';rows[0][4]='m';}
   else if(wp>=2&&wp<=4){rows[2][4]='b';rows[3][4]='b';rows[4][4]='h';}
-  else if(wp>=5){for(let y=1;y<=4;y++)rows[y][4]=wp===6?'r':'k';rows[1][4]='m';}
+  else if(wp>=5){for(let y=1;y<=4;y++)rows[y][4]='k';rows[1][4]='t';if(wp>=7)rows[3][3]='k';}
   rows=rows.map(r=>r.join(''));
-  const pal={H:hair,S:skin,C:cloth,P:shadeHex(cloth,.55),B:'#3a2a1e',A:ARMOR_COL[ar]||cloth,Y:'#ffd23a',w:'#7a5a30',m:'#c8c8c8',b:BLADE_COL[wp]||'#ccc',h:'#5a3a1a',k:'#3a2a1a',r:'#2a2a30'};
+  const pal={H:hair,S:skin,C:cloth,P:shadeHex(cloth,.55),B:'#3a2a1e',A:ARMOR_COL[ar]||cloth,Y:'#ffd23a',w:'#7a5a30',m:'#c8c8c8',b:BLADE_COL[wp]||'#ccc',h:'#5a3a1a',k:GUN_COL[wp]||'#3a2a1a',t:GUN_TIP[wp]||'#c8c8c8'};
   c=spriteFrom(rows,pal);if(u.dir<0)c=flipped(c);
   if(humanCache.size>3000)humanCache.clear();
   humanCache.set(key,c);return c;
@@ -767,6 +845,9 @@ const BLD_SPR={
   aqueduct:["........","SSSSSSSS","sBBBBBBs","SSSSSSSS","S.SS.SS.","S.SS.SS.","S.SS.SS.","S.SS.SS."],
   university:["...YY...","..RRRR..",".RRRRRR.","RRRRRRRR","SGSSSSGS","SSSGGSSS","SGSDDSGS","SSSDDSSS"],
   factory:[".K....K.",".K....K.",".s....s.","sRsRsRs.","SSSSSSSS","SGSGSGSS","SSSSDDSS","sSSSDDSs"],
+  bank:["..YYYY..",".RRRRRR.","RRRRRRRR","SSSSSSSS","S.S.S.SS","S.S.S.SS","SSSDDSSS","SSSDDSSS"],
+  hospital:["........","..XXXX..",".XXXXXX.","XXXQQXXX","XXQQQQXX","XXXQQXXX","XGXDDXGX","XXXDDXXX"],
+  spaceport:["....X...","...XXX..","...XRX..","...XXX..","..XXXXX.","..XRXRX.",".SSSSSSS","SSKSSSKS","SSSSSSSS"],
   scaffold:["........","W......W","WWWWWWWW","W.w..w.W","W..ww..W","WWWWWWWW","W.w..w.W","W......W"],
 };
 const bldCache=new Map();
@@ -775,7 +856,7 @@ function buildingSprite(type,roof,flag,frame){
   let c=bldCache.get(key);if(c)return c;
   let rows=type==='farmR'?BLD_SPR.farm:BLD_SPR[type];if(type==='campfire')rows=rows[frame||0];
   const pal={R:roof,r:shadeHex(roof,.7),W:'#8a5a30',w:'#6a4220',S:'#a8a39a',s:'#7e7a72',D:'#3a2614',G:'#ffd86a',F:flag,P:'#5a4a3a',
-    B:'#5fa0d8',T:'#c9a24a',L:'#c8a070',l:'#a07850',Y:'#ffd23a',K:'#2a2a2a',E:'#ff8a2a',e:'#ffe14a',C:'#7cc23a',c:'#4f8f2a',o:'#7a5634',X:'#f4f0e8'};
+    B:'#5fa0d8',T:'#c9a24a',L:'#c8a070',l:'#a07850',Y:'#ffd23a',K:'#2a2a2a',E:'#ff8a2a',e:'#ffe14a',C:'#7cc23a',c:'#4f8f2a',o:'#7a5634',X:'#f4f0e8',Q:'#e03030'};
   if(type==='farmR'){pal.C='#ecc443';pal.c='#c49a2e';}
   c=spriteFrom(rows,pal);
   if(bldCache.size>800)bldCache.clear();
@@ -936,7 +1017,7 @@ function initHuman(u,o){
   u.job='idle';u.carry=null;u.weapon=0;u.armor=0;u.spouse=0;u.spouses=[];u.friends={};u.trait=pick(TRAITS);
   u.lonely=randi(0,250);u.kills=0;u.childCd=0;u.spawnT=G.tick;u.migr=null;u.joined=G.year;u.soldier=false;
   u.warTarget=0;u.badV=[];u.homeFail=0;u.birthPlace=o.birthPlace||'';
-  u.bSpd=1;u.bDmg=0;u.bDef=0;u.bHeal=1;
+  u.bSpd=1;u.bDmg=0;u.bDef=0;u.bHeal=1;u.money=o.age===0?0:rand(4,20);u.cur=0;u.estate=0;
   if(o.age===0&&c&&c.bonus&&c.bonus.life)u.maxAge+=c.bonus.life*rand(.6,1);
   G.people.set(u.id,u);
 }
@@ -1214,7 +1295,7 @@ function humanThink(u){
   if(u.village&&!v){u.village=0;u.job='idle';u.soldier=false;}
   if(u.migr){u.task={type:'migrate'};return;}
   if(u.food<45){
-    if(v&&v.stock.food>=1&&(u.age<14||inVillage(u,v))){v.stock.food-=1;u.food=Math.min(100,u.food+55);}
+    if(v&&v.stock.food>=1&&(u.age<14||inVillage(u,v))){eatFromStock(u,v);}
     else if(v&&v.stock.food>=1&&dist(u.x,u.y,v.x,v.y)<60){u.task={type:'gohome'};return;}
     else if(startForage(u,true))return;
   }
@@ -1344,7 +1425,8 @@ function finishGather(u,t){
   }
 }
 function resMult(u,v,res){return 1+(bonusOf(u.culture)[res]||0)+(v&&v.hasFactory?.25:0);}
-function deposit(v,carry){
+function deposit(v,carry,u){
+  if(u)earn(u,v,carry.n*PRICE[carry.t]+(carry.hide||0)*PRICE.hide);
   const cap=carry.t==='food'?v.foodCap:v.stockCap;
   v.stock[carry.t]=Math.min(cap,(v.stock[carry.t]||0)+carry.n);
   if(carry.hide)v.stock.hide=Math.min(v.stockCap,v.stock.hide+carry.hide);
@@ -1356,8 +1438,10 @@ function hasUpgrade(u,v){
 }
 function takeUpgrades(u,v){
   if(u.age<16||u.age>=65)return;
-  for(let t=WEAPONS.length-1;t>u.weapon;t--)if(v.arm.w[t]>0){v.arm.w[t]--;u.weapon=t;break;}
-  for(let t=ARMORS.length-1;t>u.armor;t--)if(v.arm.a[t]>0){v.arm.a[t]--;u.armor=t;break;}
+  /* soldiers are equipped by the state; everyone else buys gear they can afford */
+  const buy=price=>{if(u.soldier)return true;syncMoney(u);const local=price/rateOf(u.cur);if(u.money<local)return false;u.money-=local;const k=G.countries.get(countryOf(u));if(k&&k.alive)treasuryAdd(k,price);return true;};
+  for(let t=WEAPONS.length-1;t>u.weapon;t--)if(v.arm.w[t]>0){if(buy(W_PRICE[t]||0)){v.arm.w[t]--;u.weapon=t;}break;}
+  for(let t=ARMORS.length-1;t>u.armor;t--)if(v.arm.a[t]>0){if(buy(A_PRICE[t]||0)){v.arm.a[t]--;u.armor=t;}break;}
 }
 
 /* ---------------- soldiers ---------------- */
@@ -1506,9 +1590,9 @@ function runHumanTask(u){
       if(r==='fail'){u.carry=null;if(++u.homeFail>4)leaveVillage(u);endTask(u);return;}
       if(r==='arrived'){
         u.homeFail=0;
-        if(u.carry){deposit(v,u.carry);u.carry=null;}
+        if(u.carry){deposit(v,u.carry,u);u.carry=null;}
         takeUpgrades(u,v);
-        if(u.food<65&&v.stock.food>=1){v.stock.food-=1;u.food=Math.min(100,u.food+55);}
+        if(u.food<65&&v.stock.food>=1)eatFromStock(u,v);
         endTask(u);
       }
       return;
@@ -1655,13 +1739,13 @@ function researchTick(c,ticks){
   let rate=.05;
   for(const v of G.villages.values()){
     if(!v.alive||v.culture!==c.id)continue;
-    rate+=v.adults*.012+(v.hasLibrary?.1:0)+(v.hasTemple?.04:0)+(v.hasMarket?.03:0)+(v.hasUniversity?.25:0);
+    rate+=v.adults*.012+(v.hasLibrary?.1:0)+(v.hasTemple?.04:0)+(v.hasMarket?.03:0)+(v.hasUniversity?.25:0)+(v.hasSpaceport?.5:0);
   }
   rate*=c.sci*(1+(c.bonus.research||0));
   c.rate=rate;
   c.progress+=rate*ticks;
   const t=TECH[c.research];
-  if(c.progress>=t.cost*TECH_MULT){
+  if(c.progress>=techCost(t)){
     c.progress=0;c.techs.add(t.id);recomputeBonus(c);
     const v=[...G.villages.values()].find(v=>v.alive&&v.culture===c.id);
     log(`The ${c.name} discovered ${t.name}!`,'tech',v?v.x:undefined,v?v.y:undefined);
@@ -1742,6 +1826,7 @@ function refreshVillageFlags(v){
   const done=t=>v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type===t;});
   v.hasLibrary=done('library');v.hasTemple=done('temple');v.hasMarket=done('market');v.hasBarracks=done('barracks');
   v.hasUniversity=done('university');v.hasAqueduct=done('aqueduct');v.hasFactory=done('factory');
+  v.hasBank=done('bank');v.hasHospital=done('hospital');v.hasSpaceport=done('spaceport');
 }
 function abandonVillage(v,how){
   if(!v.alive)return;
@@ -1818,6 +1903,9 @@ function planBuilding(v,c){
       ['aqueduct',()=>v.level>=2&&!countB(v,'aqueduct')],
       ['university',()=>v.level>=2&&!countB(v,'university')],
       ['factory',()=>v.level>=2&&!countB(v,'factory')],
+      ['bank',()=>v.level>=2&&!countB(v,'bank')],
+      ['hospital',()=>v.level>=2&&!countB(v,'hospital')],
+      ['spaceport',()=>{if(v.level<3||countB(v,'spaceport'))return false;const k=G.countries.get(v.country);return !!(k&&k.capital===v.id);}],
       ['castle',()=>{if(v.level<2||countB(v,'castle'))return false;const k=G.countries.get(v.country);return !!(k&&k.capital===v.id);}],
     ];
     for(const [t,cond] of specials){
@@ -1862,10 +1950,10 @@ function placeBuilding(v,type){
   return true;
 }
 function bestWeapon(v,c){const sm=v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='smithy';});
-  if(sm){if(has(c,'rifling'))return 6;if(has(c,'gunpowder'))return 5;if(has(c,'steel'))return 4;if(has(c,'iron'))return 3;if(has(c,'bronze'))return 2;}
+  if(sm){if(has(c,'plasma'))return 9;if(has(c,'lasers'))return 8;if(has(c,'automatics'))return 7;if(has(c,'rifling'))return 6;if(has(c,'gunpowder'))return 5;if(has(c,'steel'))return 4;if(has(c,'iron'))return 3;if(has(c,'bronze'))return 2;}
   return has(c,'tools')?1:0;}
 function bestArmor(v,c){const sm=v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='smithy';});
-  if(sm&&has(c,'warfare')){if(has(c,'steel'))return 4;if(has(c,'iron'))return 3;return 2;}
+  if(sm&&has(c,'warfare')){if(has(c,'powerArmor'))return 6;if(has(c,'kevlar'))return 5;if(has(c,'steel'))return 4;if(has(c,'iron'))return 3;return 2;}
   return has(c,'hunting')?1:0;}
 function computeCraftNeed(v,c){
   v.craftNeed=null;
@@ -2004,7 +2092,7 @@ function createCountry(v,quiet){
   const gov=pick(GOV_TYPES).t;
   const k={id:G.ids.k++,name:countryName(c?c.lang:GENERIC_LANG,gov),gov,color:pickColor(usedColors(G.countries)),culture:v.culture,
     capital:v.id,ruler:v.leader,founded:G.year,rel:new Map(),wars:new Map(),truce:new Map(),allies:new Set(),alive:true,pop:0,vcount:1,fell:0};
-  G.countries.set(k.id,k);v.country=k.id;
+  G.countries.set(k.id,k);v.country=k.id;initCountryEconomy(k);
   const r=G.people.get(v.leader);
   if(r&&!r.dead)G.rulers.add(r.id);else k.ruler=0;
   for(const o of G.villages.values())if(o.alive&&!o.country&&o.culture===v.culture&&o!==v&&dist(o.x,o.y,v.x,v.y)<40){o.country=k.id;}
@@ -2047,23 +2135,32 @@ function captureVillage(v,nk){
   addFx('sword',v.x+.5,v.y-1);
   G.ovDirty=true;G.territoryDirty=true;
   if(old){
-    const left=[...G.villages.values()].some(o=>o.alive&&o.country===old.id);
-    if(!left)fallCountry(old,nk);
-    else if(old.capital===v.id)relocateCapital(old);
+    const war=nk.wars.get(old.id);if(war){war.caps=war.caps||{};war.caps[nk.id]=(war.caps[nk.id]||0)+1;}
+    if(old.cur)old.cur.rate*=.93;
+    const left=[...G.villages.values()].filter(o=>o.alive&&o.country===old.id);
+    if(!left.length)fallCountry(old,nk);
+    else if(old.capital===v.id){
+      /* losing the capital may end the country: it surrenders as a tributary or is swallowed whole */
+      const oldPop=left.reduce((a,o)=>a+o.pop,0);
+      if(oldPop<nk.pop*.6&&old.stance!=='peaceful'||oldPop<nk.pop*.4){
+        if(chance(.5))annexCountry(old,nk,'conquered and annexed');
+        else{relocateCapital(old);makeTruceRaw(old,nk);makeTributary(old,nk,'surrendered and became');}
+      }else relocateCapital(old);
+    }
   }
 }
 function relocateCapital(k){
   let best=null;for(const o of G.villages.values())if(o.alive&&o.country===k.id&&(!best||o.pop>best.pop))best=o;
   if(best){k.capital=best.id;}
 }
-function fallCountry(k,by){
+function fallCountry(k,by,quiet){
   if(!k.alive)return;
-  k.alive=false;k.fell=G.year;
-  for(const o of G.countries.values()){o.rel.delete(k.id);o.wars.delete(k.id);o.truce.delete(k.id);o.allies.delete(k.id);}
+  k.alive=false;k.fell=G.year;k.overlord=0;
+  for(const o of G.countries.values()){o.rel.delete(k.id);o.wars.delete(k.id);o.truce.delete(k.id);o.allies.delete(k.id);if(o.overlord===k.id)o.overlord=0;}
   k.wars.clear();k.allies.clear();
   G.rulers.delete(k.ruler);
   for(const v of G.villages.values())if(v.country===k.id)v.country=0;
-  log(by?`The ${k.name} has fallen to the ${by.name}!`:`The ${k.name} has collapsed`,'fall');
+  if(!quiet)log(by?`The ${k.name} has fallen to the ${by.name}!`:`The ${k.name} has collapsed`,'fall');
   G.ovDirty=true;G.territoryDirty=true;
 }
 function succession(k,old){
@@ -2085,7 +2182,7 @@ function onHumanDeath(u,killer){
   const s=G.people.get(u.spouse);if(s&&!s.dead&&s.spouse===u.id)s.spouse=0;
   if(killer&&killer.sp==='human'){
     const ck=countryOf(killer),cu=countryOf(u);
-    if(ck&&cu){const k=G.countries.get(ck);const war=k&&k.wars.get(cu);if(war)war.cas++;}
+    if(ck&&cu){const k=G.countries.get(ck);const war=k&&k.wars.get(cu);if(war){war.cas++;war.kills=war.kills||{};war.kills[ck]=(war.kills[ck]||0)+1;}}
   }
   if(G.rulers.has(u.id)){
     for(const k of G.countries.values())if(k.alive&&k.ruler===u.id){
@@ -2096,6 +2193,7 @@ function onHumanDeath(u,killer){
   }
   if(u.task&&u.task.res)resv[u.task.tile]=0;
   u.carry=null;
+  inherit(u);
 }
 function countryContact(a,b){
   let md=1e9;
@@ -2104,19 +2202,30 @@ function countryContact(a,b){
   return md;
 }
 function declareWar(a,b){
-  const war={start:G.year,cas:0,att:a.id};
+  if(a===b||!a.alive||!b.alive||a.wars.has(b.id))return;
+  if(a.overlord===b.id)a.overlord=0;
+  if(b.overlord===a.id)b.overlord=0;
+  const war={start:G.year,cas:0,att:a.id,kills:{},caps:{}};
   a.wars.set(b.id,war);b.wars.set(a.id,war);
   a.allies.delete(b.id);b.allies.delete(a.id);
   a.rel.set(b.id,Math.min(a.rel.get(b.id)||0,-60));b.rel.set(a.id,a.rel.get(b.id));
   log(`⚔ The ${a.name} declared war on the ${b.name}!`,'war');
   for(const id of b.allies){const x=G.countries.get(id);if(!x||!x.alive||x===a||x.wars.has(a.id)||x.allies.has(a.id)||(x.truce.get(a.id)||0)>G.year)continue;
-    if(chance(.55)){const w2={start:G.year,cas:0,att:x.id};x.wars.set(a.id,w2);a.wars.set(x.id,w2);log(`The ${x.name} joined the war to defend its ally, the ${b.name}`,'war');}}
+    if(chance(.55)){const w2={start:G.year,cas:0,att:x.id,kills:{},caps:{}};x.wars.set(a.id,w2);a.wars.set(x.id,w2);log(`The ${x.name} joined the war to defend its ally, the ${b.name}`,'war');}}
+  /* tributary states fight alongside their overlords */
+  for(const [side,foe] of [[a,b],[b,a]])for(const x of G.countries.values()){
+    if(!x.alive||x.overlord!==side.id||x===foe||x.wars.has(foe.id))continue;
+    const w3={start:G.year,cas:0,att:x.id,kills:{},caps:{}};x.wars.set(foe.id,w3);foe.wars.set(x.id,w3);
+  }
 }
-function makeTruce(a,b){
+function makeTruceRaw(a,b){a.wars.delete(b.id);b.wars.delete(a.id);}
+function makeTruce(a,b,terms){
+  const war=a.wars.get(b.id);
   a.wars.delete(b.id);b.wars.delete(a.id);
   const until=G.year+randi(8,15);a.truce.set(b.id,until);b.truce.set(a.id,until);
   a.rel.set(b.id,-10);b.rel.set(a.id,-10);
   log(`🕊 The ${a.name} and the ${b.name} signed a truce`,'peace');
+  if(terms&&war)peaceTerms(a,b,war);
 }
 function relLabel(r){return r>=60?'Friendly':r>=20?'Cordial':r>-20?'Neutral':r>-50?'Tense':'Hostile';}
 function diplomacy(a,b){
@@ -2126,21 +2235,31 @@ function diplomacy(a,b){
   const war=a.wars.get(b.id);
   if(md>90&&!war){rel*=.9;a.rel.set(b.id,rel);b.rel.set(a.id,rel);return;}
   const border=md<8;
-  let target=(a.culture===b.culture?18:-10)+(border?-22:0)+(md<30?-12:0)-(ca.aggr+cb.aggr)*18+(a.allies.has(b.id)?25:0)+(war?-70:0);
+  const vassalPair=a.overlord===b.id||b.overlord===a.id;
+  let target=(vassalPair?12:0)+(a.culture===b.culture?18:-10)+(border?-22:0)+(md<30?-12:0)-(ca.aggr+cb.aggr)*18+(a.allies.has(b.id)?25:0)+(war?-70:0);
   if(hasAnyMarket(a)&&hasAnyMarket(b))target+=18;
-  target+=((bonusOf(a.culture).relations||0)+(bonusOf(b.culture).relations||0))/2;
+  target+=clamp(((bonusOf(a.culture).relations||0)+(bonusOf(b.culture).relations||0))/2,-10,25);
   rel=clamp(rel+(target-rel)*.12+rand(-7,7),-100,100);
   a.rel.set(b.id,rel);b.rel.set(a.id,rel);
   if(war){
     const yrs=G.year-war.start;
-    const p=.035*yrs+war.cas/Math.max(10,a.pop+b.pop)*2+(md>90?.25:0);
-    if(yrs>=2&&chance(Math.min(.7,p)))makeTruce(a,b);
+    const p=.035*yrs+war.cas/Math.max(10,a.pop+b.pop)*2+(md>90?.25:0)+(a.stance==='peaceful'||b.stance==='peaceful'?.3:0)-(a.stance==='aggressive'&&b.stance==='aggressive'?.2:0);
+    if(yrs>=2&&chance(clamp(p,0,.8)))makeTruce(a,b,true);
     return;
   }
   const tr=a.truce.get(b.id);
   if(tr!==undefined){if(tr>G.year)return;a.truce.delete(b.id);b.truce.delete(a.id);}
-  if(rel<-40&&md<=60&&chance(.08+(ca.aggr+cb.aggr)*.12)){
-    const att=ca.aggr+rnd()*.3>=cb.aggr+rnd()*.3?a:b;declareWar(att,att===a?b:a);return;
+  if(WORLD_RULES.wars&&!vassalPair&&md<=60){
+    const canA=a.stance!=='peaceful'&&!a.overlord,canB=b.stance!=='peaceful'&&!b.overlord;
+    const thrA=a.stance==='aggressive'?-10:-40,thrB=b.stance==='aggressive'?-10:-40;
+    const extra=(a.stance==='aggressive'||b.stance==='aggressive')?.2:0;
+    if((canA&&rel<thrA)||(canB&&rel<thrB)){
+      if(chance(.08+(ca.aggr+cb.aggr)*.12+extra)){
+        let att=ca.aggr+rnd()*.3+(a.stance==='aggressive'?.5:0)>=cb.aggr+rnd()*.3+(b.stance==='aggressive'?.5:0)?a:b;
+        if(att===a&&!(canA&&rel<thrA))att=b;else if(att===b&&!(canB&&rel<thrB))att=a;
+        declareWar(att,att===a?b:a);return;
+      }
+    }
   }
   if(!a.allies.has(b.id)&&rel>60&&chance(.25)){a.allies.add(b.id);b.allies.add(a.id);log(`The ${a.name} and the ${b.name} formed an alliance`,'alliance');}
   else if(a.allies.has(b.id)&&rel<25){a.allies.delete(b.id);b.allies.delete(a.id);log(`The alliance between the ${a.name} and the ${b.name} has ended`,'alliance');}
@@ -2176,6 +2295,7 @@ function census(){
     humans++;
     const c=u.culture?G.cultures.get(u.culture):null;if(c)c.pop++;
     const B=c&&c.bonus?c.bonus:NO_BONUS;u.bSpd=1+(B.speed||0);u.bDmg=B.dmg||0;u.bDef=B.def||0;u.bHeal=1+(B.heal||0);
+    const v0=u.village?G.villages.get(u.village):null;if(v0&&v0.hasHospital)u.bHeal+=.6;
     const v=u.village?G.villages.get(u.village):null;
     if(v&&v.alive){v.members.push(u);if(u.age>=16)v.adults++;}
   }
@@ -2195,6 +2315,16 @@ function yearly(){
     if(!r||r.dead||countryOf(r)!==k.id){if(r&&!r.dead)G.rulers.delete(r.id);succession(k,r&&r.dead?r:null);}
   }
   independenceChecks();
+  /* tributaries with grievances and strength may rise up */
+  for(const k of G.countries.values()){
+    if(!k.alive||!k.overlord)continue;const o=G.countries.get(k.overlord);
+    if(!o||!o.alive){k.overlord=0;continue;}
+    if((k.rel.get(o.id)||0)<-30&&k.pop>o.pop*.45&&chance(.12)){
+      k.overlord=0;log(`The ${k.name} rose up against its overlord, the ${o.name}!`,'war');
+      if(WORLD_RULES.wars)declareWar(k,o);
+    }
+  }
+  economyYear();
   const alive=[...G.countries.values()].filter(k=>k.alive);
   for(let i=0;i<alive.length;i++)for(let j=i+1;j<alive.length;j++)diplomacy(alive[i],alive[j]);
   // culture blending & majority
@@ -2217,6 +2347,207 @@ function yearly(){
   }
   G.hist.push({y:G.year,h:G.humans,a:G.animals});
   if(G.hist.length>600)G.hist.shift();
+}
+
+/* =====================================================================
+   ECONOMY: currencies, exchange rates, treasuries, wages, trade, wealth
+   - All prices are set in "gold". A country that knows Currency mints its own money;
+     its exchange rate says how much gold one unit is worth.
+   - People hold money in their country's currency (or gold before a currency exists).
+     When someone's country changes, their savings are converted at current rates.
+   ===================================================================== */
+const PRICE={food:1,wood:1.2,stone:1.5,ore:3,hide:2};
+const TRADE_RES=['food','wood','stone','ore'];
+const WORLD_RULES={wars:true};
+
+function currencyName(L){return makeName(()=>word(L,randi(1,2))+pick(['','o','an','a','i','ar','um','el','ix']),9);}
+function rateOf(kid){if(!kid)return 1;const k=G.countries.get(kid);return k&&k.cur?k.cur.rate:1;}
+function curOwnerId(kid){const k=kid?G.countries.get(kid):null;return k&&k.alive&&k.cur?k.id:0;}
+function curSym(kid){const k=kid?G.countries.get(kid):null;return k&&k.cur?k.cur.sym:'gold';}
+function fmtMoney(amount,kid){const n=Math.round(amount);return `${n.toLocaleString('en-US')} ${curSym(kid)}`;}
+function syncMoney(u){
+  if(u.money===undefined){u.money=0;u.cur=0;}
+  const t=curOwnerId(countryOf(u));
+  if(u.cur!==t){u.money=u.money*rateOf(u.cur)/rateOf(t);u.cur=t;}
+}
+function goldOf(u){return u.money*rateOf(u.cur);}
+function treasuryAdd(k,gold){k.treasury+=gold/(k.cur?k.cur.rate:1);}
+function treasuryGold(k){return k.treasury*(k.cur?k.cur.rate:1);}
+function payPerson(u,gold){syncMoney(u);u.money+=gold/rateOf(u.cur);}
+function createCurrency(k,quiet){
+  if(k.cur)return;
+  const c=G.cultures.get(k.culture),name=currencyName(c?c.lang:GENERIC_LANG),rate=Math.round(rand(.6,1.6)*100)/100;
+  k.treasury=k.treasury/rate;
+  k.cur={name,sym:name.slice(0,3),rate,hist:[rate],born:G.year};
+  if(!quiet){const v=G.villages.get(k.capital);log(`The ${k.name} minted its own money: the ${name} (1 ${name} = ${rate.toFixed(2)} gold)`,'economy',v?v.x:undefined,v?v.y:undefined);}
+}
+function initCountryEconomy(k){
+  k.treasury=40;k.tax=.15;k.gdp=0;k.gdpAcc=0;k.gdpHist=[];k.expAcc=0;k.impAcc=0;k.exp=0;k.imp=0;
+  k.partners=new Map();k.stance='auto';k.overlord=0;k.tribute=0;k.cur=null;
+  if(has(G.cultures.get(k.culture),'currency'))createCurrency(k,true);
+}
+
+/* income from work: the worker keeps the wage, the state takes its tax */
+function earn(u,v,gold){
+  if(!(gold>0))return;
+  const B=bonusOf(u.culture);gold*=1+(B.wealth||0)+(v&&v.hasBank?.2:0);
+  const kid=countryOf(u),k=kid?G.countries.get(kid):null,tax=k?k.tax:0;
+  payPerson(u,gold*(1-tax));
+  if(k){treasuryAdd(k,gold*tax);k.gdpAcc+=gold;}
+  if(v)v.gdpAcc=(v.gdpAcc||0)+gold;
+}
+/* eating from the communal stores costs a little; the poor are fed for free */
+function eatFromStock(u,v){
+  v.stock.food-=1;u.food=Math.min(100,u.food+55);
+  if(u.age<16)return;
+  syncMoney(u);const price=PRICE.food*.6,local=price/rateOf(u.cur);
+  if(u.money>=local){u.money-=local;const kid=countryOf(u),k=kid?G.countries.get(kid):null;if(k)treasuryAdd(k,price);}
+}
+/* inheritance: spouse first, then living children, otherwise the state */
+function inherit(u){
+  syncMoney(u);const gold=goldOf(u);u.estate=gold;u.money=0;
+  if(gold<=0)return;
+  const s=G.people.get(u.spouse);
+  if(s&&!s.dead){payPerson(s,gold);return;}
+  const kids=u.kids.map(id=>G.people.get(id)).filter(p=>p&&!p.dead);
+  if(kids.length){for(const c of kids)payPerson(c,gold/kids.length);return;}
+  const kid=countryOf(u),k=kid?G.countries.get(kid):null;if(k)treasuryAdd(k,gold);
+}
+function wealthLabel(gold){return gold>=600?'Rich':gold>=200?'Wealthy':gold>=60?'Comfortable':gold>=15?'Modest':'Poor';}
+
+/* ---------------- trade between countries ---------------- */
+function villageNeed(v,r){return r==='food'?v.pop*3+20:r==='wood'?40:r==='stone'?30:20;}
+function tradeYear(){
+  const ks=[...G.countries.values()].filter(k=>k.alive&&k.cur);
+  for(let i=0;i<ks.length;i++)for(let j=i+1;j<ks.length;j++){
+    const a=ks[i],b=ks[j];
+    if(a.wars.has(b.id)||(a.rel.get(b.id)||0)<-30)continue;
+    const far=has(G.cultures.get(a.culture),'navigation')||has(G.cultures.get(b.culture),'navigation');
+    if(countryContact(a,b)>(far?200:100))continue;
+    for(const r of TRADE_RES){tradeOne(a,b,r);tradeOne(b,a,r);}
+  }
+}
+function tradeOne(seller,buyer,r){
+  let vs=null,sur=0,vb=null,def=0;
+  for(const v of G.villages.values()){
+    if(!v.alive)continue;
+    if(v.country===seller.id){const s=v.stock[r]-villageNeed(v,r)*1.5;if(s>sur){sur=s;vs=v;}}
+    else if(v.country===buyer.id){const d=villageNeed(v,r)-v.stock[r];if(d>def){def=d;vb=v;}}
+  }
+  if(!vs||!vb)return;
+  const bonus=1+Math.max(bonusOf(seller.culture).trade||0,bonusOf(buyer.culture).trade||0)+(vs.hasMarket?.5:0)+(vb.hasMarket?.5:0);
+  let q=Math.min(sur,def,25*bonus);
+  const afford=Math.max(0,treasuryGold(buyer))/PRICE[r];q=Math.min(q,afford);
+  if(q<3)return;
+  q=Math.floor(q);
+  const gold=q*PRICE[r];
+  vs.stock[r]-=q;vb.stock[r]=Math.min(r==='food'?vb.foodCap:vb.stockCap,vb.stock[r]+q);
+  treasuryAdd(buyer,-gold);treasuryAdd(seller,gold*.85);
+  const merchant=pick(vs.members.filter(m=>m.age>=18&&m.age<65&&!m.dead)||[]);
+  if(merchant)payPerson(merchant,gold*.15);
+  seller.expAcc+=gold;buyer.impAcc+=gold;seller.gdpAcc+=gold*.15;
+  const ps=seller.partners.get(buyer.id)||{exp:0,imp:0,expAcc:0,impAcc:0},pb=buyer.partners.get(seller.id)||{exp:0,imp:0,expAcc:0,impAcc:0};
+  if(!seller.partners.has(buyer.id)&&!buyer.partners.has(seller.id))log(`The ${seller.name} and the ${buyer.name} opened a trade route`,'trade',vs.x,vs.y);
+  ps.expAcc+=gold;pb.impAcc+=gold;seller.partners.set(buyer.id,ps);buyer.partners.set(seller.id,pb);
+  const rel=clamp((seller.rel.get(buyer.id)||0)+1.5,-100,100);seller.rel.set(buyer.id,rel);buyer.rel.set(seller.id,rel);
+  addFx('caravan',vs.x+.5,vs.y+.5,{tx:vb.x+.5,ty:vb.y+.5,res:r});
+}
+
+/* ---------------- yearly economy ---------------- */
+function economyYear(){
+  const ks=[...G.countries.values()].filter(k=>k.alive);
+  for(const k of ks)if(!k.cur&&has(G.cultures.get(k.culture),'currency'))createCurrency(k);
+  // household spending, soldier salaries
+  for(const u of G.units){
+    if(u.dead||u.sp!=='human')continue;
+    syncMoney(u);
+    const kid=countryOf(u),k=kid?G.countries.get(kid):null;
+    if(u.age>=16&&u.money>0){
+      const spend=u.money*.1;u.money-=spend;
+      if(k){const g=spend*rateOf(u.cur);treasuryAdd(k,g*k.tax*1.5);k.gdpAcc+=g*.5;}
+    }
+    if(k&&(u.soldier||u.job==='build')){const sal=u.soldier?5:2;treasuryAdd(k,-sal);payPerson(u,sal);}
+  }
+  /* governments spend part of the treasury on public works wages and upkeep */
+  for(const k of ks){
+    const tg=treasuryGold(k);if(tg<=10)continue;
+    const spend=tg*.2,cz=G.units.filter(u=>!u.dead&&u.sp==='human'&&u.age>=16&&u.age<65&&countryOf(u)===k.id);
+    treasuryAdd(k,-spend);
+    if(cz.length){const each=spend*.6/cz.length;for(const u of cz)payPerson(u,each);k.gdpAcc+=spend*.6;}
+  }
+  for(const v of G.villages.values()){v.gdp=v.gdpAcc||0;v.gdpAcc=0;if(v.alive&&v.hasBank){const k=G.countries.get(v.country);if(k&&k.alive&&k.treasury>0)k.treasury*=1.02;}}
+  tradeYear();
+  for(const k of ks){
+    k.gdp=k.gdpAcc;k.gdpAcc=0;k.exp=k.expAcc;k.imp=k.impAcc;k.expAcc=0;k.impAcc=0;
+    for(const [id,p] of k.partners){p.exp=p.expAcc;p.imp=p.impAcc;p.expAcc=0;p.impAcc=0;if(!p.exp&&!p.imp&&!G.countries.get(id)?.alive)k.partners.delete(id);}
+    k.gdpHist.push(k.gdp);if(k.gdpHist.length>120)k.gdpHist.shift();
+  }
+  // tribute from tributary states to their overlords
+  for(const k of ks){
+    if(!k.overlord)continue;
+    const o=G.countries.get(k.overlord);
+    if(!o||!o.alive){k.overlord=0;continue;}
+    const gold=Math.max(0,treasuryGold(k))*.25+k.gdp*.04;
+    treasuryAdd(k,-gold);treasuryAdd(o,gold);k.tribute=gold;
+  }
+  // exchange rates
+  let wg=0,wp=0;for(const k of ks){wg+=k.gdp;wp+=k.pop;}
+  const avg=wg/Math.max(1,wp)||1;
+  for(const k of ks){
+    if(!k.cur){if(k.treasury<0)k.treasury=0;continue;}
+    const B=bonusOf(k.culture),calm=1-Math.min(.8,B.stable||0);
+    const strength=(k.gdp/Math.max(1,k.pop))/avg;
+    let ch=clamp((strength-1)*.04,-.05,.05)+rand(-.025,.025)*calm;
+    ch-=.02*k.wars.size;
+    ch+=clamp((k.exp-k.imp)/Math.max(20,k.gdp)*.3,-.04,.04);
+    if(k.overlord)ch-=.01;
+    if(k.treasury<0){
+      const infl=Math.min(.3,-treasuryGold(k)/(k.gdp+30))*calm;
+      ch-=infl;k.treasury=0;
+      if(infl>.12){const v=G.villages.get(k.capital);log(`Inflation! The ${k.name} printed money and the ${k.cur.name} lost ${Math.round(infl*100)}% of its value`,'economy',v?v.x:undefined,v?v.y:undefined);}
+    }
+    k.cur.rate=clamp(k.cur.rate*(1+ch),.005,200);
+    k.cur.hist.push(k.cur.rate);if(k.cur.hist.length>120)k.cur.hist.shift();
+  }
+}
+
+/* ---------------- tributary states & conquest ---------------- */
+function makeTributary(k,o,why){
+  if(!k.alive||!o.alive||k===o)return;
+  if(o.overlord===k.id)o.overlord=0;
+  for(const [id] of [...k.wars])if(id===o.id){k.wars.delete(o.id);o.wars.delete(k.id);}
+  // a new tributary leaves its own wars
+  for(const [id] of [...k.wars]){const x=G.countries.get(id);if(x){x.wars.delete(k.id);}k.wars.delete(id);}
+  for(const x of G.countries.values())if(x.overlord===k.id)x.overlord=o.id;
+  k.overlord=o.id;k.allies.delete(o.id);
+  const rel=Math.max(k.rel.get(o.id)||0,0);k.rel.set(o.id,rel);o.rel.set(k.id,rel);
+  log(`The ${k.name} ${why||'became'} a tributary state of the ${o.name}`,'tribute');
+  G.ovDirty=true;
+}
+function releaseTributary(k){
+  const o=G.countries.get(k.overlord);if(!o)return;
+  k.overlord=0;log(`The ${k.name} is no longer a tributary of the ${o.name}`,'tribute');
+}
+function annexCountry(k,by,why){
+  if(!k.alive||!by.alive||k===by)return;
+  for(const v of G.villages.values())if(v.alive&&v.country===k.id){v.country=by.id;v.captureT=0;}
+  treasuryAdd(by,Math.max(0,treasuryGold(k)));
+  for(const x of G.countries.values())if(x.overlord===k.id)x.overlord=by.id;
+  log(`The ${k.name} was ${why||'annexed'} by the ${by.name}!`,'capture');
+  fallCountry(k,by,true);
+}
+function warScore(war,id){return (war.kills&&war.kills[id]||0)+(war.caps&&war.caps[id]||0)*8;}
+/* when a war ends on its own, a clear winner may take tribute or land */
+function peaceTerms(a,b,war){
+  const sa=warScore(war,a.id),sb=warScore(war,b.id);
+  const w=sa>=sb?a:b,l=w===a?b:a,sw=Math.max(sa,sb),sl=Math.min(sa,sb);
+  if(sw<5||sw<sl*2)return;
+  if(l.pop<w.pop*.55&&!l.overlord&&chance(.6)){makeTributary(l,w,'was forced to become');return;}
+  const vs=[...G.villages.values()].filter(v=>v.alive&&v.country===l.id&&v.id!==l.capital);
+  if(vs.length){
+    const cap=G.villages.get(w.capital)||vs[0];vs.sort((x,y)=>dist(x.x,x.y,cap.x,cap.y)-dist(y.x,y.y,cap.x,cap.y));
+    const v=vs[0];v.country=w.id;log(`The ${l.name} ceded ${v.name} to the ${w.name} in the peace treaty`,'capture',v.x,v.y);G.ovDirty=true;G.territoryDirty=true;
+  }
 }
 
 /* =====================================================================
@@ -2260,7 +2591,7 @@ function fitZoom(){
 function screenToTile(sx,sy){return{x:Math.floor((cam.x+sx*DPR/cam.z)/T),y:Math.floor((cam.y+sy*DPR/cam.z)/T),fx:(cam.x+sx*DPR/cam.z)/T,fy:(cam.y+sy*DPR/cam.z)/T};}
 
 /* ---------------- effects ---------------- */
-const FXLIFE={heart:50,chat:40,bang:50,baby:60,sword:90,star:50,food:40,tech:80,spark:14,hit:10,poof:18,bolt:20,boom:34,arrow:12,shot:8,bless:40,rain:36,fire:40,plague:40};
+const FXLIFE={caravan:160,heart:50,chat:40,bang:50,baby:60,sword:90,star:50,food:40,tech:80,spark:14,hit:10,poof:18,bolt:20,boom:34,arrow:12,shot:8,bless:40,rain:36,fire:40,plague:40};
 function addFx(type,x,y,o){
   if(G.fx.length>600)return;
   const f={type,x,y,t:0,life:FXLIFE[type]||30};
@@ -2294,6 +2625,15 @@ function drawFx(ctx){
       case 'bless':{ctx.globalAlpha=1-p;ctx.fillStyle=f.t%4<2?'#fff27a':'#ffffff';for(let k=0;k<5;k++){const a=k*1.7+f.x;ctx.fillRect(Math.round(X+Math.cos(a)*(f.r||2)*T*.7*((k+1)/5)),Math.round(Y+Math.sin(a)*(f.r||2)*T*.5-p*10),1,1);}break;}
       case 'rain':{ctx.globalAlpha=.7*(1-p);ctx.fillStyle='#8ec8ff';const r=(f.r||3)*T;for(let k=0;k<26;k++){const ox=(hash2(k,f.x*7|0,1)*2-1)*r,oy=((hash2(k,f.y*7|0,2)*2-1)*r+p*40+k*3)%(r*2)-r;ctx.fillRect(Math.round(X+ox),Math.round(Y+oy),1,3);}break;}
       case 'fire':{ctx.globalAlpha=1-p;for(let k=0;k<4;k++){ctx.fillStyle=k%2?'#ff8a2a':'#ffe14a';ctx.fillRect(Math.round(X-2+k+Math.sin(f.t+k)*1),Math.round(Y-2-p*8-k),1,2);}break;}
+      case 'caravan':{
+        const tx=f.tx*T,ty=f.ty*T,e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,cx=Math.round(X+(tx-X)*e),cy=Math.round(Y+(ty-Y)*e);
+        ctx.globalAlpha=p>.9?(1-p)*10:1;
+        ctx.fillStyle='#000';ctx.fillRect(cx-3,cy-3,7,4);
+        ctx.fillStyle='#8a5a30';ctx.fillRect(cx-2,cy-2,5,2);
+        ctx.fillStyle=CARRY_COL[f.res]||'#ffd23a';ctx.fillRect(cx-1,cy-3,3,1);
+        ctx.fillStyle='#2a2a2a';ctx.fillRect(cx-2,cy,1,1);ctx.fillRect(cx+2,cy,1,1);
+        ctx.fillStyle='#ffd23a';if((G.frame>>3)&1)ctx.fillRect(cx+3,cy-4,1,1);
+        break;}
       case 'plague':{ctx.globalAlpha=(1-p)*.8;ctx.fillStyle='#7ad04a';for(let k=0;k<6;k++)ctx.fillRect(Math.round(X+Math.sin(k*2.1+f.t*.1)*(f.r||2)*T*.6),Math.round(Y+Math.cos(k*1.7)*(f.r||2)*T*.4-p*8),2,2);break;}
     }
   }
@@ -2548,7 +2888,7 @@ function openPanel(kind,id,tab){
   $('panel').hidden=false;renderPanel(true);
 }
 function closePanel(){UI.panel=null;G.selected=null;G.follow=0;$('panel').hidden=true;}
-function panelFocusLocked(){const a=document.activeElement;return UI.panelDown||(a&&a.tagName==='INPUT'&&$('panel').contains(a));}
+function panelFocusLocked(){const a=document.activeElement;return UI.panelDown||(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')&&$('panel').contains(a));}
 function renderPanel(force){
   const P=UI.panel;if(!P)return;
   if(!force&&panelFocusLocked())return;
@@ -2559,7 +2899,7 @@ function renderPanel(force){
     case 'human':{const u=G.people.get(P.id);if(!u){closePanel();return;}ttl=u.name;canFollow=!u.dead;html=humanPanel(u,P);break;}
     case 'animal':{const u=G.byId.get(P.id)||P.dead;if(!u){closePanel();return;}if(!u.dead)P.dead=u;ttl=u.name+' the '+SPECIES[u.sp].name;canFollow=!u.dead;html=animalPanel(u);break;}
     case 'village':{const v=G.villages.get(P.id);if(!v){closePanel();return;}ttl=v.name;html=villagePanel(v);break;}
-    case 'country':{const k=G.countries.get(P.id);if(!k){closePanel();return;}ttl=k.name;html=countryPanel(k);break;}
+    case 'country':{const k=G.countries.get(P.id);if(!k){closePanel();return;}ttl=k.name;const r=countryPanel(k,P);html=r.html;after=r.after;break;}
     case 'culture':{const c=G.cultures.get(P.id);if(!c){closePanel();return;}ttl='The '+c.name+' culture';html=culturePanel(c,P);break;}
     case 'world':{ttl='World of Year '+G.year;const r=worldPanel(P);html=r.html;after=r.after;break;}
     case 'tile':{const i=P.id;ttl=TER_NAMES[ter[i]];html=`<div class="kv"><span>Terrain</span><span>${TER_NAMES[ter[i]]}</span><span>Elevation</span><span>${Math.round(hgt[i]*100)}</span><span>Forest</span><span>${tree[i]?'Yes':'No'}</span><span>Grass</span><span>${Math.round(grass[i]*100)}%</span><span>Road</span><span>${road[i]?'Yes':'No'}</span><span>Tile</span><span>${i%W}, ${(i/W)|0}</span></div><p class="hint">Unclaimed land. Use the Life tools to bring it to life.</p>`;break;}
@@ -2630,6 +2970,8 @@ function humanPanel(u,P){
     h+=`<span>Country</span><span>${k?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'—'}</span>`;
     h+=`<span>Trait</span><span>${cap1(u.trait)}</span>`;
     h+=`<span>Weapon</span><span>${WEAPONS[u.weapon].name}</span><span>Armor</span><span>${ARMORS[u.armor].name}</span>`;
+    if(u.dead)h+=`<span>Estate</span><span>${Math.round(u.estate||0)} gold left to heirs</span>`;
+    else{syncMoney(u);h+=`<span>Wealth</span><span>${fmtMoney(u.money,u.cur)}${u.cur?` <span class="dim">(≈ ${Math.round(goldOf(u))} gold)</span>`:''} · ${wealthLabel(goldOf(u))}</span>`;}
     h+=`<span>Kills</span><span>${u.kills}</span>`;
     h+=`<span>Spouse</span><span>${u.spouse?personLink(u.spouse):(u.spouses.length?'Widowed':'Single')}</span>`;
     h+=`<span>Children</span><span>${u.kids.length}</span>`;
@@ -2698,7 +3040,7 @@ function villagePanel(v){
   h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'—'}</span>`;
   h+=`<span>Country</span><span>${k&&k.alive?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'Independent tribe'}</span>`;
   h+=`<span>Leader</span><span>${v.leader?personLink(v.leader):'—'}</span>`;
-  h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing</span><span>Founded</span><span>Year ${v.founded}</span>`;
+  h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing</span><span>Economy</span><span>${Math.round(v.gdp||0)} gold/yr</span><span>Founded</span><span>Year ${v.founded}</span>`;
   if(v.captureT>0)h+=`<span>Status</span><span style="color:#ff6a5a">Under siege!</span>`;
   h+=`</div><div class="sec">STOCKPILE</div><div>${stockLine(v)}</div>`;
   const cnt={},pend={};for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;(b.done?cnt:pend)[b.type]=((b.done?cnt:pend)[b.type]||0)+1;}
@@ -2711,29 +3053,81 @@ function villagePanel(v){
   h+=`<div class="btns"><button data-act="goto" data-id="${v.x},${v.y}">Go to</button></div>`;
   return h;
 }
-function countryPanel(k){
+function sparkline(id,data,col){
+  const c=$(id);if(!c||!data||data.length<2)return;const x=c.getContext('2d'),w=c.width,h=c.height;
+  x.fillStyle='#120f1c';x.fillRect(0,0,w,h);
+  let mn=Math.min(...data),mx=Math.max(...data);if(mx-mn<1e-9){mx+=1;mn-=1;}
+  x.fillStyle=col||'#ffd23a';
+  for(let i=0;i<w;i++){const v=data[Math.floor(i/(w-1)*(data.length-1))];const y=h-2-Math.round((v-mn)/(mx-mn)*(h-5));x.fillRect(i,y,1,2);}
+}
+function fmtRate(r){return r>=100?r.toFixed(0):r>=1?r.toFixed(2):r>=.01?r.toFixed(3):r.toExponential(1);}
+function citizensOf(k){return G.units.filter(u=>!u.dead&&u.sp==='human'&&countryOf(u)===k.id);}
+function countryPanel(k,P){
+  const tab=P.tab||'overview';
   const c=G.cultures.get(k.culture),cap=G.villages.get(k.capital),r=G.people.get(k.ruler);
-  let h=`<div class="kv"><span>Name</span><span><input type="text" id="kName" value="${esc(k.name)}" maxlength="40" style="width:100%" aria-label="Country name"></span>`;
-  h+=`<span>Flag</span><span><i class="sw" style="background:${k.color};width:28px;height:16px"></i> ${k.gov}</span>`;
-  if(!k.alive){h+=`<span>Status</span><span style="color:#ff6a5a">Fell in year ${k.fell}</span></div>`;return h;}
-  h+=`<span>Ruler</span><span>${r&&!r.dead?esc(rulerTitle(k,r))+' '+personLink(r.id):'Vacant'}</span>`;
-  h+=`<span>Capital</span><span>${cap&&cap.alive?lnk('village',cap.id,cap.name):'—'}</span>`;
-  h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'—'}</span>`;
-  h+=`<span>Population</span><span>${k.pop}</span><span>Founded</span><span>Year ${k.founded}</span></div>`;
-  const vs=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id).sort((a,b)=>b.pop-a.pop);
-  h+=`<div class="sec">SETTLEMENTS (${vs.length})</div><div class="list">`+vs.map(v=>`<button class="item" data-act="village" data-id="${v.id}"><span class="grow">${v.id===k.capital?'★ ':''}${esc(v.name)}</span><span class="dim">${LEVEL_NAMES[v.level]} · ${v.pop}</span></button>`).join('')+`</div>`;
-  const others=[...G.countries.values()].filter(o=>o.alive&&o!==k);
-  h+=`<div class="sec">DIPLOMACY</div><div class="list">`;
-  if(!others.length)h+=`<div class="hint">No other countries exist yet.</div>`;
-  for(const o of others.sort((a,b)=>(k.rel.get(a.id)||0)-(k.rel.get(b.id)||0))){
-    const rel=Math.round(k.rel.get(o.id)||0),war=k.wars.has(o.id),tr=(k.truce.get(o.id)||0)>G.year,al=k.allies.has(o.id);
-    const st=war?`<span class="tag war">AT WAR</span>`:tr?`<span class="tag truce">TRUCE ${k.truce.get(o.id)-G.year}y</span>`:al?`<span class="tag ally">ALLIED</span>`:`<span class="tag">${relLabel(rel)}</span>`;
-    const col=rel>=20?'#6cc04a':rel>-20?'#c8c070':'#e0524a';
-    h+=`<div class="item" style="cursor:default"><i class="sw" style="background:${o.color}"></i><span class="grow">${lnk('country',o.id,o.name)}</span>${st}<span class="dim" style="min-width:34px;text-align:right;color:${col}">${rel>0?'+':''}${rel}</span>`+
-      (war?`<button data-act="peace" data-id="${o.id}" title="Force a truce">Peace</button>`:`<button data-act="war" data-id="${o.id}" title="Force a war">War</button>`)+`</div>`;
+  let h=`<div class="tabs">${['overview','diplomacy','economy'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
+  h+=`<div class="kv"><span>Name</span><span><input type="text" id="kName" value="${esc(k.name)}" maxlength="40" style="width:100%" aria-label="Country name"></span></div>`;
+  if(!k.alive){h+=`<div class="kv"><span>Status</span><span style="color:#ff6a5a">Fell in year ${k.fell}</span></div>`;return {html:h};}
+  const ov=k.overlord?G.countries.get(k.overlord):null;
+  const vassals=[...G.countries.values()].filter(o=>o.alive&&o.overlord===k.id);
+  let after=null;
+  if(tab==='overview'){
+    h+=`<div class="kv"><span>Flag</span><span><i class="sw" style="background:${k.color};width:28px;height:16px"></i> ${k.gov}</span>`;
+    h+=`<span>Ruler</span><span>${r&&!r.dead?esc(rulerTitle(k,r))+' '+personLink(r.id):'Vacant'}</span>`;
+    h+=`<span>Capital</span><span>${cap&&cap.alive?lnk('village',cap.id,cap.name):'—'}</span>`;
+    h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'—'}</span>`;
+    h+=`<span>Population</span><span>${k.pop}</span><span>Founded</span><span>Year ${k.founded}</span>`;
+    if(ov)h+=`<span>Status</span><span><span class="tag truce">TRIBUTARY</span> of ${lnk('country',ov.id,ov.name)}</span>`;
+    if(vassals.length)h+=`<span>Tributaries</span><span>${vassals.map(o=>lnk('country',o.id,o.name)).join(', ')}</span>`;
+    h+=`<span>War policy</span><span><select data-act="stance" aria-label="War policy">${[['auto','Let them decide'],['peaceful','Peaceful — never start wars'],['aggressive','Aggressive — eager for war']].map(([v,l])=>`<option value="${v}"${k.stance===v?' selected':''}>${l}</option>`).join('')}</select></span></div>`;
+    const vs=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id).sort((a,b)=>b.pop-a.pop);
+    h+=`<div class="sec">SETTLEMENTS (${vs.length})</div><div class="list">`+vs.map(v=>`<button class="item" data-act="village" data-id="${v.id}"><span class="grow">${v.id===k.capital?'★ ':''}${esc(v.name)}</span><span class="dim">${LEVEL_NAMES[v.level]} · ${v.pop}</span></button>`).join('')+`</div>`;
+  }else if(tab==='diplomacy'){
+    if(!WORLD_RULES.wars)h+=`<p class="hint" style="color:#ffd23a">Wars are switched off for the whole world (top bar). Countries will not start wars on their own, but you can still force one here.</p>`;
+    if(k.stance!=='auto')h+=`<p class="hint">War policy: <b style="color:#fff;font-weight:normal">${k.stance}</b> (change it on the Overview tab).</p>`;
+    const others=[...G.countries.values()].filter(o=>o.alive&&o!==k);
+    h+=`<div class="list">`;
+    if(!others.length)h+=`<div class="hint">No other countries exist yet.</div>`;
+    for(const o of others.sort((a,b)=>(k.rel.get(a.id)||0)-(k.rel.get(b.id)||0))){
+      const rel=Math.round(k.rel.get(o.id)||0),war=k.wars.has(o.id),tr=(k.truce.get(o.id)||0)>G.year,al=k.allies.has(o.id);
+      const st=war?`<span class="tag war">AT WAR</span>`:o.overlord===k.id?`<span class="tag truce">OUR TRIBUTARY</span>`:k.overlord===o.id?`<span class="tag truce">OVERLORD</span>`:tr?`<span class="tag truce">TRUCE ${k.truce.get(o.id)-G.year}y</span>`:al?`<span class="tag ally">ALLIED</span>`:`<span class="tag">${relLabel(rel)}</span>`;
+      const col=rel>=20?'#6cc04a':rel>-20?'#c8c070':'#e0524a';
+      const opts=[['','Act…']];
+      if(war)opts.push(['peace','Make peace']);else opts.push(['war','Declare war']);
+      if(o.overlord===k.id)opts.push(['release','Release tributary'],['annex','Annex fully']);
+      else if(k.overlord===o.id)opts.push(['free','Break free'],['annexed','Be annexed by them']);
+      else opts.push(['vassal','Make them our tributary'],['serve','Become their tributary'],['annex','Conquer and annex']);
+      const p=k.partners&&k.partners.get(o.id);
+      h+=`<div class="item" style="cursor:default;flex-wrap:wrap"><i class="sw" style="background:${o.color}"></i><span class="grow">${lnk('country',o.id,o.name)}</span>${st}<span class="dim" style="min-width:34px;text-align:right;color:${col}">${rel>0?'+':''}${rel}</span>`+
+        `<select data-act="dipl" data-id="${o.id}" aria-label="Action toward ${esc(o.name)}" style="font-size:16px;padding:0 2px;width:84px">${opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>`+
+        (p&&(p.exp||p.imp)?`<span class="dim" style="flex-basis:100%;font-size:15px;padding-left:20px">trade: exports ${Math.round(p.exp)} · imports ${Math.round(p.imp)} gold/yr</span>`:'')+`</div>`;
+    }
+    h+=`</div><p class="hint">Relations drift with culture, borders, trade and temperament. A clear winner may take land or tribute when a war ends; losing the capital can end a country.</p>`;
+  }else{
+    const cz=citizensOf(k);let tot=0;for(const u of cz){syncMoney(u);tot+=goldOf(u);}
+    const rich=cz.slice().sort((a,b)=>goldOf(b)-goldOf(a)).slice(0,5);
+    h+=`<div class="kv">`;
+    if(k.cur){
+      const ch=k.cur.hist.length>10?(k.cur.rate/k.cur.hist[k.cur.hist.length-11]-1)*100:0;
+      h+=`<span>Currency</span><span><input type="text" id="curName" value="${esc(k.cur.name)}" maxlength="16" style="width:60%" aria-label="Currency name"> <span class="dim">(${esc(k.cur.sym)})</span></span>`;
+      h+=`<span>Exchange rate</span><span>1 ${esc(k.cur.name)} = ${fmtRate(k.cur.rate)} gold <span style="color:${ch>=0?'#6cc04a':'#e0524a'}">${ch>=0?'▲':'▼'}${Math.abs(ch).toFixed(1)}% /10y</span></span>`;
+    }else h+=`<span>Currency</span><span class="hint">None yet — trades in gold. Minted once their culture learns Currency.</span>`;
+    h+=`<span>Treasury</span><span>${fmtMoney(k.treasury,k.id)}${k.cur?` <span class="dim">(≈ ${Math.round(treasuryGold(k))} gold)</span>`:''}</span>`;
+    h+=`<span>Tax rate</span><span><select data-act="tax" aria-label="Tax rate">${[.05,.1,.15,.2,.25,.3,.4].map(t=>`<option value="${t}"${Math.abs(k.tax-t)<.001?' selected':''}>${Math.round(t*100)}%</option>`).join('')}</select></span>`;
+    h+=`<span>Economy (GDP)</span><span>${Math.round(k.gdp)} gold/yr · ${(k.gdp/Math.max(1,k.pop)).toFixed(1)} per person</span>`;
+    h+=`<span>Trade</span><span>exports ${Math.round(k.exp)} · imports ${Math.round(k.imp)} gold/yr</span>`;
+    if(ov)h+=`<span>Tribute paid</span><span>${Math.round(k.tribute||0)} gold/yr to ${lnk('country',ov.id,ov.name)}</span>`;
+    if(vassals.length)h+=`<span>Tribute in</span><span>${Math.round(vassals.reduce((a,o)=>a+(o.tribute||0),0))} gold/yr</span>`;
+    h+=`<span>Private wealth</span><span>avg ${cz.length?Math.round(tot/cz.length):0} gold per person</span></div>`;
+    if(k.cur)h+=`<div class="sec">${esc(k.cur.name.toUpperCase())} VALUE (GOLD)</div><canvas id="curGraph" width="360" height="60" style="width:100%;height:60px;image-rendering:pixelated;border:2px solid #000;display:block"></canvas>`;
+    const others=[...G.countries.values()].filter(o=>o.alive&&o!==k&&o.cur);
+    if(k.cur&&others.length)h+=`<div class="sec">EXCHANGE</div><div class="hint">${others.map(o=>`1 ${esc(k.cur.sym)} = ${fmtRate(k.cur.rate/o.cur.rate)} ${esc(o.cur.sym)}`).join(' · ')}</div>`;
+    const parts=[...k.partners].filter(([id,p])=>(p.exp||p.imp)&&G.countries.get(id)&&G.countries.get(id).alive).sort((a,b)=>(b[1].exp+b[1].imp)-(a[1].exp+a[1].imp));
+    if(parts.length)h+=`<div class="sec">TRADE PARTNERS</div><div class="list">`+parts.map(([id,p])=>{const o=G.countries.get(id);return `<button class="item" data-act="country" data-id="${id}"><i class="sw" style="background:${o.color}"></i><span class="grow">${esc(o.name)}</span><span class="dim">↑${Math.round(p.exp)} ↓${Math.round(p.imp)}</span></button>`;}).join('')+`</div>`;
+    h+=`<div class="sec">RICHEST CITIZENS</div><div class="list">`+rich.map(u=>`<button class="item" data-act="person" data-id="${u.id}"><img src="${portraitURL(u)}" width="24" height="24" style="image-rendering:pixelated" alt=""><span class="grow">${esc(u.name)}</span><span class="dim">${fmtMoney(u.money,u.cur)}</span></button>`).join('')+`</div>`;
+    after=()=>{if(k.cur)sparkline('curGraph',k.cur.hist,k.color);};
   }
-  h+=`</div><p class="hint">Relations drift with culture, borders, trade and temperament. You can rename the country above at any time.</p>`;
-  return h;
+  return {html:h,after};
 }
 function techStatus(c,t){return c.techs.has(t.id)?'known':c.research===t.id?'cur':t.req.every(r=>c.techs.has(r))?'avail':'locked';}
 function techTree(c,P){
@@ -2760,7 +3154,7 @@ function techTree(c,P){
   for(const t of TECHS){
     const p=pos[t.id],st=techStatus(c,t);
     const style=st==='known'?`background:${c.color}`:'';
-    const pg=st==='cur'?`<i class="pg" style="width:${Math.min(100,c.progress/(t.cost*TECH_MULT)*100)}%"></i>`:'';
+    const pg=st==='cur'?`<i class="pg" style="width:${Math.min(100,c.progress/(techCost(t))*100)}%"></i>`:'';
     nodes+=`<button class="tn ${st}${t.id===sel?' sel':''}${rel.has(t.id)?' rel':''}" data-act="tech" data-id="${t.id}" style="left:${p.x}px;top:${p.y}px;${style}" title="${esc(t.name)}: ${esc(t.desc)}"><b>${esc(t.name)}</b>${esc(t.desc)}${pg}</button>`;
   }
   return `<div class="ttwrap"><div class="tt" style="width:${Wd}px;height:${Hd}px;margin:0 auto">${nodes}<svg width="${Wd}" height="${Hd}">${lines}</svg></div></div>`;
@@ -2775,8 +3169,8 @@ function techDetail(c,id){
   if(id==='rifling')extra.push('unlocks Rifles');if(id==='gunpowder')extra.push('unlocks Muskets');
   const eff=[fxText(t.fx),...extra].filter(Boolean).join(', ');
   let h=`<div class="tdet"><b>${esc(t.name)}</b> <span class="hint">· ${eraOf(t.depth)} · ${({eco:'Economy',mil:'Military',sci:'Science',gov:'Government'})[t.kind]}</span><br>`;
-  h+=`<span class="hint">${esc(t.desc)}</span><div class="kv" style="margin-top:4px"><span>Status</span><span>${lab}${st==='cur'?` (${Math.floor(c.progress/(t.cost*TECH_MULT)*100)}%)`:''}</span>`;
-  h+=`<span>Cost</span><span>${Math.round(t.cost*TECH_MULT)} pts</span><span>Effects</span><span>${esc(eff||'—')}</span>`;
+  h+=`<span class="hint">${esc(t.desc)}</span><div class="kv" style="margin-top:4px"><span>Status</span><span>${lab}${st==='cur'?` (${Math.floor(c.progress/(techCost(t))*100)}%)`:''}</span>`;
+  h+=`<span>Cost</span><span>${Math.round(techCost(t))} pts</span><span>Effects</span><span>${esc(eff||'—')}</span>`;
   h+=`<span>Requires</span><span>${tl(t.req)}</span><span>Leads to</span><span>${tl(unlocks)}</span></div></div>`;
   return h;
 }
@@ -2786,7 +3180,7 @@ function culturePanel(c,P){
   if(tab==='tech'){
     const cur=c.research?TECH[c.research]:null;
     let maxD=-1;for(const id of c.techs)maxD=Math.max(maxD,TECH[id].depth);
-    h+=`<p style="margin:0 0 6px">${c.techs.size}/${TECHS.length} discovered · <b style="color:var(--gold);font-weight:normal">${maxD<0?'Stone Age':eraOf(maxD)}</b>${cur&&c.alive?` · researching ${esc(cur.name)} (${Math.floor(c.progress/(cur.cost*TECH_MULT)*100)}%, ${Math.round(c.rate*TPY)} pts/yr)`:''}</p>`;
+    h+=`<p style="margin:0 0 6px">${c.techs.size}/${TECHS.length} discovered · <b style="color:var(--gold);font-weight:normal">${maxD<0?'Stone Age':eraOf(maxD)}</b>${cur&&c.alive?` · researching ${esc(cur.name)} (${Math.floor(c.progress/(techCost(cur))*100)}%, ${Math.round(c.rate*TPY)} pts/yr)`:''}</p>`;
     const sel=TECH[P.sel]?P.sel:c.research;
     if(sel)h+=techDetail(c,sel);
     h+=techTree(c,P);
@@ -2808,7 +3202,7 @@ function culturePanel(c,P){
   return h;
 }
 function worldPanel(P){
-  const tab=P.tab||'countries';let h=`<div class="tabs">${['countries','cultures','history','stats'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
+  const tab=P.tab||'countries';let h=`<div class="tabs">${['countries','economy','cultures','history','stats'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
   let after=null;
   if(tab==='countries'){
     const ks=[...G.countries.values()].sort((a,b)=>(b.alive-a.alive)||(b.pop-a.pop));
@@ -2818,6 +3212,18 @@ function worldPanel(P){
     const cs=[...G.cultures.values()].sort((a,b)=>(b.alive-a.alive)||(b.pop-a.pop));
     if(!cs.length)h+=`<p class="hint">No cultures yet. Spawn some humans — they will gather and found one.</p>`;
     h+=`<div class="list">`+cs.map(c=>`<button class="item ${c.alive?'':'dead'}" data-act="culture" data-id="${c.id}"><i class="sw" style="background:${c.color}"></i><span class="grow">${esc(c.name)}</span><span class="dim">${c.alive?c.pop+' ppl · '+c.techs.size+' techs':'vanished'}</span></button>`).join('')+`</div>`;
+  }else if(tab==='economy'){
+    const ks=[...G.countries.values()].filter(k=>k.alive);
+    let gdp=0,trade=0;for(const k of ks){gdp+=k.gdp;trade+=k.exp;}
+    h+=`<div class="kv"><span>World economy</span><span>${Math.round(gdp)} gold/yr</span><span>World trade</span><span>${Math.round(trade)} gold/yr</span><span>Wars</span><span><button data-act="wars">${WORLD_RULES.wars?'Allowed — click to forbid':'Forbidden — click to allow'}</button></span></div>`;
+    const cs=ks.filter(k=>k.cur).sort((a,b)=>b.cur.rate-a.cur.rate);
+    h+=`<div class="sec">CURRENCIES (VALUE IN GOLD)</div>`;
+    if(!cs.length)h+=`<p class="hint">No country has minted money yet. A country mints its own currency once its culture discovers Currency.</p>`;
+    h+=`<div class="list">`+cs.map(k=>{const H=k.cur.hist,ch=H.length>10?(k.cur.rate/H[H.length-11]-1)*100:0;return `<button class="item" data-act="country" data-id="${k.id}" data-tab="economy"><i class="sw" style="background:${k.color}"></i><span class="grow">${esc(k.cur.name)} <span class="dim">· ${esc(k.name)}</span></span><span>${fmtRate(k.cur.rate)}</span><span style="min-width:62px;text-align:right;color:${ch>=0?'#6cc04a':'#e0524a'}">${ch>=0?'▲':'▼'}${Math.abs(ch).toFixed(1)}%</span></button>`;}).join('')+`</div>`;
+    const tops=ks.slice().sort((a,b)=>b.gdp-a.gdp).slice(0,8);
+    if(tops.length)h+=`<div class="sec">LARGEST ECONOMIES</div><div class="list">`+tops.map(k=>`<button class="item" data-act="country" data-id="${k.id}" data-tab="economy"><i class="sw" style="background:${k.color}"></i><span class="grow">${esc(k.name)}</span><span class="dim">${Math.round(k.gdp)} gold/yr</span></button>`).join('')+`</div>`;
+    let rich=null,rg=-1;for(const u of G.units)if(!u.dead&&u.sp==='human'){syncMoney(u);const g=goldOf(u);if(g>rg){rg=g;rich=u;}}
+    if(rich)h+=`<div class="sec">RICHEST PERSON ALIVE</div><div class="list"><button class="item" data-act="person" data-id="${rich.id}"><img src="${portraitURL(rich)}" width="24" height="24" style="image-rendering:pixelated" alt=""><span class="grow">${esc(rich.name)}</span><span class="dim">${fmtMoney(rich.money,rich.cur)} (≈ ${Math.round(rg)} gold)</span></button></div>`;
   }else if(tab==='history'){
     const L=G.log.slice().reverse().slice(0,200);
     if(!L.length)h+=`<p class="hint">History has not begun.</p>`;
@@ -2857,7 +3263,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b>; inspect a country to <b>rename</b> it.</p>
+  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -2882,6 +3288,13 @@ function newWorldModal(){
 }
 
 /* ---------------- events ---------------- */
+function setWorldWars(on){
+  WORLD_RULES.wars=on;
+  const b=$('bWars');if(b){b.textContent=on?'Wars: On':'Wars: Off';b.classList.toggle('on',on);}
+  if(!on){const done=new Set();for(const k of G.countries.values())for(const id of [...k.wars.keys()]){const o=G.countries.get(id),key=Math.min(k.id,id)+'-'+Math.max(k.id,id);if(o&&!done.has(key)){done.add(key);makeTruce(k,o);}}
+    log('By divine decree, all wars have ended. Countries will no longer start wars.','peace');}
+  else log('The gods allow war once more.','war');
+}
 function updateLayoutVars(){
   const r=document.documentElement.style;
   r.setProperty('--th',$('top').offsetHeight+'px');
@@ -2897,6 +3310,7 @@ function bindUI(){
   $('bWorld').onclick=()=>{if(UI.panel&&UI.panel.kind==='world')closePanel();else openPanel('world',0);};
   $('bBorders').onclick=e=>{viewOpts.borders=!viewOpts.borders;e.currentTarget.classList.toggle('on',viewOpts.borders);};
   $('bNames').onclick=e=>{viewOpts.names=!viewOpts.names;e.currentTarget.classList.toggle('on',viewOpts.names);};
+  $('bWars').onclick=()=>setWorldWars(!WORLD_RULES.wars);
   $('bNew').onclick=newWorldModal;$('bHelp').onclick=helpModal;
   $('modal').addEventListener('click',e=>{if(e.target.id==='modal')hideModal();});
   $('panelBody').addEventListener('click',e=>{
@@ -2907,8 +3321,9 @@ function bindUI(){
       case 'person':{const p=G.people.get(+id);if(p){openPanel('human',p.id,UI.panel&&UI.panel.kind==='human'?UI.panel.tab:null);if(!p.dead&&!G.follow)centerOn(p.x,p.y);}break;}
       case 'animal':{const a=G.byId.get(+id);if(a){openPanel('animal',a.id);centerOn(a.x,a.y);}break;}
       case 'village':{const v=G.villages.get(+id);if(v){openPanel('village',v.id);centerOn(v.x,v.y);}break;}
-      case 'country':{openPanel('country',+id);const k=G.countries.get(+id);const v=k&&G.villages.get(k.capital);if(v&&v.alive)centerOn(v.x,v.y);break;}
+      case 'country':{openPanel('country',+id,el.dataset.tab||null);const k=G.countries.get(+id);const v=k&&G.villages.get(k.capital);if(v&&v.alive)centerOn(v.x,v.y);break;}
       case 'culture':openPanel('culture',+id);break;
+      case 'wars':setWorldWars(!WORLD_RULES.wars);renderPanel(true);break;
       case 'tech':UI.panel.sel=id;renderPanel(true);break;
       case 'goto':{const [x,y]=id.split(',').map(Number);centerOn(x,y);break;}
       case 'follow':{G.follow=UI.panel.id;renderPanel(true);break;}
@@ -2923,7 +3338,28 @@ function bindUI(){
   $('panelBody').addEventListener('input',e=>{
     const P=UI.panel;if(!P)return;
     if(e.target.id==='kName'){const k=G.countries.get(P.id);const v=e.target.value.trim();if(k&&v){k.name=v;$('panelTitle').textContent=v;}}
+    if(e.target.id==='curName'){const k=G.countries.get(P.id);const v=e.target.value.trim();if(k&&k.cur&&v){k.cur.name=v;k.cur.sym=v.slice(0,3);}}
     if(e.target.id==='vName'){const vv=G.villages.get(P.id);const v=e.target.value.trim();if(vv&&v){vv.name=v;$('panelTitle').textContent=v;}}
+  });
+  $('panelBody').addEventListener('change',e=>{
+    const el=e.target,P=UI.panel;if(!P||el.tagName!=='SELECT')return;
+    const k=G.countries.get(P.id);if(!k||!k.alive)return;
+    if(el.dataset.act==='stance'){k.stance=el.value;log(`The ${k.name} adopted a ${el.value==='auto'?'normal':el.value} war policy`,'info');}
+    else if(el.dataset.act==='tax'){k.tax=+el.value;}
+    else if(el.dataset.act==='dipl'){
+      const o=G.countries.get(+el.dataset.id);if(!o||!o.alive)return;
+      switch(el.value){
+        case 'war':k.truce.delete(o.id);o.truce.delete(k.id);declareWar(k,o);break;
+        case 'peace':if(k.wars.has(o.id))makeTruce(k,o);break;
+        case 'vassal':makeTributary(o,k,'became');break;
+        case 'serve':makeTributary(k,o,'became');break;
+        case 'release':releaseTributary(o);break;
+        case 'free':releaseTributary(k);break;
+        case 'annex':annexCountry(o,k,'annexed');break;
+        case 'annexed':annexCountry(k,o,'annexed');break;
+      }
+    }
+    el.blur();renderPanel(true);
   });
   $('panelBody').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur();e.stopPropagation();});
   // minimap
@@ -3059,14 +3495,16 @@ function frame(now){
   const dt=Math.min(.1,Math.max(0,(now-lastT)/1000));lastT=now;
   keyPan();
   if(UI.painting&&(UI.tool==='raise'||UI.tool==='lower')&&hover.in&&now-UI.lastApply>45){UI.lastApply=now;applyTool(hover.x,hover.y,false);}
-  if(UI.speed>0){
-    acc+=dt*TICK_HZ*UI.speed;
-    const t0=performance.now();
-    while(acc>=1){simTick();acc-=1;if(performance.now()-t0>30){acc=Math.min(acc,1);break;}}
-  }
-  updateFx();
-  render();
-  if(now-lastUI>400){lastUI=now;updateStats();renderPanel(false);}
+  try{
+    if(UI.speed>0){
+      acc+=dt*TICK_HZ*UI.speed;
+      const t0=performance.now();
+      while(acc>=1){simTick();acc-=1;if(performance.now()-t0>30){acc=Math.min(acc,1);break;}}
+    }
+    updateFx();
+    render();
+    if(now-lastUI>400){lastUI=now;updateStats();renderPanel(false);}
+  }catch(e){acc=0;if(!frame.errs||frame.errs<5){frame.errs=(frame.errs||0)+1;console.error(e);}}
   requestAnimationFrame(frame);
 }
 function boot(){
