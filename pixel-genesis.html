@@ -1,0 +1,2883 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pixel Genesis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Pixel Genesis — single dark pixel-art look by design (a game screen, not a document) */
+:root{
+  color-scheme:dark;
+  --bg:#0e0c16;--panel:#1d1828;--panel2:#2a2238;--hi:#43385a;--text:#f1e8d6;--muted:#a99db9;
+  --gold:#f5c542;--red:#e0524a;--green:#6cc04a;--blue:#4aa3e0;
+  --px:'Press Start 2P',ui-monospace,monospace;--vt:'VT323',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--vt);font-size:19px;line-height:1.15;-webkit-font-smoothing:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+.pbox{background:var(--panel);border:3px solid #000;box-shadow:inset 0 0 0 2px var(--hi),4px 4px 0 rgba(0,0,0,.5)}
+button,select,input{font-family:var(--vt);font-size:19px;color:var(--text)}
+button{background:var(--panel2);border:2px solid #000;box-shadow:inset 0 0 0 1px var(--hi),inset -2px -2px 0 rgba(0,0,0,.4);padding:2px 8px;cursor:pointer;line-height:1.05;border-radius:0}
+button:hover{background:#3a2f4e}
+button:active{transform:translate(1px,1px)}
+button.on{background:#5c4518;box-shadow:inset 0 0 0 1px var(--gold),inset -2px -2px 0 rgba(0,0,0,.4);color:#fff6d8}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inset 0 0 0 1px var(--hi);padding:3px 6px;border-radius:0}
+#top{position:fixed;left:8px;right:8px;top:8px;display:flex;align-items:center;gap:8px;padding:5px 8px;z-index:5;flex-wrap:wrap}
+.brand{font-family:var(--px);font-size:11px;color:var(--gold);text-shadow:2px 2px 0 #000;white-space:nowrap;letter-spacing:1px}
+#stats{flex:1;min-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:20px}
+#stats b{color:var(--gold);font-weight:normal}
+.grp{display:flex;gap:3px;flex-wrap:wrap}
+#toolbar{position:fixed;left:8px;right:8px;bottom:8px;z-index:5;padding:6px;display:flex;flex-direction:column;gap:5px}
+.row{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.row .sp{flex:1}
+.lbl{color:var(--muted);font-size:17px}
+#tools{display:flex;gap:4px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin}
+.tool{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:60px;padding:4px 4px 2px;font-size:16px;flex:0 0 auto}
+.tool canvas{width:32px;height:32px;image-rendering:pixelated;display:block}
+#panel{position:fixed;right:8px;top:calc(var(--th,48px) + 14px);width:390px;max-height:calc(100% - var(--th,48px) - var(--tb,100px) - 36px);display:flex;flex-direction:column;z-index:6}
+#panelHead{display:flex;align-items:center;gap:6px;padding:7px 8px 5px;border-bottom:2px solid #000}
+#panelTitle{flex:1;font-family:var(--px);font-size:10px;line-height:1.5;color:var(--gold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#panelBody{overflow:auto;padding:8px 10px 10px}
+.tabs{display:flex;gap:3px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button{font-size:17px;padding:1px 8px}
+.kv{display:grid;grid-template-columns:118px 1fr;gap:2px 8px;align-items:center}
+.kv>span:nth-child(odd){color:var(--muted)}
+.link{color:#8fd0ff;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;background:none;border:0;box-shadow:none;padding:0;font-size:inherit;text-align:left}
+.link:hover{background:none;color:#c4e6ff}
+.bar{height:10px;background:#000;border:1px solid #000;position:relative;min-width:80px}
+.bar>i{position:absolute;left:0;top:0;bottom:0;display:block}
+.sw{display:inline-block;width:12px;height:12px;border:2px solid #000;vertical-align:-1px;margin-right:5px}
+.portrait{width:56px;height:56px;image-rendering:pixelated;background:#0f0c18;border:2px solid #000;box-shadow:inset 0 0 0 1px var(--hi);flex:0 0 auto}
+.hero{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.hero h3{margin:0;font-family:var(--px);font-size:11px;line-height:1.5;color:#fff}
+.hero .sub{color:var(--muted)}
+.sec{margin:10px 0 4px;font-family:var(--px);font-size:9px;color:var(--gold);letter-spacing:1px}
+.list{display:flex;flex-direction:column;gap:3px}
+.item{display:flex;align-items:center;gap:6px;padding:3px 6px;background:var(--panel2);border:2px solid #000;cursor:pointer;text-align:left;width:100%;box-shadow:none}
+.item:hover{background:#3a2f4e}
+.item .grow{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .dim{color:var(--muted)}
+.tag{font-size:15px;padding:0 4px;border:1px solid #000;background:#000;color:#fff;white-space:nowrap}
+.tag.war{background:#7a1f1a}.tag.truce{background:#2a5a7a}.tag.ally{background:#2a6a2a}
+.dead{opacity:.55}
+.btns{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.log{font-size:17px}
+.log .y{color:var(--gold);margin-right:6px}
+/* family tree */
+.ftree{display:flex;flex-direction:column;align-items:stretch;gap:0}
+.fgen{position:relative;padding:4px 0 10px}
+.fgen+.fgen::before{content:'';position:absolute;left:50%;top:-10px;height:12px;border-left:2px solid #6a5a84}
+.fgen.sib::before{border-left-style:dotted}
+.fgen .glabel{font-size:15px;color:var(--muted);text-align:center;margin-bottom:3px}
+.frow{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+.fnode{display:flex;flex-direction:column;align-items:center;gap:1px;width:78px;padding:4px 2px;background:var(--panel2);border:2px solid #000;cursor:pointer;font-size:15px;line-height:1;box-shadow:inset 0 0 0 1px var(--hi)}
+.fnode img{width:32px;height:32px;image-rendering:pixelated}
+.fnode b{font-weight:normal;color:#fff;font-size:16px;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fnode span,.fnode i{color:var(--muted);font-style:normal;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fnode.me{box-shadow:inset 0 0 0 2px var(--gold)}
+.fnode.empty{cursor:default;color:var(--muted);justify-content:center;height:62px}
+.heart{color:#ff5f86;align-self:center;font-size:20px}
+/* tech tree */
+.ttwrap{overflow-x:auto;border:2px solid #000;background:#120f1c;padding:4px 0}
+.tt{position:relative}
+.tt svg{position:absolute;left:0;top:0;pointer-events:none}
+.tn{position:absolute;width:112px;height:40px;border:2px solid #000;padding:2px 4px;font-size:15px;line-height:1;background:#2a2438;color:#8e84a0;overflow:hidden}
+.tn b{display:block;font-weight:normal;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn.known{color:#111}
+.tn.cur{background:#3a3050;color:#fff;box-shadow:inset 0 0 0 1px var(--gold)}
+.tn.avail{color:#d8cfe8}
+.tn .pg{position:absolute;left:0;bottom:0;height:3px;background:var(--gold)}
+#mini{position:fixed;right:8px;bottom:calc(var(--tb,100px) + 16px);width:172px;z-index:4;image-rendering:pixelated;cursor:pointer;border:3px solid #000;box-shadow:inset 0 0 0 2px var(--hi),4px 4px 0 rgba(0,0,0,.5);background:#0f1d38}
+#toasts{position:fixed;top:calc(var(--th,48px) + 14px);left:8px;display:flex;flex-direction:column;gap:5px;z-index:7;width:min(400px,calc(100% - 16px));pointer-events:none}
+.toast{pointer-events:auto;padding:5px 9px;cursor:pointer;font-size:17px;line-height:1.1;animation:tin .25s steps(4)}
+.toast.war,.toast.capture,.toast.fall{border-color:#000;box-shadow:inset 0 0 0 2px #a03a30,4px 4px 0 rgba(0,0,0,.5)}
+.toast.peace,.toast.alliance{box-shadow:inset 0 0 0 2px #3a8ac0,4px 4px 0 rgba(0,0,0,.5)}
+.toast.country,.toast.culture{box-shadow:inset 0 0 0 2px var(--gold),4px 4px 0 rgba(0,0,0,.5)}
+@keyframes tin{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+#modal{position:fixed;inset:0;background:rgba(5,3,10,.72);z-index:10;display:flex;align-items:center;justify-content:center;padding:16px}
+#modalBox{width:min(520px,100%);max-height:100%;overflow:auto;padding:16px}
+#modalBox h2{font-family:var(--px);font-size:13px;color:var(--gold);margin:0 0 12px;line-height:1.5}
+#modalBox p{margin:6px 0;color:#e6dcc8}
+#modalBox .kv{grid-template-columns:120px 1fr;gap:8px}
+#modalBox kbd{background:#000;padding:0 5px;border:1px solid var(--hi);font-family:var(--vt)}
+.hint{color:var(--muted);font-size:17px}
+#graph{width:100%;height:120px;image-rendering:pixelated;border:2px solid #000;background:#120f1c;display:block}
+@media (max-width:760px){
+  html,body{font-size:18px}
+  .brand,.lbl{display:none}
+  button{font-size:17px;padding:1px 6px}
+  #top{gap:5px;padding:4px 6px}
+  #panel{left:8px;right:8px;width:auto;top:auto;bottom:calc(var(--tb,100px) + 14px);max-height:min(52%,calc(100% - var(--th,48px) - var(--tb,100px) - 36px))}
+  #mini{display:none}
+  #toasts{top:auto;bottom:calc(var(--tb,100px) + 14px)}
+  .tool{min-width:52px}
+}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="World map"></canvas>
+<header id="top" class="pbox">
+  <div class="brand">PIXEL GENESIS</div>
+  <div id="stats">Year 0</div>
+  <div class="grp" id="speeds" role="group" aria-label="Simulation speed"></div>
+  <div class="grp">
+    <button id="bWorld" title="Countries, cultures, history and stats">World</button>
+    <button id="bBorders" class="on" title="Toggle territory borders">Borders</button>
+    <button id="bNames" class="on" title="Toggle place names">Names</button>
+    <button id="bNew" title="Create a new world">New World</button>
+    <button id="bHelp" title="How to play">?</button>
+  </div>
+</header>
+<div id="toasts" aria-live="polite"></div>
+<canvas id="mini" title="Minimap — click to jump"></canvas>
+<aside id="panel" class="pbox" hidden>
+  <div id="panelHead"><div id="panelTitle"></div><button id="pFollow" title="Follow with camera" hidden>Follow</button><button id="pClose" title="Close">X</button></div>
+  <div id="panelBody"></div>
+</aside>
+<footer id="toolbar" class="pbox">
+  <div class="row">
+    <div class="grp" id="cats" role="tablist"></div>
+    <span class="sp"></span>
+    <span class="lbl">Brush</span>
+    <div class="grp" id="brushes"></div>
+  </div>
+  <div id="tools"></div>
+</footer>
+<div id="modal" hidden><div id="modalBox" class="pbox"></div></div>
+<script>
+'use strict';
+/* =====================================================================
+   PIXEL GENESIS — a pixel-art god simulator
+   ===================================================================== */
+const T = 8;          // world pixels per tile
+const TPY = 240;      // simulation ticks per in-game year
+const TICK_HZ = 30;   // ticks per second at 1x speed
+
+let W = 192, H = 128, N = W * H;
+let rnd = Math.random;
+
+function mulberry32(a){return function(){a|=0;a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+const rand=(a,b)=>a+rnd()*(b-a);
+const randi=(a,b)=>Math.floor(a+rnd()*(b-a+1));
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const chance=p=>rnd()<p;
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const dist=(ax,ay,bx,by)=>Math.hypot(ax-bx,ay-by);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function hash2(x,y,s){let h=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1274126177))|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return(h>>>0)/4294967296;}
+function hexRgb(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
+function rgbHex(r,g,b){const f=v=>clamp(Math.round(v),0,255);return'#'+((1<<24)|(f(r)<<16)|(f(g)<<8)|f(b)).toString(16).slice(1);}
+function shadeHex(h,f){const c=hexRgb(h);return rgbHex(c[0]*f,c[1]*f,c[2]*f);}
+function mixHex(a,b,t){const A=hexRgb(a),B=hexRgb(b);return rgbHex(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t);}
+function c32(h,a){if(a===undefined)a=255;const c=hexRgb(h);return((a<<24)|(c[2]<<16)|(c[1]<<8)|c[0])>>>0;}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const fmt=n=>Math.floor(n).toLocaleString('en-US');
+
+/* ---------------- languages & names ---------------- */
+const CONS=['b','c','d','f','g','h','j','k','l','m','n','p','r','s','t','v','w','z','th','sh','kh','dr','br','gr','st','tr','ch','ll','q','x','y'];
+const VOWS=['a','e','i','o','u','a','e','o','ae','ia','ei','ou','au','oa','y'];
+const FINS=['n','r','s','l','k','m','th','d','x','sh','t','nd','rn'];
+const PLACE_ENDS=['heim','dor','grad','ton','ford','holm','mar','wick','vale','ra','ia','esh','kar','burg','polis','stad','gard','mere','by','al','oth','ion','und','eth'];
+function makeLang(){
+  return {
+    c:shuffle(CONS.slice()).slice(0,randi(7,11)),
+    v:shuffle(VOWS.slice()).slice(0,randi(3,5)),
+    f:shuffle(FINS.slice()).slice(0,randi(2,4)),
+    fem:[pick(['a','ia','e','ra','na','elle','i','wyn','ah','is']),pick(['a','ia','e','ya','ette','ine','la'])],
+    mal:[pick(['o','us','an','ar','ik','or','en','um','ius']),pick(['os','ok','ir','an','ed','ul','ar','ek'])],
+    place:shuffle(PLACE_ENDS.slice()).slice(0,4),
+    fin:chance(.5)
+  };
+}
+function mutateLang(L){
+  const n=JSON.parse(JSON.stringify(L));
+  n.c[randi(0,n.c.length-1)]=pick(CONS);
+  n.v[randi(0,n.v.length-1)]=pick(VOWS);
+  n.place[randi(0,n.place.length-1)]=pick(PLACE_ENDS);
+  if(chance(.5))n.fem[0]=pick(['a','ia','e','ra','na','elle','i','wyn']);
+  if(chance(.5))n.mal[0]=pick(['o','us','an','ar','ik','or','en','um']);
+  return n;
+}
+function word(L,syl){let s='';for(let i=0;i<syl;i++){if(i>0||chance(.75))s+=pick(L.c);s+=pick(L.v);}if(L.fin&&chance(.5))s+=pick(L.f);return s;}
+function makeName(fn,maxLen){for(let k=0;k<20;k++){const s=fn();if(s.length>=3&&s.length<=maxLen)return cap1(s);}return cap1((fn()+'xxx').slice(0,maxLen));}
+function personName(L,sex){return makeName(()=>word(L,randi(1,2))+(chance(.6)?pick(sex?L.mal:L.fem):''),9);}
+function surname(L){return makeName(()=>word(L,2)+(chance(.3)?pick(L.f):''),10);}
+function placeName(L){return makeName(()=>word(L,randi(1,2))+pick(L.place),12);}
+function cultureName(L){return makeName(()=>word(L,2)+pick(['i','an','ar','ese','ic','ari','en','u','ish','']),10);}
+let GENERIC_LANG=makeLang();
+
+const ANIMAL_NAMES=['Bramble','Clover','Pip','Thistle','Mossy','Fern','Pebble','Biscuit','Maple','Hazel','Juniper','Nutmeg','Willow','Daisy','Rusty','Shadow','Fang','Ember','Storm','Ash','Bruno','Grizzle','Honey','Cocoa','Patches','Snowball','Dot','Buttons','Tuft','Sorrel','Bean','Poppy','Ginger','Barley','Mocha','Zephyr','Echo','Luna','Sable','Onyx','Tansy','Wren','Basil','Truffle','Chestnut','Acorn','Rowan','Birch','Cinder','Smudge','Socks','Marble','Pepper','Sage','Juno','Kiwi','Peanut','Muffin','Olive','Nimbus','Flint','Comet','Dusty','Bolt','Ivy','Quill','Rook','Tiger','Misty','Clove','Sprout','Fudge','Waffle','Pumpkin','Blaze','Frost','Holly','Jasper','Koda','Lark','Moose','Nova','Oakley','Pixel','Rascal','Scout','Toffee','Velvet','Whisker','Yarrow','Ziggy'];
+const TRAITS=['brave','kind','greedy','curious','lazy','strong','wise','charming','grumpy','cheerful','ambitious','loyal'];
+
+/* ---------------- colors ---------------- */
+const PALETTE=['#d94848','#3f7fe0','#e8b430','#9b4fd9','#2fb5a0','#e8772e','#e0559e','#6cc23a','#5b5be0','#b85a30','#2ea3e0','#c8c83a','#c03ad0','#3ad97a','#8a5a3a','#e8e8e8','#5a5a6a','#8ad0ff','#ff9a8a','#4a8a4a','#a0306a','#30608a'];
+function pickColor(used){const free=PALETTE.filter(c=>!used.has(c));if(free.length)return pick(free);return rgbHex(randi(50,230),randi(50,230),randi(50,230));}
+
+/* ---------------- species ---------------- */
+const SPECIES={
+  human:  {name:'Human',  hp:30, speed:.075,adult:16, life:[55,88],decay:.2},
+  sheep:  {name:'Sheep',  hp:12, speed:.045,adult:1,  life:[9,13], decay:.3, diet:'grass',litter:[1,2],gest:90, mateCd:200,meat:6, herd:true,prey:true},
+  cow:    {name:'Cow',    hp:22, speed:.04, adult:2,  life:[14,20],decay:.3, diet:'grass',litter:[1,1],gest:140,mateCd:300,meat:10,herd:true,prey:true},
+  deer:   {name:'Deer',   hp:14, speed:.072,adult:1.5,life:[10,16],decay:.3, diet:'grass',litter:[1,2],gest:110,mateCd:240,meat:7, herd:true,prey:true,skittish:true},
+  rabbit: {name:'Rabbit', hp:5,  speed:.068,adult:.5, life:[4,8],  decay:.34,diet:'grass',litter:[2,4],gest:45, mateCd:130,meat:2, prey:true,skittish:true},
+  chicken:{name:'Chicken',hp:4,  speed:.04, adult:.5, life:[5,8],  decay:.34,diet:'grass',litter:[1,3],gest:50, mateCd:140,meat:2, prey:true},
+  wolf:   {name:'Wolf',   hp:20, speed:.08, adult:1.5,life:[9,14], decay:.16, diet:'meat', litter:[1,2],gest:120,mateCd:360,meat:4, dmg:4, pack:true,eats:['sheep','deer','rabbit','chicken','cow']},
+  bear:   {name:'Bear',   hp:45, speed:.065,adult:3,  life:[20,30],decay:.12,diet:'meat', litter:[1,2],gest:160,mateCd:480,meat:12,dmg:8, eats:['deer','sheep','cow','rabbit']},
+};
+const ANIMALS=['sheep','cow','deer','rabbit','chicken','wolf','bear'];
+const ANIMAL_CAP=1000, SPECIES_CAP=200, PREDATOR_CAP={wolf:40,bear:16}, HUMAN_CAP=1500;
+
+/* ---------------- technology tree ---------------- */
+const TECH_MULT=2.2;
+const TECHS=[
+  {id:'tools',      name:'Stone Tools',   cost:40, req:[],                       kind:'eco', desc:'Stone spears, faster gathering'},
+  {id:'hunting',    name:'Hunting',       cost:60, req:['tools'],                kind:'mil', desc:'Better hunts, leather armor'},
+  {id:'carpentry',  name:'Carpentry',     cost:70, req:['tools'],                kind:'eco', desc:'Wooden huts, settlers'},
+  {id:'fishing',    name:'Fishing',       cost:70, req:['tools'],                kind:'eco', desc:'Fishing and docks'},
+  {id:'agriculture',name:'Agriculture',   cost:110,req:['hunting'],              kind:'eco', desc:'Farms'},
+  {id:'leadership', name:'Leadership',    cost:120,req:['carpentry'],            kind:'gov', desc:'Tribes can found countries'},
+  {id:'pottery',    name:'Pottery',       cost:110,req:['agriculture'],          kind:'eco', desc:'Granaries store more food'},
+  {id:'masonry',    name:'Masonry',       cost:140,req:['carpentry'],            kind:'eco', desc:'Stone houses, towns'},
+  {id:'writing',    name:'Writing',       cost:180,req:['pottery','leadership'], kind:'sci', desc:'Libraries boost research'},
+  {id:'bronze',     name:'Bronze Working',cost:200,req:['masonry'],              kind:'mil', desc:'Mining ore, smithies, bronze swords'},
+  {id:'religion',   name:'Religion',      cost:200,req:['writing'],              kind:'sci', desc:'Temples'},
+  {id:'warfare',    name:'Warfare',       cost:240,req:['bronze','leadership'],  kind:'mil', desc:'Barracks, metal armor'},
+  {id:'math',       name:'Mathematics',   cost:280,req:['writing'],              kind:'sci', desc:'+15% research'},
+  {id:'iron',       name:'Iron Working',  cost:360,req:['bronze'],               kind:'mil', desc:'Iron swords and armor'},
+  {id:'trade',      name:'Trade',         cost:320,req:['math'],                 kind:'eco', desc:'Markets, better relations'},
+  {id:'engineering',name:'Engineering',   cost:450,req:['iron','math'],          kind:'eco', desc:'Defensive towers'},
+  {id:'philosophy', name:'Philosophy',    cost:550,req:['religion','math'],      kind:'sci', desc:'+25% research'},
+  {id:'feudalism',  name:'Feudalism',     cost:500,req:['engineering','religion'],kind:'gov',desc:'Castles, cities'},
+  {id:'steel',      name:'Steel',         cost:650,req:['iron','engineering'],   kind:'mil', desc:'Steel swords and plate'},
+  {id:'gunpowder',  name:'Gunpowder',     cost:900,req:['steel','philosophy'],   kind:'mil', desc:'Muskets'},
+];
+const TECH=Object.fromEntries(TECHS.map(t=>[t.id,t]));
+(function computeTechDepth(){const d=t=>t.depth!==undefined?t.depth:(t.depth=t.req.length?1+Math.max(...t.req.map(r=>d(TECH[r]))):0);TECHS.forEach(d);})();
+
+const WEAPONS=[{name:'Fists',dmg:0},{name:'Stone Spear',dmg:3},{name:'Bronze Sword',dmg:5},{name:'Iron Sword',dmg:7},{name:'Steel Sword',dmg:9},{name:'Musket',dmg:12,range:3.5}];
+const ARMORS=[{name:'None',def:0},{name:'Leather',def:1},{name:'Bronze Mail',def:2.2},{name:'Iron Armor',def:3.4},{name:'Steel Plate',def:4.6}];
+const W_COST=[null,{wood:1,stone:1},{wood:1,ore:2},{wood:1,ore:3},{ore:4},{wood:2,ore:4}];
+const A_COST=[null,{hide:2},{ore:3},{ore:4},{ore:5}];
+
+/* ---------------- buildings ---------------- */
+const BUILD={
+  campfire:{name:'Campfire', cost:{},                 time:1,  cap:4},
+  tent:    {name:'Tent',     cost:{wood:3},           time:40, cap:3},
+  hut:     {name:'Hut',      cost:{wood:10},          time:80, cap:5, tech:'carpentry'},
+  house:   {name:'House',    cost:{wood:8,stone:12},  time:140,cap:8, tech:'masonry'},
+  farm:    {name:'Farm',     cost:{wood:4},           time:50, tech:'agriculture'},
+  dock:    {name:'Dock',     cost:{wood:20},          time:100,tech:'fishing'},
+  granary: {name:'Granary',  cost:{wood:15,stone:5},  time:100,tech:'pottery'},
+  smithy:  {name:'Smithy',   cost:{wood:15,stone:20}, time:140,tech:'bronze'},
+  library: {name:'Library',  cost:{wood:20,stone:20}, time:160,tech:'writing'},
+  temple:  {name:'Temple',   cost:{wood:10,stone:40}, time:200,tech:'religion'},
+  barracks:{name:'Barracks', cost:{wood:30,stone:25}, time:180,tech:'warfare'},
+  market:  {name:'Market',   cost:{wood:25,stone:15}, time:150,tech:'trade'},
+  tower:   {name:'Tower',    cost:{wood:5,stone:30},  time:160,tech:'engineering'},
+  castle:  {name:'Castle',   cost:{wood:40,stone:120},time:400,cap:12,tech:'feudalism'},
+};
+const HOUSING=['house','hut','tent'];
+const LEVEL_NAMES=['Camp','Village','Town','City'];
+const GOV_TYPES=[
+  {t:'Kingdom',m:'King',f:'Queen'},{t:'Empire',m:'Emperor',f:'Empress'},{t:'Chiefdom',m:'High Chief',f:'High Chief'},
+  {t:'Republic',m:'Consul',f:'Consul'},{t:'Sultanate',m:'Sultan',f:'Sultana'},{t:'Duchy',m:'Duke',f:'Duchess'},
+  {t:'Realm',m:'Lord',f:'Lady'},{t:'Confederacy',m:'Chancellor',f:'Chancellor'},{t:'Dominion',m:'Overlord',f:'Overlady'}];
+
+/* ---------------- global state ---------------- */
+const G={};
+function resetState(){
+  Object.assign(G,{tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
+    countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1},
+    sc:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0});
+}
+resetState();
+
+const LOUD_KINDS=new Set(['war','peace','country','culture','fall','capture','alliance']);
+function log(msg,kind,x,y){
+  const e={year:G.year,msg,kind:kind||'info',x,y};
+  G.log.push(e);
+  if(G.log.length>500)G.log.shift();
+  if(LOUD_KINDS.has(e.kind)&&typeof toast==='function')toast(e);
+}
+
+/* =====================================================================
+   WORLD: terrain data, generation, tile rendering
+   ===================================================================== */
+const DEEP=0,SHALLOW=1,SAND=2,GRASS=3,HILLS=4,MOUNT=5,SNOW=6;
+const TER_NAMES=['Deep Ocean','Shallow Water','Beach','Grassland','Hills','Mountains','Snowy Peaks'];
+const PAINT_H=[.22,.36,.415,.55,.72,.82,.93];
+function terOf(h){return h<.32?DEEP:h<.40?SHALLOW:h<.43?SAND:h<.68?GRASS:h<.77?HILLS:h<.88?MOUNT:SNOW;}
+
+let hgt,moist,ter,tree,grass,traffic,road,owner,bldAt,resv,dirtyMark;
+let terrCan,terrCtx,terrImg,terrBuf,ovCan,ovCtx,ovImg,ovBuf,miniCan,miniCtx,miniImg,miniBuf,miniBase;
+const dirtyTiles=[];let fullDirty=true;
+
+function walkable(i){const t=ter[i];return t===SAND||t===GRASS||t===HILLS;}
+function idxOf(u){return (u.y|0)*W+(u.x|0);}
+
+function allocWorld(w,h){
+  W=w;H=h;N=w*h;
+  hgt=new Float32Array(N);moist=new Float32Array(N);ter=new Uint8Array(N);tree=new Uint8Array(N);
+  grass=new Float32Array(N);traffic=new Uint16Array(N);road=new Uint8Array(N);owner=new Int32Array(N);
+  bldAt=new Int32Array(N);resv=new Uint32Array(N);dirtyMark=new Uint8Array(N);dirtyTiles.length=0;
+  terrCan=makeCanvas(W*T,H*T);terrCtx=terrCan.getContext('2d');terrImg=terrCtx.createImageData(W*T,H*T);terrBuf=new Uint32Array(terrImg.data.buffer);
+  ovCan=makeCanvas(W*T,H*T);ovCtx=ovCan.getContext('2d');ovImg=ovCtx.createImageData(W*T,H*T);ovBuf=new Uint32Array(ovImg.data.buffer);
+  miniCan=makeCanvas(W,H);miniCtx=miniCan.getContext('2d');miniImg=miniCtx.createImageData(W,H);miniBuf=new Uint32Array(miniImg.data.buffer);miniBase=new Uint32Array(N);
+  allocPath();allocGrid();
+}
+
+/* ---------------- palettes ---------------- */
+const TPAL_HEX={
+  deep:['#1b3a6b','#1f4278','#18355f','#2f5c9a'],
+  shallow:['#2c6aa8','#3277b8','#2862a0','#5fa0d8'],
+  sand:['#e3cf87','#d8c177','#c9b166','#f0de9e'],
+  lush:['#4f9e3c','#58aa44','#458e35','#6abb52'],
+  dry:['#97a846','#a2b350','#879a3e','#b3c35f'],
+  hills:['#71883f','#81984b','#5e7334','#9a9a86'],
+  hillsDry:['#8e8f44','#9c9c50','#7a7a3a','#a8a088'],
+  mount:['#7d766d','#8f887d','#5e5850','#aaa398'],
+  snow:['#e4ebf3','#f4f8fc','#b8c6d6','#ffffff'],
+  road:['#a07c4c','#8d6b3f','#b48e5c','#7a5a34'],
+};
+let PALC={};const FOAM=c32('#a8d6f2');
+function compilePalettes(){const F=[.8,.9,1,1.08,1.16];PALC={};for(const k in TPAL_HEX)PALC[k]=F.map(f=>TPAL_HEX[k].map(h=>c32(shadeHex(h,f))));}
+
+const TREE_SPR={
+  round:["...gg...","..gGGg..",".gGGGgg.",".gGgGgo.",".oggggo.","..ooto..","...t....","..sts..."],
+  round2:["..ggg...",".gGGgg..","gGGGggo.","gGgggoo.",".ogggo..","...t....","...t....","..sts..."],
+  pine:["...o....","...g....","..ogo...","..gGg...",".ogGgo..",".gGGgo..","oggggoo.","..sts..."],
+};
+const TREE_PAL={
+  lush:{G:'#66b84e',g:'#3d8f35',o:'#2a6a28',t:'#6b4423'},
+  dry:{G:'#aabb4c',g:'#7f9a35',o:'#5f7a28',t:'#6b4423'},
+  pine:{G:'#469456',g:'#2c6e40',o:'#1c4c2e',t:'#5a3a1e'},
+};
+const TREEC={};
+function treeSprite(sp,pal){
+  const key=sp+pal;if(TREEC[key])return TREEC[key];
+  const rows=TREE_SPR[sp],P=TREE_PAL[pal],out=new Uint32Array(64);
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){const ch=rows[y][x];out[y*8+x]=ch==='.'?0:ch==='s'?1:c32(P[ch]);}
+  return TREEC[key]=out;
+}
+function darken32(c,f){return((255<<24)|((((c>>16)&255)*f)<<16)|((((c>>8)&255)*f)<<8)|((c&255)*f))>>>0;}
+
+/* ---------------- tile renderer ---------------- */
+function renderTile(tx,ty){
+  if(tx<0||ty<0||tx>=W||ty>=H)return;
+  const i=ty*W+tx,t=ter[i],stride=W*T,base=ty*T*stride+tx*T,buf=terrBuf;
+  const j=Math.min(ty+1,H-1)*W+Math.min(tx+1,W-1);
+  let lvl=2;
+  if(t>=SAND)lvl=clamp(Math.round((hgt[i]-hgt[j])*70)+2,0,4);
+  let key;
+  switch(t){case DEEP:key='deep';break;case SHALLOW:key='shallow';break;case SAND:key='sand';break;
+    case GRASS:key=moist[i]<.4?'dry':'lush';break;case HILLS:key=moist[i]<.4?'hillsDry':'hills';break;
+    case MOUNT:key='mount';break;default:key='snow';}
+  const P=PALC[key][lvl];
+  for(let py=0;py<T;py++){const row=base+py*stride;for(let px=0;px<T;px++){const r=hash2(tx*T+px,ty*T+py,7);buf[row+px]=r<.07?P[3]:r<.22?P[2]:r<.45?P[1]:P[0];}}
+  if(t===MOUNT||t===SNOW||t===HILLS){
+    const hill=t===HILLS,sl=hill?.9:1.7,top0=hill?4:1;
+    for(let py=0;py<T;py++)for(let px=0;px<T;px++){
+      const rx=Math.abs(px-3.5),top=top0+rx*sl;
+      if(py+.5<top)continue;
+      const k=base+py*stride+px;
+      if(px<=3)buf[k]=(py+.5<top+1.2)?P[3]:P[1];else buf[k]=P[2];
+    }
+  }else if(t===DEEP){
+    if(hash2(tx,ty,3)<.22){const yy=1+((hash2(tx,ty,4)*6)|0),xx=(hash2(tx,ty,5)*5)|0;for(let k=0;k<3;k++)buf[base+yy*stride+xx+k]=P[3];}
+  }else if(t===SHALLOW){
+    const L=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&ter[y*W+x]>=SAND;
+    if(L(tx,ty-1))for(let px=0;px<T;px++)if(hash2(tx*T+px,ty,9)<.8)buf[base+px]=FOAM;
+    if(L(tx,ty+1))for(let px=0;px<T;px++)if(hash2(tx*T+px,ty,10)<.8)buf[base+7*stride+px]=FOAM;
+    if(L(tx-1,ty))for(let py=0;py<T;py++)if(hash2(tx,ty*T+py,11)<.8)buf[base+py*stride]=FOAM;
+    if(L(tx+1,ty))for(let py=0;py<T;py++)if(hash2(tx,ty*T+py,12)<.8)buf[base+py*stride+7]=FOAM;
+  }
+  if(road[i]&&t>=SAND&&t<=HILLS){
+    const RP=PALC.road[2];
+    const put=(x0,y0,x1,y1)=>{for(let py=y0;py<=y1;py++)for(let px=x0;px<=x1;px++){const r=hash2(tx*T+px,ty*T+py,13);buf[base+py*stride+px]=r<.15?RP[3]:r<.4?RP[1]:RP[0];}};
+    put(2,2,5,5);
+    const C=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&(road[y*W+x]||bldAt[y*W+x]);
+    if(C(tx,ty-1))put(2,0,5,1);if(C(tx,ty+1))put(2,6,5,7);if(C(tx-1,ty))put(0,2,1,5);if(C(tx+1,ty))put(6,2,7,5);
+  }
+  let mini=P[0];
+  if(tree[i]&&(t===GRASS||t===HILLS)){
+    let sp,pal;
+    if(t===HILLS||hgt[i]>.62){sp='pine';pal='pine';}else{sp=hash2(tx,ty,5)<.5?'round':'round2';pal=moist[i]<.4?'dry':'lush';}
+    const S=treeSprite(sp,pal);
+    for(let k=0;k<64;k++){const v=S[k];if(!v)continue;const idx=base+(k>>3)*stride+(k&7);buf[idx]=v===1?darken32(buf[idx],.72):v;}
+    mini=S[18]||S[19];
+  }
+  miniBase[i]=mini;miniBuf[i]=mini;G.miniDirty=true;
+  if(!dirtyMark[i]){dirtyMark[i]=1;dirtyTiles.push(i);}
+}
+function renderTileN(i){const x=i%W,y=(i/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)renderTile(x+dx,y+dy);}
+function renderAllTiles(){for(let y=0;y<H;y++)for(let x=0;x<W;x++)renderTile(x,y);fullDirty=true;}
+function flushTerrain(){
+  if(fullDirty||dirtyTiles.length>250){terrCtx.putImageData(terrImg,0,0);}
+  else for(const i of dirtyTiles){const x=i%W,y=(i/W)|0;terrCtx.putImageData(terrImg,0,0,x*T,y*T,T,T);}
+  for(const i of dirtyTiles)dirtyMark[i]=0;
+  dirtyTiles.length=0;fullDirty=false;
+}
+
+/* ---------------- noise & generation ---------------- */
+function valueNoise(seed){return(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=hash2(xi,yi,seed),b=hash2(xi+1,yi,seed),c=hash2(xi,yi+1,seed),d=hash2(xi+1,yi+1,seed);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;};}
+function fbm(n,x,y,oct){let a=1,f=1,s=0,t=0;for(let o=0;o<oct;o++){s+=n(x*f+o*17.3,y*f+o*9.1)*a;t+=a;a*=.5;f*=2;}return s/t;}
+
+function genTerrain(type){
+  const n1=valueNoise(randi(1,1e9)),n2=valueNoise(randi(1,1e9)),n3=valueNoise(randi(1,1e9));
+  if(type==='ocean'||type==='flat'){
+    for(let i=0;i<N;i++){const x=i%W,y=(i/W)|0;hgt[i]=type==='ocean'?.22:.5+fbm(n1,x/20,y/20,3)*.08;moist[i]=fbm(n2,x/30,y/30,4);}
+    if(type==='flat')for(let i=0;i<N;i++){const x=i%W,y=(i/W)|0;const e=Math.min(x,y,W-1-x,H-1-y);if(e<2)hgt[i]=.36;}
+  }else{
+    const e=new Float32Array(N);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      let v;
+      if(type==='islands')v=fbm(n1,x/16,y/16,5)*.8+fbm(n3,x/50,y/50,3)*.2;
+      else if(type==='pangaea')v=fbm(n1,x/36,y/36,5)*.55+(1-Math.hypot((x/W-.5)*2,(y/H-.5)*2))*.55;
+      else v=fbm(n1,x/40,y/40,6);
+      const ex=Math.min(x,W-1-x)/(W*.09),ey=Math.min(y,H-1-y)/(H*.09);
+      v-=(1-Math.min(1,ex,ey))*.4;
+      e[y*W+x]=v;
+    }
+    const landFrac=type==='islands'?.32:type==='pangaea'?.5:.44;
+    const s=Float32Array.from(e).sort();
+    const q=s[Math.floor((1-landFrac)*(N-1))],mn=s[0],mx=s[N-1];
+    for(let i=0;i<N;i++){const v=e[i];hgt[i]=v<q?.05+(v-mn)/Math.max(1e-6,q-mn)*.349:.4+Math.pow((v-q)/Math.max(1e-6,mx-q),1.15)*.58;}
+    for(let i=0;i<N;i++){const x=i%W,y=(i/W)|0;moist[i]=fbm(n2,x/30,y/30,4);}
+  }
+  for(let i=0;i<N;i++){
+    ter[i]=terOf(hgt[i]);grass[i]=1;tree[i]=0;road[i]=0;traffic[i]=0;owner[i]=0;bldAt[i]=0;resv[i]=0;
+    const x=i%W,y=(i/W)|0,f=fbm(n3,x/9,y/9,3);
+    if(ter[i]===GRASS&&f+(moist[i]-.5)*.9>.56)tree[i]=1;
+    else if(ter[i]===HILLS&&f>.6)tree[i]=1;
+  }
+}
+
+/* ---------------- terrain editing ---------------- */
+function treeOk(i){const t=ter[i];return(t===GRASS||t===HILLS)&&!bldAt[i]&&!road[i];}
+function setHeight(i,h){
+  hgt[i]=clamp(h,0,1);const nt=terOf(hgt[i]);
+  if(nt!==ter[i]){ter[i]=nt;onTerrainChanged(i);}
+}
+function onTerrainChanged(i){
+  if(tree[i]&&!(ter[i]===GRASS||ter[i]===HILLS))tree[i]=0;
+  if(!walkable(i)){road[i]=0;traffic[i]=0;if(bldAt[i]){const b=G.buildings.get(bldAt[i]);if(b)destroyBuilding(b,true);else bldAt[i]=0;}}
+  G.territoryDirty=true;
+}
+function displaceUnits(cx,cy,r){
+  forNear(cx,cy,r+2,u=>{
+    const i=idxOf(u);if(walkable(i))return;
+    const j=findTile(u.x,u.y,3,k=>walkable(k));
+    if(j>=0){u.x=j%W+.5;u.y=((j/W)|0)+.5;u.path=null;}
+    else killUnit(u,ter[i]<=SHALLOW?'drowned':'crushed by rocks');
+  });
+}
+
+/* ---------------- territory ---------------- */
+function computeTerritory(){
+  owner.fill(0);
+  const vs=[...G.villages.values()].filter(v=>v.alive).sort((a,b)=>a.id-b.id);
+  for(const v of vs){
+    const r=v.radius,r2=r*r+r;
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+      if(dx*dx+dy*dy>r2)continue;const x=v.x+dx,y=v.y+dy;
+      if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;
+      if(owner[i]||ter[i]===DEEP)continue;owner[i]=v.id;
+    }
+  }
+  G.territoryDirty=false;G.ovDirty=true;
+}
+function renderOverlay(){
+  ovBuf.fill(0);
+  const info=new Map();
+  for(const v of G.villages.values()){
+    if(!v.alive)continue;
+    const k=v.country?G.countries.get(v.country):null;
+    const col=k&&k.alive?k.color:(G.cultures.get(v.culture)||{color:'#cccccc'}).color;
+    info.set(v.id,{key:k&&k.alive?'k'+k.id:'v'+v.id,fill:c32(col,k?52:30),edge:c32(col,235),rgb:hexRgb(col),tribe:!k});
+  }
+  const stride=W*T;
+  const differs=(x,y,key)=>{if(x<0||y<0||x>=W||y>=H)return true;const o=owner[y*W+x];if(!o)return true;const f=info.get(o);return!f||f.key!==key;};
+  for(let i=0;i<N;i++){
+    const o=owner[i];
+    if(!o){miniBuf[i]=miniBase[i];continue;}
+    const f=info.get(o);if(!f){miniBuf[i]=miniBase[i];continue;}
+    const mb=miniBase[i],r=mb&255,g=(mb>>8)&255,b=(mb>>16)&255;
+    miniBuf[i]=((255<<24)|(((b*.5+f.rgb[2]*.5)|0)<<16)|(((g*.5+f.rgb[1]*.5)|0)<<8)|((r*.5+f.rgb[0]*.5)|0))>>>0;
+    const tx=i%W,ty=(i/W)|0,base=ty*T*stride+tx*T;
+    for(let py=0;py<T;py++)ovBuf.fill(f.fill,base+py*stride,base+py*stride+T);
+    const e=f.edge,dash=f.tribe;
+    if(differs(tx,ty-1,f.key))for(let px=0;px<T;px++){if(!dash||((px>>1)&1))ovBuf[base+px]=e;}
+    if(differs(tx,ty+1,f.key))for(let px=0;px<T;px++){if(!dash||((px>>1)&1))ovBuf[base+(T-1)*stride+px]=e;}
+    if(differs(tx-1,ty,f.key))for(let py=0;py<T;py++){if(!dash||((py>>1)&1))ovBuf[base+py*stride]=e;}
+    if(differs(tx+1,ty,f.key))for(let py=0;py<T;py++){if(!dash||((py>>1)&1))ovBuf[base+py*stride+T-1]=e;}
+  }
+  ovCtx.putImageData(ovImg,0,0);
+  miniCtx.putImageData(miniImg,0,0);G.miniDirty=false;G.ovDirty=false;
+}
+
+/* ---------------- ambient world growth ---------------- */
+function hasTreeNeighbor(i){const x=i%W,y=(i/W)|0;for(let k=0;k<4;k++){const nx=x+DX[k],ny=y+DY[k];if(nx>=0&&ny>=0&&nx<W&&ny<H&&tree[ny*W+nx])return true;}return false;}
+function worldTick(){
+  const K=Math.ceil(N/120);
+  for(let k=0;k<K;k++){
+    const i=(rnd()*N)|0,t=ter[i];
+    if(t<SAND||t>HILLS)continue;
+    if(grass[i]<1)grass[i]=Math.min(1,grass[i]+.25);
+    if(!tree[i]&&t!==SAND&&treeOk(i)){
+      if(hasTreeNeighbor(i)){if(chance(owner[i]?.006:.03)){tree[i]=1;renderTile(i%W,(i/W)|0);}}
+      else if(!owner[i]&&moist[i]>.55&&chance(.002)){tree[i]=1;renderTile(i%W,(i/W)|0);}
+    }
+  }
+}
+function addTraffic(i){
+  if(road[i]||bldAt[i]||!owner[i])return;
+  if(traffic[i]<65000)traffic[i]++;
+  if(traffic[i]>=30&&ter[i]!==SAND){road[i]=1;tree[i]=0;renderTileN(i);}
+}
+function adjWater(i){const x=i%W,y=(i/W)|0;for(let k=0;k<4;k++){const nx=x+DX[k],ny=y+DY[k];if(nx>=0&&ny>=0&&nx<W&&ny<H&&ter[ny*W+nx]<=SHALLOW)return true;}return false;}
+function adjMount(i){const x=i%W,y=(i/W)|0;for(let k=0;k<4;k++){const nx=x+DX[k],ny=y+DY[k];if(nx>=0&&ny>=0&&nx<W&&ny<H&&ter[ny*W+nx]>=MOUNT)return true;}return false;}
+
+/* =====================================================================
+   SPRITES — all pixel art is defined here as character grids
+   ===================================================================== */
+function makeCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function drawRows(ctx,rows,pal,ox,oy){
+  ox=ox||0;oy=oy||0;
+  for(let y=0;y<rows.length;y++){const r=rows[y];for(let x=0;x<r.length;x++){const ch=r[x];if(ch==='.'||ch===' ')continue;const col=pal[ch];if(!col)continue;ctx.fillStyle=col;ctx.fillRect(ox+x,oy+y,1,1);}}
+}
+function spriteFrom(rows,pal){const w=Math.max(...rows.map(r=>r.length)),h=rows.length;const c=makeCanvas(w,h);drawRows(c.getContext('2d'),rows,pal);return c;}
+function flipped(c){const o=makeCanvas(c.width,c.height),x=o.getContext('2d');x.translate(c.width,0);x.scale(-1,1);x.drawImage(c,0,0);return o;}
+
+/* ---------------- humans ---------------- */
+const SKINS=['#f4cfa6','#e2ad80','#c68a5a','#9a6440','#6b4428'];
+const HAIRS=['#2a1d14','#5a3a1e','#8a5a2a','#dcb452','#a83a1a','#151515'];
+const ARMOR_COL=[null,'#8a5a30','#c88a3a','#9aa2ac','#dfe5ee'];
+const BLADE_COL=[null,null,'#d89a4a','#b8c0c8','#eef4ff'];
+const humanCache=new Map();
+function clothOf(u){
+  const v=u.village?G.villages.get(u.village):null;
+  if(v&&v.alive&&v.country){const k=G.countries.get(v.country);if(k&&k.alive)return k.color;}
+  if(u.culture){const c=G.cultures.get(u.culture);if(c)return c.color;}
+  return '#9a8a70';
+}
+function humanSprite(u,frame){
+  const child=u.age<12,elder=u.age>=58,crown=G.rulers.has(u.id);
+  const cloth=clothOf(u),hair=elder?'#cfcfcf':HAIRS[u.hair],skin=SKINS[u.skin];
+  const ar=child?0:u.armor,wp=child?0:u.weapon,f=u.sex===0;
+  const key=(child?1:0)+'|'+(f?1:0)+'|'+cloth+'|'+hair+'|'+u.skin+'|'+ar+'|'+wp+'|'+(crown?1:0)+'|'+frame+'|'+(u.dir<0?1:0);
+  let c=humanCache.get(key);if(c)return c;
+  let rows;
+  if(child){
+    rows=[".....",".....",".....",".HH..",".SS..",".CC..",frame?"P..P.":".PP.."];
+  }else if(f){
+    rows=[".....",".HH..","HSSH.","CCCC.","SCCS.","CCCC.",frame?"B..B.":".BB.."];
+    if(ar>=1){rows[4]="SAAS.";}
+    if(ar>=2){rows[1]=".AA..";}
+  }else{
+    rows=[".....",".HH..",".SS..","CCCC.","SCCS.",".PP..",frame?"B..B.":".BB.."];
+    if(ar>=1){rows[4]="SAAS.";}
+    if(ar>=2){rows[1]=".AA..";}
+  }
+  rows=rows.map(r=>r.split(''));
+  if(crown&&!child){rows[0][1]='Y';rows[0][2]='Y';}
+  if(wp===1){for(let y=1;y<=5;y++)rows[y][4]='w';rows[0][4]='m';}
+  else if(wp>=2&&wp<=4){rows[2][4]='b';rows[3][4]='b';rows[4][4]='h';}
+  else if(wp===5){for(let y=1;y<=4;y++)rows[y][4]='k';rows[1][4]='m';}
+  rows=rows.map(r=>r.join(''));
+  const pal={H:hair,S:skin,C:cloth,P:shadeHex(cloth,.55),B:'#3a2a1e',A:ARMOR_COL[ar]||cloth,Y:'#ffd23a',w:'#7a5a30',m:'#c8c8c8',b:BLADE_COL[wp]||'#ccc',h:'#5a3a1a',k:'#3a2a1a'};
+  c=spriteFrom(rows,pal);if(u.dir<0)c=flipped(c);
+  if(humanCache.size>3000)humanCache.clear();
+  humanCache.set(key,c);return c;
+}
+
+/* ---------------- animals (facing right) ---------------- */
+const ANIMAL_SPR={
+  sheep:{pal:{w:'#f4f4ee',W:'#d0d0c8',k:'#3a3a3a',l:'#2a2a2a'},f:[
+    [".wWw..","wwwwkk","wWwwkk",".l..l."],
+    [".wWw..","wwwwkk","wWwwkk","..l..l"]]},
+  cow:{pal:{w:'#f2f2f2',k:'#2a2a2a',p:'#f0a0a0',l:'#3a3030',h:'#e8e0c0'},f:[
+    [".....h.","wkkwwkk","wwwkwkp","wkwwww.",".l...l."],
+    [".....h.","wkkwwkk","wwwkwkp","wkwwww.","l...l.."]]},
+  deer:{pal:{b:'#a8692e',c:'#e2b47a',t:'#ffffff',k:'#2a1a10',a:'#d8c8a0',l:'#6a3e18'},f:[
+    ["....a.","....bk","tbbbb.",".bcb..",".l.l.."],
+    ["....a.","....bk","tbbbb.",".bcb..","l...l."]]},
+  rabbit:{pal:{g:'#a89a88',w:'#f4f4f4',k:'#2a2a2a'},f:[
+    ["..g.","..gk","wgg.",".g.g"],
+    ["..g.","..gk","wgg.","g..g"]]},
+  chicken:{pal:{w:'#fafafa',r:'#e03a2a',y:'#f0b020',l:'#e0a020'},f:[
+    ["..r.","..wy","www.",".l.."],
+    ["..r.","..wy","www.","l.l."]]},
+  wolf:{pal:{g:'#7c8088',G:'#a4a8b0',k:'#202020',l:'#4a4e56'},f:[
+    [".....g.","g...ggk","gGGggg.",".l..l.l"],
+    [".....g.","g...ggk","gGGggg.","l..l.l."]]},
+  bear:{pal:{b:'#6a4428',B:'#87593a',k:'#1a1008',l:'#4a2e18'},f:[
+    ["......b.",".bbbbbbb","bBBbbbbk","bbbbbbb.",".ll..ll."],
+    ["......b.",".bbbbbbb","bBBbbbbk","bbbbbbb.","ll..ll.."]]},
+};
+const animalCache={};
+function animalSprite(sp,frame,dir,male){
+  const key=sp+frame+(dir<0?'L':'R')+(male?'m':'f');
+  let c=animalCache[key];if(c)return c;
+  const A=ANIMAL_SPR[sp];let rows=A.f[frame].slice();
+  if(sp==='deer'&&!male)rows[0]='......';
+  c=spriteFrom(rows,A.pal);if(dir<0)c=flipped(c);
+  return animalCache[key]=c;
+}
+
+/* ---------------- buildings ---------------- */
+const BLD_SPR={
+  campfire:[["........","........","........","...e....","..eEe...","..EEE...",".wWwWw..","........"],
+            ["........","........","........","....e...","..eEe...","..EeE...",".wWwWw..","........"]],
+  tent:["........","........","...Ll...","..LLll..","..LLll..",".LLDDll.",".LLDDll.","LLLDDlll"],
+  hut:["........","...TT...","..TTTT..",".TTTTTT.","TRRRRRRT",".WWWWWW.",".WDWWGW.",".WDWWWW."],
+  house:["...rr...","..rRRr..",".rRRRRr.","rRRRRRRr",".SSSSSS.",".SGSSGS.",".SSDDSS.",".sSDDSs."],
+  farm:["CcCcCcCc","oooooooo","cCcCcCcC","oooooooo","CcCcCcCc","oooooooo","cCcCcCcC","oooooooo"],
+  dock:["........","........","........","........","WWWWWWWW","wWwWwWwW","w..w..w.","w..w..w."],
+  granary:["..RRRR..",".RRRRRR.","RRRRRRRR",".WWWWWW.",".WwWWwW.",".WWWWWW.",".WWDDWW.",".WWDDWW."],
+  smithy:["......K.","......K.","..rrrrK.",".rRRRRRr","rRRRRRRR",".SSSSSS.",".SDSEeS.",".SDSSSS."],
+  library:["...RR...","..RRRR..",".RRRRRR.","SSSSSSSS","SKSKSKSS","SKSKSKSS","SKSKSKSS","SSSDDSSS"],
+  temple:["...YY...","...RR...","..RRRR..",".RRRRRR.","SSSSSSSS","SKSKSKSS","SKSKSKSS","SSSDDSSS"],
+  barracks:["P.......","PFF.....","PFF.....","PRRRRRRR","RRRRRRRR","WWWWWWWW","WDWWWWDW","WDWWWWDW"],
+  market:["........","RXRXRXRX","RXRXRXRX","P......P","P.Y.C..P","WWWWWWWW","WwWwWwWW","W......W"],
+  tower:[".S.S.S..",".SSSSS..",".SSKSS..","..SSS...","..SKS...","..SSS...","..SSS...","..SKS...",".SSSSS..","SSSDSSS."],
+  castle:["....P.......","....FF......","....FF......","S.S.P.S.S...","SSSSSSSSS...","SKSSSSSKS.S.","SSSSSSSSSSSS","SSKSSSKSSKSS","SSSSSSSSSSSS","SSSSDDSSSSSS","sSSSDDSSSSSs","ssssDDssssss"],
+  scaffold:["........","W......W","WWWWWWWW","W.w..w.W","W..ww..W","WWWWWWWW","W.w..w.W","W......W"],
+};
+const bldCache=new Map();
+function buildingSprite(type,roof,flag,frame){
+  const key=type+'|'+roof+'|'+flag+'|'+(frame||0);
+  let c=bldCache.get(key);if(c)return c;
+  let rows=type==='farmR'?BLD_SPR.farm:BLD_SPR[type];if(type==='campfire')rows=rows[frame||0];
+  const pal={R:roof,r:shadeHex(roof,.7),W:'#8a5a30',w:'#6a4220',S:'#a8a39a',s:'#7e7a72',D:'#3a2614',G:'#ffd86a',F:flag,P:'#5a4a3a',
+    T:'#c9a24a',L:'#c8a070',l:'#a07850',Y:'#ffd23a',K:'#2a2a2a',E:'#ff8a2a',e:'#ffe14a',C:'#7cc23a',c:'#4f8f2a',o:'#7a5634',X:'#f4f0e8'};
+  if(type==='farmR'){pal.C='#ecc443';pal.c='#c49a2e';}
+  c=spriteFrom(rows,pal);
+  if(bldCache.size>800)bldCache.clear();
+  bldCache.set(key,c);return c;
+}
+
+/* ---------------- effect icons ---------------- */
+const FX_SPR={
+  heart:spriteFrom([".r.r.","rrrrr","rrrrr",".rrr.","..r.."],{r:'#ff4f7a'}),
+  chat:spriteFrom([".wwwww.","wkwkwkw",".wwwww.","..w...."],{w:'#ffffff',k:'#6a6a7a'}),
+  bang:spriteFrom(["..r..","..r..","..r..",".....","..r.."],{r:'#ff3a2a'}),
+  baby:spriteFrom([".yyy.","yyyyy",".yyy."],{y:'#ffe080'}),
+  sword:spriteFrom(["m...m",".m.m.","..m..",".h.h.","h...h"],{m:'#e8e8f0',h:'#8a5a2a'}),
+  star:spriteFrom(["..y..",".yyy.","yyyyy",".yyy.","..y.."],{y:'#fff27a'}),
+  food:spriteFrom([".gg.","rrrr","rrrr",".rr."],{g:'#4f9e3c',r:'#e04a3a'}),
+  zzz:spriteFrom(["bbb.","..b.",".b..","bbb."],{b:'#a0c8ff'}),
+  tech:spriteFrom(["yyyyy","y...y","y.y.y","y...y","yyyyy"],{y:'#7ae0ff'}),
+};
+
+/* ---------------- tool icons (16x16) ---------------- */
+function iconCanvas(drawFn){const c=makeCanvas(16,16);const x=c.getContext('2d');x.imageSmoothingEnabled=false;drawFn(x);return c;}
+function terrainIcon(t){
+  return iconCanvas(x=>{
+    const keys=['deep','shallow','sand','lush','hills','mount','snow'];
+    const P=TPAL_HEX[keys[t]];
+    for(let y=0;y<16;y++)for(let X=0;X<16;X++){const r=hash2(X,y,t+3);x.fillStyle=r<.1?P[3]:r<.3?P[2]:r<.5?P[1]:P[0];x.fillRect(X,y,1,1);}
+    if(t>=HILLS){for(let X=0;X<16;X++){const rx=Math.abs(X-7.5),top=(t===HILLS?7:3)+rx*(t===HILLS?.6:1.3);for(let y=Math.ceil(top);y<16;y++){x.fillStyle=X<8?P[1]:P[2];x.fillRect(X,y,1,1);}}}
+    x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(.5,.5,15,15);
+  });
+}
+const ICON_ROWS={
+  raise:["................",".......kk.......","......kYYk......",".....kYYYYk.....","....kYYYYYYk....","...kkkYYYYkkk...",".....kYYYYk.....",".....kYYYYk.....",".....kYYYYk.....",".....kkkkkk.....","................","..gggggggggggg..",".gGGGGGGGGGGGGg.","gggggggggggggggg","oooooooooooooooo","................"],
+  lower:["................",".....kkkkkk.....",".....kYYYYk.....",".....kYYYYk.....",".....kYYYYk.....","...kkkYYYYkkk...","....kYYYYYYk....",".....kYYYYk.....","......kYYk......",".......kk.......","................","bbbbbbbbbbbbbbbb","BBBbbbbBBBBbbbbB","bbbbBBBbbbbBBBbb","bbbbbbbbbbbbbbbb","................"],
+  forest:["................","......gg........",".....gGGg.......","....gGGGgg......","....gGgGgo..gg..","....oggggo.gGGg.",".....ootoogGGGgg","......t...gGgGgo","......t...oggggo","..gg..t....ootoo",".gGGg........t..","gGGGgg.......t..","gGgGgo..........","oggggo..........",".ootoo..........","...t............"],
+  axe:["................",".........sss....","........sSSSs...",".......sSSSSs...",".......sSSSSs...","........sSSs....",".......ww.ss....","......ww........",".....ww.........","....ww..........","...ww...........","..ww............",".ww.............","ww..............","................","................"],
+  inspect:["................","....kkkkk.......","...kwwwwwk......","..kwwbbbwwk.....","..kwbwwwbwk.....","..kwbwwwbwk.....","..kwbwwwbwk.....","..kwwbbbwwk.....","...kwwwwwk......","....kkkkkww.....","..........ww....","...........ww...","............ww..",".............ww.","..............w.","................"],
+  lightning:["................",".........kkkk...","........kYYYk...",".......kYYYk....","......kYYYk.....",".....kYYYYkkk...","....kYYYYYYYk...","...kkkkYYYYk....","......kYYYk.....",".....kYYYk......","....kYYk........","....kYk.........","...kYk..........","...kk...........","................","................"],
+  meteor:["................","w...............",".w..w...........","..ww.w..........","...wwoo.........","....ooEEo.......",".....oEEEEo.....","......EeeeEo....","......EeeeeEo...",".......EeeeeEo..",".......oEeeeEo..","........oEEEo...",".........ooo....","................","................","................"],
+  bless:["................",".......y........",".......y........","...y..yYy..y....","....y.YYY.y.....",".....YYYYY......","..yyYYYwYYYyy...",".....YYYYY......","....y.YYY.y.....","...y..yYy..y....",".......y........",".......y........","...........y....","..y.......yYy...",".yYy.......y....","..y.............."],
+  rain:["................","....kkkk........","..kkwwwwkk......",".kwwwwwwwwkkk...","kwwwwwwwwwwwwk..","kwwwwwwwwwwwwk..",".kkkkkkkkkkkk...","................","..b...b...b.....","..b...b...b.....","................","....b...b...b...","....b...b...b...","................","..b...b...b.....","................"],
+  fire:["................",".......E........","......EE........","......EeE.......",".....EEeE..E....",".....EeeEE.EE...","....EEeeeEEeE...","....EeeyyeeeE...","...EEeyyyyeeEE..","...EeeyyyyyeeE..","...EeyyYYyyyeE..","...EeyyYYYyyeE..","....EeyyYYyyE...",".....EEeeeeE....","......EEEEE.....","................"],
+  plague:["................","......gggg......","....gggggggg....","...gGGgggGGgg...","..ggGkGgggkGgg..","..ggGGgggGGggg..","..gggggggggggg..","...gggkkkkggg...","....gkgkgkgg....","....gggggggg....",".....g.g.g.g....","................","..g.........g...","................","......g.........","................"],
+};
+const ICON_PAL={k:'#111111',Y:'#ffd23a',g:'#3d8f35',G:'#66b84e',o:'#2a6a28',t:'#6b4423',b:'#3277b8',B:'#5fa0d8',s:'#555a60',S:'#b8c0c8',w:'#e8e8e8',E:'#ff6a1a',e:'#ffb02a',y:'#fff27a'};
+function rowIcon(name){return iconCanvas(x=>drawRows(x,ICON_ROWS[name],ICON_PAL));}
+function animalIcon(sp){
+  return iconCanvas(x=>{const s=animalSprite(sp,0,1,true);const sc=Math.max(1,Math.floor(Math.min(14/s.width,14/s.height)));const w=s.width*sc,h=s.height*sc;x.drawImage(s,Math.floor((16-w)/2),Math.floor((16-h)/2),w,h);});
+}
+function humanIcon(){
+  return iconCanvas(x=>{const fake={age:25,sex:1,village:0,culture:0,hair:1,skin:1,armor:0,weapon:1,id:-1,dir:1};const s=humanSprite(fake,0);x.drawImage(s,3,1,s.width*2,s.height*2);});
+}
+
+/* =====================================================================
+   PATHFINDING (budgeted A*) & SPATIAL QUERIES
+   ===================================================================== */
+const DX=[1,-1,0,0,1,1,-1,-1],DY=[0,0,1,-1,1,-1,1,-1];
+let pfG,pfFrom,pfSeen,pfClosed,pfStamp=0;
+const HN=[],HP=[];let hl=0;
+function allocPath(){pfG=new Float32Array(N);pfFrom=new Int32Array(N);pfSeen=new Uint32Array(N);pfClosed=new Uint32Array(N);pfStamp=0;}
+function hpush(n,p){let i=hl++;while(i>0){const pa=(i-1)>>1;if(HP[pa]<=p)break;HN[i]=HN[pa];HP[i]=HP[pa];i=pa;}HN[i]=n;HP[i]=p;}
+function hpop(){const top=HN[0];hl--;if(hl>0){const n=HN[hl],p=HP[hl];let i=0;for(;;){const l=2*i+1;if(l>=hl)break;const r=l+1;const c=(r<hl&&HP[r]<HP[l])?r:l;if(HP[c]>=p)break;HN[i]=HN[c];HP[i]=HP[c];i=c;}HN[i]=n;HP[i]=p;}return top;}
+function tileCost(i){return road[i]?.6:ter[i]===HILLS?1.6:tree[i]?1.2:1;}
+let pathCalls=0;
+/* returns array of tile indices (next step first) to goal, or to the closest reachable tile; null if no progress possible */
+function findPath(s,g,budget){
+  pathCalls++;
+  if(++pfStamp>=0xFFFFFFF0){pfSeen.fill(0);pfClosed.fill(0);pfStamp=1;}
+  const st=pfStamp;hl=0;
+  const gx=g%W,gy=(g/W)|0;
+  const hf=i=>{const dx=Math.abs(i%W-gx),dy=Math.abs(((i/W)|0)-gy);return(dx+dy-.5858*Math.min(dx,dy))*.7;};
+  pfSeen[s]=st;pfG[s]=0;pfFrom[s]=-1;hpush(s,hf(s));
+  let best=s,bestH=hf(s);
+  while(hl>0&&budget-->0){
+    const cur=hpop();
+    if(pfClosed[cur]===st)continue;
+    pfClosed[cur]=st;
+    if(cur===g){best=g;break;}
+    const hc=hf(cur);if(hc<bestH){bestH=hc;best=cur;}
+    const cx=cur%W,cy=(cur/W)|0;
+    for(let k=0;k<8;k++){
+      const nx=cx+DX[k],ny=cy+DY[k];
+      if(nx<0||ny<0||nx>=W||ny>=H)continue;
+      const n=ny*W+nx;
+      if(pfClosed[n]===st||!walkable(n))continue;
+      if(k>=4&&(!walkable(cy*W+nx)||!walkable(ny*W+cx)))continue;
+      const ng=pfG[cur]+tileCost(n)*(k>=4?1.4142:1);
+      if(pfSeen[n]!==st||ng<pfG[n]){pfSeen[n]=st;pfG[n]=ng;pfFrom[n]=cur;hpush(n,ng+hf(n));}
+    }
+  }
+  if(best===s)return null;
+  const path=[];let c=best;
+  while(c!==s&&c!==-1){path.push(c);c=pfFrom[c];}
+  path.reverse();return path;
+}
+
+/* ---------------- spatial hash ---------------- */
+const CELL=8;let gw=1,gh=1,cells=[];
+function allocGrid(){gw=Math.ceil(W/CELL);gh=Math.ceil(H/CELL);cells=Array.from({length:gw*gh},()=>[]);}
+function rebuildGrid(){
+  for(let k=0;k<cells.length;k++)cells[k].length=0;
+  for(const u of G.units){if(u.dead)continue;const cx=clamp((u.x/CELL)|0,0,gw-1),cy=clamp((u.y/CELL)|0,0,gh-1);cells[cy*gw+cx].push(u);}
+}
+function nearest(x,y,r,pred){
+  let best=null,bd=r*r;
+  const x0=clamp(((x-r)/CELL)|0,0,gw-1),x1=clamp(((x+r)/CELL)|0,0,gw-1),y0=clamp(((y-r)/CELL)|0,0,gh-1),y1=clamp(((y+r)/CELL)|0,0,gh-1);
+  for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){
+    const arr=cells[cy*gw+cx];
+    for(let k=0;k<arr.length;k++){const u=arr[k];if(u.dead)continue;const dx=u.x-x,dy=u.y-y,d=dx*dx+dy*dy;if(d<bd&&pred(u)){bd=d;best=u;}}
+  }
+  return best;
+}
+function forNear(x,y,r,fn){
+  const r2=r*r;
+  const x0=clamp(((x-r)/CELL)|0,0,gw-1),x1=clamp(((x+r)/CELL)|0,0,gw-1),y0=clamp(((y-r)/CELL)|0,0,gh-1),y1=clamp(((y+r)/CELL)|0,0,gh-1);
+  for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){
+    const arr=cells[cy*gw+cx];
+    for(let k=0;k<arr.length;k++){const u=arr[k];if(u.dead)continue;const dx=u.x-x,dy=u.y-y;if(dx*dx+dy*dy<=r2)fn(u);}
+  }
+}
+/* ring search for the closest tile satisfying pred */
+function findTile(cx,cy,maxR,pred){
+  cx=cx|0;cy=cy|0;
+  if(cx>=0&&cy>=0&&cx<W&&cy<H&&pred(cy*W+cx,cx,cy))return cy*W+cx;
+  for(let r=1;r<=maxR;r++){
+    const len=8*r,off=(rnd()*len)|0;
+    for(let k=0;k<len;k++){
+      let q=(k+off)%len,x,y;const side=2*r;
+      if(q<side){x=cx-r+q;y=cy-r;}else if((q-=side)<side){x=cx+r;y=cy-r+q;}else if((q-=side)<side){x=cx+r-q;y=cy+r;}else{q-=side;x=cx-r;y=cy+r-q;}
+      if(x<0||y<0||x>=W||y>=H)continue;
+      const i=y*W+x;if(pred(i,x,y))return i;
+    }
+  }
+  return -1;
+}
+function resvFree(i){return resv[i]<=G.tick;}
+function reserve(i,ticks){resv[i]=G.tick+(ticks||500);}
+
+/* =====================================================================
+   UNITS: creation, movement, animals, combat, life & death
+   ===================================================================== */
+function newUnit(sp,x,y,o){
+  o=o||{};const S=SPECIES[sp];
+  const age=o.age!==undefined?o.age:(sp==='human'?rand(18,28):S.adult+rand(0,(S.life[0]-S.adult)*.35));
+  const u={id:G.ids.u++,sp,x,y,sex:o.sex!==undefined?o.sex:(chance(.5)?1:0),age,maxAge:rand(S.life[0],S.life[1]),
+    food:o.food!==undefined?o.food:rand(70,95),hp:S.hp,maxHp:S.hp,mother:o.mother||0,father:o.father||0,born:0,dead:false,
+    path:null,pi:0,pgoal:-1,ptries:0,pbest:1e9,task:null,mateCd:randi(60,220),preg:0,pregBy:0,dir:chance(.5)?1:-1,moving:false,
+    cd:0,kids:[],think:randi(0,15),name:'',lastHit:0,cause:'',deathYear:0};
+  u.born=G.year-age;
+  if(sp==='human')initHuman(u,o);else u.name=pick(ANIMAL_NAMES);
+  G.units.push(u);G.byId.set(u.id,u);
+  return u;
+}
+function initHuman(u,o){
+  u.culture=o.culture||0;u.village=o.village||0;
+  const c=u.culture?G.cultures.get(u.culture):null,L=c?c.lang:GENERIC_LANG;
+  u.first=personName(L,u.sex);u.last=o.last||surname(L);u.name=u.first+' '+u.last;
+  u.skin=o.skin!==undefined?o.skin:randi(0,SKINS.length-1);u.hair=o.hair!==undefined?o.hair:randi(0,HAIRS.length-1);
+  u.job='idle';u.carry=null;u.weapon=0;u.armor=0;u.spouse=0;u.spouses=[];u.friends={};u.trait=pick(TRAITS);
+  u.lonely=randi(0,250);u.kills=0;u.childCd=0;u.spawnT=G.tick;u.migr=null;u.joined=G.year;u.soldier=false;
+  u.warTarget=0;u.badV=[];u.homeFail=0;u.birthPlace=o.birthPlace||'';
+  G.people.set(u.id,u);
+}
+
+/* ---------------- movement ---------------- */
+function stepMove(u,boost){
+  const ti=u.path[u.pi];
+  if(!walkable(ti)){u.path=null;return true;}
+  const tx=(ti%W)+.5,ty=((ti/W)|0)+.5;
+  const dx=tx-u.x,dy=ty-u.y,d=Math.hypot(dx,dy);
+  const cur=idxOf(u);
+  let sp=(boost||1)*SPECIES[u.sp].speed*(road[cur]?1.35:1)*(ter[cur]===HILLS?.75:1);
+  if(u.sp==='human'&&u.age<12)sp*=.8;
+  if(d<=sp){u.x=tx;u.y=ty;u.pi++;if(u.sp==='human')addTraffic(ti);if(u.pi>=u.path.length){u.path=null;}}
+  else{u.x+=dx/d*sp;u.y+=dy/d*sp;}
+  if(Math.abs(dx)>.05)u.dir=dx>0?1:-1;
+  u.moving=true;return !u.path;
+}
+/* walk toward tile gi. returns 'arrived' | 'moving' | 'fail' */
+function goTo(u,gi,near){
+  const ux=u.x|0,uy=u.y|0,gx=gi%W,gy=(gi/W)|0;
+  const cheb=Math.max(Math.abs(ux-gx),Math.abs(uy-gy));
+  if(near>0&&cheb<=near){u.path=null;u.pgoal=-1;return 'arrived';}
+  if(!u.path){
+    if(cheb===0){
+      const cx=gx+.5,cy=gy+.5,dx=cx-u.x,dy=cy-u.y,d=Math.hypot(dx,dy);
+      if(d<.05){u.pgoal=-1;return 'arrived';}
+      const sp=SPECIES[u.sp].speed;if(d<=sp){u.x=cx;u.y=cy;}else{u.x+=dx/d*sp;u.y+=dy/d*sp;}u.moving=true;return 'moving';
+    }
+    if(u.pgoal!==gi){u.pgoal=gi;u.ptries=0;u.pbest=cheb;}
+    if(cheb<u.pbest-2){u.pbest=cheb;u.ptries=0;}
+    if(++u.ptries>5){u.pgoal=-1;return 'fail';}
+    const budget=cheb>30?3500:cheb>12?1400:500;
+    const p=findPath(idxOf(u),gi,budget);
+    if(!p){u.pgoal=-1;return 'fail';}
+    u.path=p;u.pi=0;
+  }
+  stepMove(u);
+  return 'moving';
+}
+function chase(u,p,boost){
+  boost=boost||1;
+  const gi=idxOf(p),s=idxOf(u);
+  {const dx=p.x-u.x,dy=p.y-u.y,d=Math.hypot(dx,dy);
+   if(d<2.6&&d>0){
+     const cur=idxOf(u),sp=boost*SPECIES[u.sp].speed*(road[cur]?1.35:1)*(ter[cur]===HILLS?.75:1)*(u.sp==='human'&&u.age<12?.8:1);
+     const st=Math.min(sp,d),nx=u.x+dx/d*st,ny=u.y+dy/d*st;
+     if(walkable((ny|0)*W+(nx|0))){u.x=nx;u.y=ny;u.moving=true;if(Math.abs(dx)>.02)u.dir=dx>0?1:-1;u.path=null;return true;}
+   }}
+  if(s===gi){
+    const dx=p.x-u.x,dy=p.y-u.y,d=Math.hypot(dx,dy)||1,sp=SPECIES[u.sp].speed;
+    u.x+=dx/d*Math.min(sp,d);u.y+=dy/d*Math.min(sp,d);u.moving=true;if(Math.abs(dx)>.02)u.dir=dx>0?1:-1;u.path=null;return true;
+  }
+  if(!u.path||(u.pgoal!==gi&&(G.tick+u.id)%12===0)){
+    u.pgoal=gi;u.path=findPath(s,gi,600);u.pi=0;if(!u.path)return false;
+  }
+  stepMove(u,boost);
+  return true;
+}
+/* remember a target that could not be reached so it is not picked again right away */
+function giveUp(u,id){u.avoid=id;u.avoidT=G.tick+400;}
+function avoided(u,o){return u.avoid===o.id&&u.avoidT>G.tick;}
+function stopMove(u){u.path=null;}
+
+/* ---------------- life ---------------- */
+function updateUnit(u){
+  const S=SPECIES[u.sp];
+  u.moving=false;u.working=false;u.hidden=false;
+  u.age+=1/TPY;
+  if(u.cd>0)u.cd--;
+  if(u.mateCd>0)u.mateCd--;
+  u.food-=S.decay*(u.age<S.adult?.6:1);
+  if(u.food<=0){u.food=0;u.hp-=.06;if(u.hp<=0){killUnit(u,'starvation');return;}}
+  else if(u.food>45&&u.hp<u.maxHp)u.hp=Math.min(u.maxHp,u.hp+.03);
+  if(u.age>=u.maxAge){killUnit(u,'old age');return;}
+  if(u.preg>0){if(--u.preg===0)giveBirth(u);}
+  if(u.sp==='human')humanTick(u);else animalTick(u,S);
+}
+function killUnit(u,cause,killer){
+  if(u.dead)return;
+  u.dead=true;u.hp=0;u.path=null;u.task=null;u.cause=cause;u.deathYear=G.year;u.deathAge=u.age;
+  G.byId.delete(u.id);G.deaths++;
+  if(u.sp==='human')onHumanDeath(u,killer);
+  addFx('poof',u.x,u.y);
+}
+function giveBirth(m){
+  const S=SPECIES[m.sp];
+  const dad=m.sp==='human'?G.people.get(m.pregBy):G.byId.get(m.pregBy);
+  const n=m.sp==='human'?(chance(.03)?2:1):randi(S.litter[0],S.litter[1]);
+  for(let k=0;k<n;k++){
+    const o={age:0,mother:m.id,father:m.pregBy,food:100};
+    if(m.sp==='human'){
+      const v=G.villages.get(m.village);
+      o.culture=m.culture;o.village=m.village;o.last=dad?dad.last:m.last;
+      o.skin=chance(.5)||!dad?m.skin:dad.skin;o.hair=chance(.5)||!dad?m.hair:dad.hair;
+      o.birthPlace=v?v.name:'the wilds';
+    }
+    const b=newUnit(m.sp,m.x+rand(-.15,.15),m.y+rand(-.15,.15),o);
+    b.x=clamp(b.x,(m.x|0)+.05,(m.x|0)+.95);b.y=clamp(b.y,(m.y|0)+.05,(m.y|0)+.95);
+    m.kids.push(b.id);if(dad)dad.kids.push(b.id);
+    G.births++;
+  }
+  addFx(m.sp==='human'?'baby':'heart',m.x,m.y-1);
+  m.pregBy=0;
+}
+
+/* ---------------- combat ---------------- */
+function attack(a,b){
+  if(a.cd>0||b.dead)return;
+  a.cd=a.sp==='human'?18:22;
+  let dmg=a.sp==='human'?2+WEAPONS[a.weapon].dmg:(SPECIES[a.sp].dmg||1);
+  if(a.sp==='human'&&a.soldier){const v=G.villages.get(a.village);if(v&&v.hasBarracks)dmg*=1.2;}
+  if(b.sp==='human')dmg=Math.max(.6,dmg-ARMORS[b.armor].def);
+  dmg*=rand(.75,1.25);
+  b.hp-=dmg;b.lastHit=a.id;
+  addFx('hit',b.x,b.y-.4);
+  if(a.sp==='human'&&a.weapon===5)addFx('shot',a.x,a.y-.5,{tx:b.x,ty:b.y-.5});
+  if(b.hp<=0){
+    killUnit(b,a.sp==='human'?'slain by '+a.name:'killed by a '+SPECIES[a.sp].name.toLowerCase(),a);
+    if(a.sp==='human')a.kills++;
+    return;
+  }
+  if(b.sp==='human'){
+    if(b.age>=14&&!(b.task&&b.task.type==='fight'))b.task={type:'fight',target:a.id,t:0};
+    else if(b.age<14)fleeFrom(b,a);
+  }else{
+    const S=SPECIES[b.sp];
+    if(S.dmg){if(!(b.task&&b.task.type==='hunt'&&b.task.target===a.id))b.task={type:'hunt',target:a.id,t:0};}
+    else fleeFrom(b,a);
+  }
+}
+function fleeFrom(u,thr){
+  const d=dist(u.x,u.y,thr.x,thr.y)||1;
+  const gx=u.x+(u.x-thr.x)/d*7,gy=u.y+(u.y-thr.y)/d*7;
+  const gi=findTile(gx,gy,3,walkable);
+  if(gi>=0){u.path=null;u.task={type:'flee',gi,t:70};}
+}
+
+/* ---------------- animal AI ---------------- */
+function isPredatorOf(o,u){const S=SPECIES[o.sp];return !!(S.eats&&S.eats.includes(u.sp));}
+function animalPopOk(sp){
+  const S=SPECIES[sp],n=G.sc[sp]||0;
+  if(S.diet==='meat'){let prey=0;for(const p of S.eats)prey+=G.sc[p]||0;return n<PREDATOR_CAP[sp]&&n<prey*.06+3;}
+  let herb=0;for(const a of ANIMALS)if(SPECIES[a].diet==='grass')herb+=G.sc[a]||0;
+  return herb<ANIMAL_CAP&&n<SPECIES_CAP;
+}
+function canMate(u,S){return u.age>=S.adult&&u.mateCd<=0&&u.preg===0&&u.food>55&&!u.dead;}
+function animalTick(u,S){
+  if(u.task){runAnimalTask(u,S);return;}
+  if(--u.think>0)return;
+  u.think=randi(8,20);
+  if(S.prey){
+    const thr=nearest(u.x,u.y,S.skittish?6:4,o=>o.sp!==u.sp&&(isPredatorOf(o,u)||(o.sp==='human'&&o.task&&o.task.type==='hunt'&&o.task.target===u.id)));
+    if(thr){fleeFrom(u,thr);return;}
+  }
+  if(u.age<S.adult*.5&&u.mother){
+    const m=G.byId.get(u.mother);
+    if(m&&dist(u.x,u.y,m.x,m.y)>2){u.task={type:'go',gi:idxOf(m),t:80};return;}
+  }
+  if(u.food<(S.diet==='meat'?72:60)){
+    if(S.diet==='grass'){
+      const gi=findTile(u.x,u.y,8,i=>walkable(i)&&grass[i]>.35&&!bldAt[i]);
+      if(gi>=0){u.task={type:'graze',tile:gi};return;}
+    }else{
+      const ok=o=>S.eats.includes(o.sp)&&!avoided(u,o);
+      const p=nearest(u.x,u.y,16,ok)||(u.food<50?nearest(u.x,u.y,34,ok):null);
+      if(p){u.task={type:'hunt',target:p.id,t:0};return;}
+      if(u.food<22){const h=nearest(u.x,u.y,7,o=>o.sp==='human'&&!owner[idxOf(o)]&&!o.hidden&&(o.age<16||chance(.2)));if(h){u.task={type:'hunt',target:h.id,t:0};return;}}
+      const a=rand(0,Math.PI*2),r=rand(14,26),gi=findTile(u.x+Math.cos(a)*r,u.y+Math.sin(a)*r,4,walkable);
+      if(gi>=0){u.task={type:'go',gi,t:400};return;}
+    }
+  }
+  if(canMate(u,S)&&animalPopOk(u.sp)){
+    const p=nearest(u.x,u.y,12,o=>o.sp===u.sp&&o.sex!==u.sex&&canMate(o,S)&&!avoided(u,o)&&!(o.task&&(o.task.type==='mate'||o.task.type==='wait')));
+    if(p){u.task={type:'mate',target:p.id,t:0};p.task={type:'wait',t:150,target:u.id};p.path=null;return;}
+  }
+  if(chance(.35)){u.task={type:'idle',t:randi(20,70)};return;}
+  let gx=u.x+rand(-5,5),gy=u.y+rand(-5,5);
+  if(S.herd||S.pack){
+    let sx=0,sy=0,n=0;forNear(u.x,u.y,10,o=>{if(o.sp===u.sp&&o!==u){sx+=o.x;sy+=o.y;n++;}});
+    if(n){gx=(gx+sx/n)/2;gy=(gy+sy/n)/2;}
+  }
+  const gi=findTile(gx,gy,3,walkable);
+  if(gi>=0)u.task={type:'go',gi,t:200};else u.task={type:'idle',t:40};
+}
+function runAnimalTask(u,S){
+  const t=u.task;
+  switch(t.type){
+    case 'idle':case 'wait':if(--t.t<=0)u.task=null;break;
+    case 'go':case 'flee':{const r=goTo(u,t.gi,0);if(r!=='moving'||--t.t<=0){u.task=null;u.path=null;}break;}
+    case 'graze':{
+      if(!t.arrived){const r=goTo(u,t.tile,0);if(r==='fail'){u.task=null;break;}if(r==='moving')break;t.arrived=true;}
+      if(grass[t.tile]>.05&&u.food<98){u.food+=1.2;grass[t.tile]-=.015;}else u.task=null;
+      break;
+    }
+    case 'hunt':{
+      const p=G.byId.get(t.target);
+      if(!p||p.dead||++t.t>400){u.task=null;u.path=null;break;}
+      if(dist(u.x,u.y,p.x,p.y)<.9){
+        attack(u,p);
+        if(p.dead){
+          const meat=(SPECIES[p.sp].meat||5)*9;u.food=Math.min(100,u.food+meat);u.task=null;
+          forNear(p.x,p.y,4,o=>{if(o!==u&&o.sp===u.sp&&o.food<80){o.food=Math.min(100,o.food+meat*.7);if(o.task&&o.task.type==='hunt'&&o.task.target===p.id)o.task=null;}});
+        }
+      }else if(!chase(u,p,1.45)){giveUp(u,p.id);u.task=null;}
+      break;
+    }
+    case 'mate':{
+      const p=G.byId.get(t.target);
+      if(!p||p.dead||++t.t>300){u.task=null;u.path=null;if(p&&p.task&&p.task.target===u.id)p.task=null;break;}
+      if(dist(u.x,u.y,p.x,p.y)<1){
+        const f=u.sex===0?u:p,m=u.sex===0?p:u;
+        if(f.preg===0){f.preg=S.gest;f.pregBy=m.id;}
+        u.mateCd=S.mateCd;p.mateCd=S.mateCd;
+        addFx('heart',(u.x+p.x)/2,Math.min(u.y,p.y)-.8);
+        u.task=null;p.task=null;u.path=null;
+      }else if(!chase(u,p)){u.task=null;if(p.task&&p.task.target===u.id)p.task=null;}
+      break;
+    }
+    default:u.task=null;
+  }
+}
+
+/* ---------------- spawning ---------------- */
+function spawnAnimal(sp,x,y,o){
+  const i=(y|0)*W+(x|0);if(!walkable(i))return null;
+  return newUnit(sp,(x|0)+.5,(y|0)+.5,o);
+}
+function spawnHuman(x,y,o){
+  const i=(y|0)*W+(x|0);if(!walkable(i))return null;
+  if(G.humans>=HUMAN_CAP)return null;
+  return newUnit('human',(x|0)+.5,(y|0)+.5,o);
+}
+
+/* =====================================================================
+   HUMANS: needs, jobs, social life, families, soldiers
+   ===================================================================== */
+function cult(u){return u.culture?G.cultures.get(u.culture):null;}
+function has(c,t){return !!(c&&c.techs.has(t));}
+function villageOf(u){const v=u.village?G.villages.get(u.village):null;return v&&v.alive?v:null;}
+function countryOf(u){const v=u.village?G.villages.get(u.village):null;if(!v||!v.alive||!v.country)return 0;const k=G.countries.get(v.country);return k&&k.alive?k.id:0;}
+function isEnemyOf(k,o){if(o.dead||o.sp!=='human')return false;const oc=countryOf(o);return oc!==0&&k.wars.has(oc);}
+function hostile(a,b){const ka=countryOf(a);if(!ka)return false;const k=G.countries.get(ka);return isEnemyOf(k,b);}
+function toolMult(c){return 1+(has(c,'tools')?.25:0)+(has(c,'bronze')?.2:0)+(has(c,'iron')?.2:0)+(has(c,'steel')?.15:0);}
+function inVillage(u,v){return owner[idxOf(u)]===v.id||dist(u.x,u.y,v.x+.5,v.y+.5)<=v.radius+1;}
+function nearestVillage(x,y,maxD,pred){let best=null,bd=maxD;for(const v of G.villages.values()){if(!v.alive||(pred&&!pred(v)))continue;const d=dist(x,y,v.x,v.y);if(d<bd){bd=d;best=v;}}return best;}
+function isRuler(u){return G.rulers.has(u.id);}
+
+function humanTick(u){
+  if(u.childCd>0)u.childCd--;
+  u.lonely++;
+  if(u.sex===0&&u.spouse&&(G.tick+u.id)%60===0){const v=villageOf(u);if(v)tryConceive(u,v);}
+  if(u.task){
+    if(u.food<22&&(G.tick+u.id)%20===0&&!NO_HUNGER_BREAK.has(u.task.type)&&!(u.task.type==='gather'&&u.task.eat)){endTask(u);humanThink(u);return;}
+    runHumanTask(u);return;
+  }
+  if(--u.think>0)return;
+  u.think=randi(4,10);
+  humanThink(u);
+}
+function humanThink(u){
+  const v=villageOf(u);
+  if(u.village&&!v){u.village=0;u.job='idle';u.soldier=false;}
+  if(u.migr){u.task={type:'migrate'};return;}
+  if(u.food<45){
+    if(v&&v.stock.food>=1&&(u.age<14||inVillage(u,v))){v.stock.food-=1;u.food=Math.min(100,u.food+55);}
+    else if(v&&v.stock.food>=1&&dist(u.x,u.y,v.x,v.y)<60){u.task={type:'gohome'};return;}
+    else if(startForage(u,true))return;
+  }
+  if(u.age<14){childThink(u,v);return;}
+  const pred=nearest(u.x,u.y,5,o=>{if(o.sp==='human'||!SPECIES[o.sp].dmg||!o.task||o.task.type!=='hunt')return false;const t=G.byId.get(o.task.target);return !!t&&t.sp==='human';});
+  if(pred){if(u.weapon>0&&u.hp>u.maxHp*.5)u.task={type:'fight',target:pred.id,t:0};else fleeFrom(u,pred);return;}
+  if(u.carry){
+    if(v){u.task={type:'deliver'};return;}
+    if(u.carry.t==='food')u.food=Math.min(100,u.food+u.carry.n*8);
+    u.carry=null;
+  }
+  if(!u.culture){culturelessThink(u);return;}
+  if(!v){homelessThink(u);return;}
+  const k=v.country?G.countries.get(v.country):null;
+  if(k&&k.wars.size&&u.age<65){
+    const foe=nearest(u.x,u.y,u.soldier?12:6,o=>o.sp==='human'&&o.age>=14&&isEnemyOf(k,o));
+    if(foe){u.task={type:'fight',target:foe.id,t:0};return;}
+  }
+  if(u.age>=16&&u.age<65&&hasUpgrade(u,v)&&chance(.5)){u.task={type:'equip'};return;}
+  if(u.lonely>240&&chance(.6)&&startChat(u))return;
+  if(u.age>=16&&u.age<65&&doJob(u,v,k))return;
+  if(u.lonely>150&&chance(.5)&&startChat(u))return;
+  idleWander(u,v);
+}
+function childThink(u,v){
+  if(!v){if(u.culture)homelessThink(u);else culturelessThink(u);return;}
+  const m=G.people.get(u.mother);
+  if(m&&!m.dead&&m.village===u.village&&dist(u.x,u.y,m.x,m.y)>6&&chance(.5)){u.task={type:'walk',gi:idxOf(m),t:150};return;}
+  if(u.lonely>200&&chance(.4)&&startChat(u))return;
+  idleWander(u,v);
+}
+function culturelessThink(u){
+  const v=nearestVillage(u.x,u.y,50,v=>!u.badV.includes(v.id));
+  if(v){u.task={type:'join',vid:v.id};return;}
+  if(u.age>=16){
+    const since=G.tick-u.spawnT;let mates=0;
+    forNear(u.x,u.y,8,o=>{if(o!==u&&o.sp==='human'&&!o.culture&&!o.migr)mates++;});
+    if(since>TPY*.3&&(mates>=1||since>TPY*.9)){foundCulture(u);return;}
+  }
+  if(u.lonely>150&&startChat(u))return;
+  const o=nearest(u.x,u.y,20,o=>o!==u&&o.sp==='human'&&!o.culture);
+  if(o&&dist(u.x,u.y,o.x,o.y)>3&&chance(.6)){u.task={type:'walk',gi:idxOf(o),t:120};return;}
+  if(u.food<75&&startForage(u,true))return;
+  wanderAround(u,u.x,u.y,6);
+}
+function homelessThink(u){
+  let v=nearestVillage(u.x,u.y,70,v=>v.culture===u.culture&&!u.badV.includes(v.id));
+  if(!v)v=nearestVillage(u.x,u.y,30,v=>!u.badV.includes(v.id));
+  if(v){u.task={type:'join',vid:v.id};return;}
+  if(u.age>=16){foundVillageHere(u);return;}
+  const m=G.people.get(u.mother);
+  if(m&&!m.dead&&dist(u.x,u.y,m.x,m.y)>3){u.task={type:'walk',gi:idxOf(m),t:120};return;}
+  wanderAround(u,u.x,u.y,5);
+}
+function wanderAround(u,cx,cy,r){
+  const gi=findTile(cx+rand(-r,r),cy+rand(-r,r),3,walkable);
+  if(gi>=0)u.task={type:'walk',gi,t:200};else u.task={type:'idle',t:randi(20,50)};
+}
+const HOMES=new Set(['tent','hut','house','castle']);
+function idleWander(u,v){
+  if(chance(.45)){
+    const homes=v.bids.filter(id=>{const b=G.buildings.get(id);return b&&b.done&&HOMES.has(b.type);});
+    if(homes.length){const b=G.buildings.get(pick(homes));u.task={type:'rest',bid:b.id,t:randi(90,260)};return;}
+  }
+  if(chance(.4)){u.task={type:'idle',t:randi(30,90)};return;}
+  wanderAround(u,v.x,v.y,Math.max(2,Math.floor(v.radius*.6)));
+}
+
+/* ---------------- jobs ---------------- */
+function doJob(u,v,k){
+  switch(u.job){
+    case 'soldier':return soldierThink(u,v,k);
+    case 'food':return foodJob(u,v);
+    case 'wood':{const i=findTile(u.x,u.y,26+Math.min(14,v.radius),i=>tree[i]&&walkable(i)&&!bldAt[i]&&resvFree(i));if(i<0){v.noSrc.wood=G.tick+TPY;return false;}reserve(i);u.task={type:'gather',res:'wood',tile:i,stand:i,work:45};return true;}
+    case 'stone':{const i=findTile(u.x,u.y,30+Math.min(12,v.radius),i=>walkable(i)&&!bldAt[i]&&resvFree(i)&&(ter[i]===HILLS||adjMount(i)));if(i<0){v.noSrc.stone=G.tick+TPY;return false;}reserve(i);u.task={type:'gather',res:'stone',tile:i,stand:i,work:55};return true;}
+    case 'ore':{if(!has(cult(u),'bronze')){v.noSrc.ore=G.tick+TPY;return false;}const i=findTile(u.x,u.y,34+Math.min(10,v.radius),i=>walkable(i)&&!bldAt[i]&&resvFree(i)&&adjMount(i));if(i<0){v.noSrc.ore=G.tick+TPY;return false;}reserve(i);u.task={type:'gather',res:'ore',tile:i,stand:i,work:75};return true;}
+    case 'build':{
+      let best=null,bd=1e9;
+      for(const id of v.bids){const b=G.buildings.get(id);if(!b||b.done)continue;const d=Math.abs(b.x-u.x)+Math.abs(b.y-u.y)+(b.builders||0)*6;if(d<bd){bd=d;best=b;}}
+      if(!best)return false;best.builders=(best.builders||0)+1;u.task={type:'build',bid:best.id,t:0};return true;
+    }
+    case 'craft':{
+      if(!v.craftNeed)return false;
+      let b=null;for(const id of v.bids){const x=G.buildings.get(id);if(x&&x.done&&x.type==='smithy'){b=x;break;}}
+      if(!b)b=G.buildings.get(v.centerB);
+      if(!b)return false;u.task={type:'craft',bid:b.id,work:90};return true;
+    }
+  }
+  return false;
+}
+function startForage(u,eat){
+  const i=findTile(u.x,u.y,14,i=>walkable(i)&&!bldAt[i]&&(tree[i]||grass[i]>.6)&&resvFree(i));
+  if(i<0)return false;
+  reserve(i,300);u.task={type:'gather',res:'food',tile:i,stand:i,work:30,eat:!!eat};return true;
+}
+function foodJob(u,v){
+  const c=cult(u);
+  if(has(c,'agriculture')){
+    let best=null,bd=1e9;
+    for(const id of v.bids){const b=G.buildings.get(id);if(!b||!b.done||b.type!=='farm'||b.busy>G.tick)continue;const d=Math.abs(b.x-u.x)+Math.abs(b.y-u.y);if(d<bd){bd=d;best=b;}}
+    if(best){best.busy=G.tick+260;u.task={type:'farm',bid:best.id,work:60};return true;}
+  }
+  if(has(c,'fishing')&&chance(.4)){
+    const st=findTile(u.x,u.y,Math.min(18,v.radius+6),i=>walkable(i)&&adjWater(i)&&!bldAt[i]&&resvFree(i));
+    if(st>=0){reserve(st,300);u.task={type:'gather',res:'fish',tile:st,stand:st,work:60};return true;}
+  }
+  if(chance(has(c,'hunting')?.55:.3)){
+    const p=nearest(u.x,u.y,20,o=>{const S=SPECIES[o.sp];return !!S.prey&&o.age>=S.adult*.5&&(G.sc[o.sp]||0)>6&&!avoided(u,o);});
+    if(p){u.task={type:'hunt',target:p.id,t:0};return true;}
+  }
+  return startForage(u,false);
+}
+function finishGather(u,t){
+  const c=cult(u),m=toolMult(c),v=villageOf(u);
+  switch(t.res){
+    case 'food':{
+      const amt=(tree[t.tile]?3:2)*m;
+      if(!tree[t.tile])grass[t.tile]=Math.max(0,grass[t.tile]-.45);
+      if(t.eat)u.food=Math.min(100,u.food+40);else u.carry={t:'food',n:amt};
+      break;
+    }
+    case 'fish':{let bonus=0;if(v&&v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='dock';}))bonus=2;u.carry={t:'food',n:(4+bonus)*m};break;}
+    case 'wood':tree[t.tile]=0;renderTileN(t.tile);u.carry={t:'wood',n:5*m};break;
+    case 'stone':u.carry={t:'stone',n:3*m};break;
+    case 'ore':u.carry={t:'ore',n:(2+(has(c,'iron')?1:0))*m};break;
+  }
+}
+function deposit(v,carry){
+  const cap=carry.t==='food'?v.foodCap:v.stockCap;
+  v.stock[carry.t]=Math.min(cap,(v.stock[carry.t]||0)+carry.n);
+  if(carry.hide)v.stock.hide=Math.min(v.stockCap,v.stock.hide+carry.hide);
+}
+function hasUpgrade(u,v){
+  for(let t=WEAPONS.length-1;t>u.weapon;t--)if(v.arm.w[t]>0)return true;
+  for(let t=ARMORS.length-1;t>u.armor;t--)if(v.arm.a[t]>0)return true;
+  return false;
+}
+function takeUpgrades(u,v){
+  if(u.age<16||u.age>=65)return;
+  for(let t=WEAPONS.length-1;t>u.weapon;t--)if(v.arm.w[t]>0){v.arm.w[t]--;u.weapon=t;break;}
+  for(let t=ARMORS.length-1;t>u.armor;t--)if(v.arm.a[t]>0){v.arm.a[t]--;u.armor=t;break;}
+}
+
+/* ---------------- soldiers ---------------- */
+function soldierThink(u,v,k){
+  if(!k||!k.wars.size){
+    if(chance(.5))wanderAround(u,v.x,v.y,Math.max(2,v.radius-2));else u.task={type:'idle',t:randi(40,90)};
+    return true;
+  }
+  const foe=nearest(u.x,u.y,12,o=>o.sp==='human'&&o.age>=14&&isEnemyOf(k,o));
+  if(foe){u.task={type:'fight',target:foe.id,t:0};return true;}
+  let tv=u.warTarget?G.villages.get(u.warTarget):null;
+  if(!tv||!tv.alive||!k.wars.has(tv.country)||(v.unreach[tv.id]||0)>G.tick){tv=pickWarTarget(v,k);u.warTarget=tv?tv.id:0;}
+  if(!tv){wanderAround(u,v.x,v.y,Math.max(2,v.radius-2));return true;}
+  u.task={type:'march',vid:tv.id,t:0};return true;
+}
+function pickWarTarget(v,k){
+  let best=null,bd=1e9;
+  for(const o of G.villages.values()){
+    if(!o.alive||!o.country||!k.wars.has(o.country))continue;
+    if((v.unreach[o.id]||0)>G.tick)continue;
+    const d=dist(v.x,v.y,o.x,o.y);if(d<bd){bd=d;best=o;}
+  }
+  return best&&bd<130?best:null;
+}
+
+/* ---------------- social ---------------- */
+const NO_HUNGER_BREAK=new Set(['gohome','fight','flee','deliver']);
+const BUSY_TASKS=new Set(['fight','hunt','march','siege','migrate','chat','chatp','build','flee','join','craft']);
+function chatFree(o){return !o.task||!BUSY_TASKS.has(o.task.type);}
+function startChat(u){
+  const kid=u.age<14;let best=null,bs=-1;
+  forNear(u.x,u.y,12,o=>{
+    if(o===u||o.sp!=='human'||o.migr)return;
+    if(kid!==(o.age<14))return;
+    if(!chatFree(o)||hostile(u,o))return;
+    let s=Math.min(40,Math.max(0,u.friends[o.id]||0))*.6+rand(0,30);
+    if(!kid&&!u.spouse&&!o.spouse&&u.sex!==o.sex&&u.age>=18&&o.age>=18&&Math.abs(u.age-o.age)<15&&!related(u,o))s+=45;
+    if(o.culture===u.culture)s+=5;
+    if(s>bs){bs=s;best=o;}
+  });
+  if(!best)return false;
+  beginChat(u,best);
+  u.lonely=0;best.lonely=0;return true;
+}
+function beginChat(u,p){
+  if(u.task)endTask(u);if(p.task)endTask(p);
+  u.task={type:'chat',pid:p.id,t:45,w:0,met:false};
+  p.task={type:'chatp',pid:u.id,t:400};p.path=null;
+  u.lonely=0;p.lonely=0;
+}
+/* village elders nudge eligible singles together so every generation can start families */
+function matchmake(v){
+  const singles=v.members.filter(m=>m.age>=18&&m.age<50&&!m.spouse&&!m.dead&&!m.migr&&m.village===v.id&&chatFree(m));
+  if(singles.length<2)return;
+  const a=pick(singles);
+  let best=null,bs=-1e9;
+  for(const b of singles){if(b===a||!canMarry(a,b)||Math.abs(a.age-b.age)>18)continue;const s=(a.friends[b.id]||0)+rand(0,20);if(s>bs){bs=s;best=b;}}
+  if(!best){
+    if(v.pop<14&&chance(.25)){
+      const o=nearestVillage(v.x,v.y,55,o=>o!==v&&o.culture===a.culture&&o.pop>=v.pop+6&&o.pop<o.cap);
+      if(o){if(a.task)endTask(a);a.task={type:'join',vid:o.id};}
+    }
+    return;
+  }
+  if((a.friends[best.id]||0)>=30)marry(a,best);
+  else beginChat(a,best);
+}
+function addFriend(u,id,inc){
+  u.friends[id]=clamp((u.friends[id]||0)+inc,-100,100);
+  const keys=Object.keys(u.friends);
+  if(keys.length>12){let lo=null,lv=1e9;for(const k of keys){if(+k===u.spouse)continue;const p=G.people.get(+k);const val=u.friends[k]-(p&&p.dead?200:0);if(val<lv){lv=val;lo=k;}}if(lo!==null)delete u.friends[lo];}
+}
+function finishChat(u,p){
+  let inc=rand(8,18)+(u.culture&&u.culture===p.culture?4:0);
+  if(canMarry(u,p)&&Math.abs(u.age-p.age)<15)inc*=1.8;
+  if(u.trait==='charming'||p.trait==='charming')inc+=4;
+  if(u.trait==='kind'||p.trait==='kind')inc+=2;
+  if(u.trait==='grumpy'||p.trait==='grumpy')inc-=4;
+  addFriend(u,p.id,inc);addFriend(p,u.id,inc);
+  if(!u.culture&&p.culture){const v=villageOf(p);if(v&&!u.migr)u.task={type:'join',vid:v.id};}
+  if(!p.culture&&u.culture){const v=villageOf(u);if(v&&!p.migr)p.task={type:'join',vid:v.id};}
+  if(canMarry(u,p)&&(u.friends[p.id]||0)>=30&&chance(.7))marry(u,p);
+}
+function canMarry(a,b){return !a.dead&&!b.dead&&a.sex!==b.sex&&!a.spouse&&!b.spouse&&a.age>=18&&b.age>=18&&a.age<70&&b.age<70&&!related(a,b);}
+function related(a,b){
+  if(a.mother&&(a.mother===b.mother||a.mother===b.id))return true;
+  if(a.father&&(a.father===b.father||a.father===b.id))return true;
+  if(b.mother===a.id||b.father===a.id)return true;
+  const gp=x=>{const r=[];for(const pid of [x.mother,x.father]){const p=G.people.get(pid);if(p){if(p.mother)r.push(p.mother);if(p.father)r.push(p.father);}}return r;};
+  return gp(a).includes(b.id)||gp(b).includes(a.id);
+}
+function marry(a,b){
+  a.spouse=b.id;b.spouse=a.id;a.spouses.push(b.id);b.spouses.push(a.id);
+  addFx('heart',(a.x+b.x)/2,Math.min(a.y,b.y)-1.2);
+  if(!a.culture&&b.culture){a.culture=b.culture;a.village=b.village;}
+  else if(!b.culture&&a.culture){b.culture=a.culture;b.village=a.village;}
+  const va=villageOf(a),vb=villageOf(b);
+  if(va&&vb&&va!==vb){if(chance(.5))b.village=va.id;else a.village=vb.id;}
+  if(isRuler(a)||isRuler(b)){const r=isRuler(a)?a:b,o=r===a?b:a;const k=G.countries.get(countryOf(r));log(`Royal wedding! ${rulerTitle(k,r)} ${r.name} married ${o.name}`,'royal',r.x,r.y);}
+}
+function tryConceive(u,v){
+  if(u.preg||u.childCd>0||!u.spouse||u.age<18||u.age>44)return;
+  const s=G.people.get(u.spouse);if(!s||s.dead||s.village!==u.village)return;
+  if(v.pop>=v.cap||v.stock.food<v.pop*.5||G.humans>=HUMAN_CAP)return;
+  const crowd=G.humans/HUMAN_CAP;
+  if(chance(.22*(1-crowd*crowd))){u.preg=180;u.pregBy=s.id;u.childCd=Math.round(TPY*1.5);}
+}
+function joinVillage(u,v){
+  if(!u.culture){u.culture=v.culture;const c=G.cultures.get(v.culture);if(c)log(`${u.name} joined the ${c.name} people of ${v.name}`,'join',v.x,v.y);}
+  u.village=v.id;u.joined=G.year;u.homeFail=0;u.badV.length=0;
+}
+function leaveVillage(u){u.village=0;u.job='idle';u.soldier=false;u.homeFail=0;}
+
+/* ---------------- task runner ---------------- */
+function endTask(u){const t=u.task;if(t&&t.res&&t.tile!==undefined)resv[t.tile]=0;if(t&&t.type==='build'){const b=G.buildings.get(t.bid);if(b&&b.builders>0)b.builders--;}u.task=null;u.path=null;}
+function runHumanTask(u){
+  const t=u.task;
+  switch(t.type){
+    case 'idle':if(--t.t<=0)endTask(u);return;
+    case 'rest':{
+      const b=G.buildings.get(t.bid);if(!b||!b.done){endTask(u);return;}
+      if(!t.arrived){const r=goTo(u,b.y*W+b.x,0);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+      u.hidden=true;if(--t.t<=0)endTask(u);return;
+    }
+    case 'walk':case 'flee':{const r=goTo(u,t.gi,0);if(r!=='moving'||--t.t<=0)endTask(u);return;}
+    case 'gather':{
+      if(!t.arrived){const r=goTo(u,t.stand,0);
+        if(r==='fail'){
+          const bad=t.tile,res=t.res,v=villageOf(u);endTask(u);resv[bad]=G.tick+TPY*3;
+          if(v&&res!=='food'&&res!=='fish'){v.srcFail[res]=(v.srcFail[res]||0)+1;if(v.srcFail[res]>=4){v.noSrc[res]=G.tick+TPY;v.srcFail[res]=0;}}
+          return;}
+        if(r==='moving')return;t.arrived=true;}
+      if(t.res==='wood'&&!tree[t.tile]){endTask(u);return;}
+      u.working=true;
+      if(--t.work>0)return;
+      finishGather(u,t);endTask(u);return;
+    }
+    case 'deliver':case 'gohome':case 'equip':{
+      const v=villageOf(u);
+      if(!v){u.carry=null;endTask(u);return;}
+      if(t.type==='deliver'&&!u.carry){endTask(u);return;}
+      const r=goTo(u,v.c,t.type==='gohome'?2:1);
+      if(r==='fail'){u.carry=null;if(++u.homeFail>4)leaveVillage(u);endTask(u);return;}
+      if(r==='arrived'){
+        u.homeFail=0;
+        if(u.carry){deposit(v,u.carry);u.carry=null;}
+        takeUpgrades(u,v);
+        if(u.food<65&&v.stock.food>=1){v.stock.food-=1;u.food=Math.min(100,u.food+55);}
+        endTask(u);
+      }
+      return;
+    }
+    case 'farm':{
+      const b=G.buildings.get(t.bid);if(!b||!b.done){endTask(u);return;}
+      if(!t.arrived){const r=goTo(u,b.y*W+b.x,0);if(r==='fail'){b.busy=0;endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+      u.working=true;if(--t.work>0)return;
+      const c=cult(u);u.carry={t:'food',n:6*toolMult(c)*(has(c,'pottery')?1.15:1)};b.busy=0;b.harvest=G.tick;endTask(u);return;
+    }
+    case 'build':{
+      const b=G.buildings.get(t.bid);if(!b||b.done){endTask(u);return;}
+      if(!t.arrived){const r=goTo(u,b.y*W+b.x,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+      u.working=true;u.dir=b.x+.5>u.x?1:-1;
+      b.prog+=toolMult(cult(u));
+      if(b.prog>=b.need){completeBuilding(b);endTask(u);return;}
+      if(++t.t>160)endTask(u);
+      return;
+    }
+    case 'craft':{
+      const v=villageOf(u),b=G.buildings.get(t.bid);if(!v||!b){endTask(u);return;}
+      if(!t.arrived){const r=goTo(u,b.y*W+b.x,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+      u.working=true;if(G.tick%20===0)addFx('spark',b.x+.5,b.y);
+      if(--t.work>0)return;
+      craftItem(v);takeUpgrades(u,v);endTask(u);return;
+    }
+    case 'hunt':{
+      const p=G.byId.get(t.target);
+      if(!p||p.dead||++t.t>500){endTask(u);return;}
+      const range=u.weapon===5?3.5:.9;
+      if(dist(u.x,u.y,p.x,p.y)<=range){
+        attack(u,p);
+        if(p.dead){const c=cult(u);u.carry={t:'food',n:(SPECIES[p.sp].meat||4)*(has(c,'hunting')?1.3:1),hide:1};endTask(u);}
+      }else if(!chase(u,p,has(cult(u),'hunting')?1.35:1.2)){giveUp(u,p.id);endTask(u);}
+      return;
+    }
+    case 'fight':{
+      const p=G.byId.get(t.target);
+      if(!p||p.dead||++t.t>400||dist(u.x,u.y,p.x,p.y)>18){endTask(u);return;}
+      if(p.sp==='human'&&!hostile(u,p)&&u.lastHit!==p.id&&!(p.task&&p.task.type==='fight'&&p.task.target===u.id)){endTask(u);return;}
+      const range=u.weapon===5?3.5:.9;
+      if(dist(u.x,u.y,p.x,p.y)<=range){u.path=null;u.dir=p.x>u.x?1:-1;attack(u,p);}else if(!chase(u,p,1.1))endTask(u);
+      return;
+    }
+    case 'chat':{
+      const p=G.byId.get(t.pid);
+      if(!p||!p.task||p.task.type!=='chatp'||p.task.pid!==u.id){endTask(u);return;}
+      if(!t.met){
+        if(dist(u.x,u.y,p.x,p.y)<1.6){t.met=true;u.path=null;addFx('chat',u.x,u.y-1.1);addFx('chat',p.x,p.y-1.1);}
+        else{if(!chase(u,p)||++t.w>250){endTask(u);p.task=null;}return;}
+      }
+      u.dir=p.x>u.x?1:-1;
+      if(--t.t<=0){endTask(u);p.task=null;finishChat(u,p);}
+      return;
+    }
+    case 'chatp':{
+      const p=G.byId.get(t.pid);
+      if(!p||!p.task||p.task.type!=='chat'||p.task.pid!==u.id||--t.t<=0){endTask(u);return;}
+      u.dir=p.x>u.x?1:-1;return;
+    }
+    case 'join':{
+      const v=G.villages.get(t.vid);
+      if(!v||!v.alive){endTask(u);return;}
+      const r=goTo(u,v.c,Math.max(1,Math.floor(v.radius/2)));
+      if(r==='fail'){u.badV.push(v.id);if(u.badV.length>8)u.badV.shift();endTask(u);return;}
+      if(r==='arrived'){joinVillage(u,v);endTask(u);}
+      return;
+    }
+    case 'migrate':{
+      const col=u.migr;if(!col){endTask(u);return;}
+      const r=goTo(u,col.gi,3);
+      if(r==='fail'){u.migr=null;endTask(u);return;}
+      if(r==='arrived'){endTask(u);arriveColony(u);}
+      return;
+    }
+    case 'march':case 'siege':{
+      const v=villageOf(u),k=v&&v.country?G.countries.get(v.country):null,tv=G.villages.get(t.vid);
+      if(!v||!k||!k.alive||!tv||!tv.alive||!k.wars.has(tv.country)){endTask(u);return;}
+      if(++t.t%10===0){
+        const foe=nearest(u.x,u.y,t.type==='siege'?9:7,o=>o.sp==='human'&&o.age>=14&&isEnemyOf(k,o));
+        if(foe){u.path=null;u.task={type:'fight',target:foe.id,t:0};return;}
+      }
+      if(t.type==='march'){
+        const r=goTo(u,tv.c,Math.max(2,Math.floor(tv.radius*.5)));
+        if(r==='fail'){v.unreach[tv.id]=G.tick+TPY*2;u.warTarget=0;endTask(u);return;}
+        if(r==='arrived'){u.task={type:'siege',vid:tv.id,t:0,life:260};}
+      }else{
+        if(t.t>t.life){endTask(u);return;}
+        if(!u.path&&chance(.04)){const gi=findTile(tv.x+rand(-3,3),tv.y+rand(-3,3),2,walkable);if(gi>=0){u.path=findPath(idxOf(u),gi,300);u.pi=0;}}
+        if(u.path)stepMove(u);
+      }
+      return;
+    }
+    default:endTask(u);
+  }
+}
+
+/* =====================================================================
+   SOCIETY: cultures, villages, buildings, countries, diplomacy
+   ===================================================================== */
+function usedColors(map){const s=new Set();for(const x of map.values())if(x.alive)s.add(x.color);return s;}
+function createCulture(founder,parent){
+  const L=parent?mutateLang(parent.lang):makeLang();
+  let name=cultureName(L);for(let k=0;k<10&&[...G.cultures.values()].some(c=>c.name===name);k++)name=cultureName(L);
+  const c={id:G.ids.c++,name,color:pickColor(usedColors(G.cultures)),lang:L,techs:new Set(parent?parent.techs:[]),
+    research:null,progress:0,founded:G.year,founder:founder?founder.id:0,parent:parent?parent.id:0,alive:true,pop:0,
+    aggr:parent?clamp(parent.aggr+rand(-.2,.2),0,1):rand(0,1),sci:rand(.85,1.2),extinct:0,rate:0};
+  G.cultures.set(c.id,c);chooseResearch(c);
+  return c;
+}
+function chooseResearch(c){
+  const avail=TECHS.filter(t=>!c.techs.has(t.id)&&t.req.every(r=>c.techs.has(r)));
+  if(!avail.length){c.research=null;return;}
+  const w=avail.map(t=>(t.kind==='mil'?.6+c.aggr:t.kind==='sci'?1.6-c.aggr:1.1)/Math.sqrt(t.cost/40));
+  let s=w.reduce((a,b)=>a+b,0),r=rnd()*s;
+  for(let k=0;k<avail.length;k++){r-=w[k];if(r<=0){c.research=avail[k].id;return;}}
+  c.research=avail[avail.length-1].id;
+}
+function researchTick(c,ticks){
+  if(!c.alive||!c.research)return;
+  let rate=.02;
+  for(const v of G.villages.values()){
+    if(!v.alive||v.culture!==c.id)continue;
+    rate+=v.adults*.012+(v.hasLibrary?.1:0)+(v.hasTemple?.04:0)+(v.hasMarket?.03:0);
+  }
+  rate*=c.sci*(has(c,'math')?1.15:1)*(has(c,'philosophy')?1.25:1);
+  c.rate=rate;
+  c.progress+=rate*ticks;
+  const t=TECH[c.research];
+  if(c.progress>=t.cost*TECH_MULT){
+    c.progress=0;c.techs.add(t.id);
+    const v=[...G.villages.values()].find(v=>v.alive&&v.culture===c.id);
+    log(`The ${c.name} discovered ${t.name}!`,'tech',v?v.x:undefined,v?v.y:undefined);
+    if(v)addFx('tech',v.x+.5,v.y-1);
+    chooseResearch(c);
+  }
+}
+
+/* ---------------- villages ---------------- */
+function validCenter(i){return walkable(i)&&!bldAt[i]&&!owner[i]&&ter[i]!==HILLS;}
+function siteScore(x,y){
+  let s=0,water=0;
+  for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
+    const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H){s-=1;continue;}
+    const i=Y*W+X,t=ter[i];
+    if(owner[i])s-=.6;
+    if(t===GRASS)s+=1;else if(t===HILLS)s+=.6;else if(t===SAND)s+=.4;else if(t===SHALLOW)water++;else if(t>=MOUNT)s+=.2;else s-=.5;
+    if(tree[i])s+=.4;
+  }
+  return s+Math.min(water,8)*.8;
+}
+function findSite(x,y,r){
+  let best=-1,bs=-1e9;
+  for(let k=0;k<30;k++){
+    const X=Math.round(x+rand(-r,r)),Y=Math.round(y+rand(-r,r));
+    if(X<0||Y<0||X>=W||Y>=H)continue;const i=Y*W+X;
+    if(!validCenter(i))continue;
+    const s=siteScore(X,Y);if(s>bs){bs=s;best=i;}
+  }
+  if(best<0)best=findTile(x,y,r,validCenter);
+  return best;
+}
+function createVillage(x,y,cid,countryId,founder){
+  const c=G.cultures.get(cid);
+  let name=placeName(c?c.lang:GENERIC_LANG);
+  for(let k=0;k<10&&[...G.villages.values()].some(v=>v.name===name);k++)name=placeName(c?c.lang:GENERIC_LANG);
+  const v={id:G.ids.v++,name,x,y,c:y*W+x,culture:cid,country:countryId||0,stock:{food:15,wood:8,stone:0,ore:0,hide:0},
+    bids:[],members:[],pop:0,adults:0,level:0,radius:5,cap:4,leader:founder?founder.id:0,founded:G.year,alive:true,
+    arm:{w:[0,0,0,0,0,0],a:[0,0,0,0,0]},emptyT:0,colonyCd:TPY*3,captureT:0,captureBy:0,unreach:{},want:null,craftNeed:null,
+    stockCap:80,foodCap:120,centerB:0,noSrc:{},srcFail:{},hasLibrary:false,hasTemple:false,hasMarket:false,hasBarracks:false,jobs:{},mgrT:randi(0,59)};
+  G.villages.set(v.id,v);
+  if(tree[v.c]){tree[v.c]=0;}
+  const b=addBuilding(v,'campfire',x,y);b.done=true;v.centerB=b.id;
+  renderTileN(v.c);
+  computeTerritory();
+  return v;
+}
+function addBuilding(v,type,x,y){
+  const i=y*W+x;
+  const b={id:G.ids.b++,type,x,y,v:v.id,done:false,prog:0,need:BUILD[type].time,busy:0,builders:0,harvest:0};
+  G.buildings.set(b.id,b);bldAt[i]=b.id;v.bids.push(b.id);
+  if(tree[i]){tree[i]=0;v.stock.wood=Math.min(v.stockCap,v.stock.wood+2);}
+  road[i]=0;renderTileN(i);
+  return b;
+}
+function completeBuilding(b){
+  if(b.done)return;b.done=true;b.prog=b.need;
+  const v=G.villages.get(b.v);if(!v)return;
+  refreshVillageFlags(v);
+  if(b.type==='castle'||b.type==='temple'||b.type==='library')log(`${v.name} completed a ${BUILD[b.type].name}`,'build',b.x,b.y);
+  addFx('star',b.x+.5,b.y-.5);
+}
+function destroyBuilding(b,silent){
+  if(!G.buildings.has(b.id))return;
+  G.buildings.delete(b.id);
+  const i=b.y*W+b.x;if(bldAt[i]===b.id)bldAt[i]=0;
+  renderTileN(i);
+  const v=G.villages.get(b.v);if(!v)return;
+  v.bids=v.bids.filter(id=>id!==b.id);
+  refreshVillageFlags(v);
+  if(v.centerB===b.id&&v.alive){
+    const ni=findTile(v.x,v.y,6,i=>walkable(i)&&!bldAt[i]&&(owner[i]===v.id||!owner[i]));
+    if(ni>=0){v.x=ni%W;v.y=(ni/W)|0;v.c=ni;const nb=addBuilding(v,'campfire',v.x,v.y);nb.done=true;v.centerB=nb.id;}
+    else abandonVillage(v,'destroyed');
+  }
+}
+function refreshVillageFlags(v){
+  const done=t=>v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type===t;});
+  v.hasLibrary=done('library');v.hasTemple=done('temple');v.hasMarket=done('market');v.hasBarracks=done('barracks');
+}
+function abandonVillage(v,how){
+  if(!v.alive)return;
+  v.alive=false;
+  for(const id of v.bids.slice()){const b=G.buildings.get(id);if(b){G.buildings.delete(id);const i=b.y*W+b.x;if(bldAt[i]===id)bldAt[i]=0;renderTileN(i);}}
+  v.bids=[];
+  for(const u of G.units)if(!u.dead&&u.sp==='human'&&u.village===v.id){u.village=0;u.job='idle';u.soldier=false;}
+  log(`${v.name} was ${how||'abandoned'}`,'abandon',v.x,v.y);
+  G.territoryDirty=true;
+}
+function countB(v,type){let n=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.type===type)n++;}return n;}
+function afford(stock,cost){for(const k in cost)if((stock[k]||0)<cost[k])return false;return true;}
+function pay(stock,cost){for(const k in cost)stock[k]-=cost[k];}
+function levelOf(v,c){
+  if(v.pop>=60&&has(c,'feudalism'))return 3;
+  if(v.pop>=28&&has(c,'masonry'))return 2;
+  if(v.pop>=12&&has(c,'carpentry'))return 1;
+  return 0;
+}
+function capacity(v){let cap=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.done&&BUILD[b.type].cap)cap+=BUILD[b.type].cap;}return cap;}
+
+function manageVillage(v){
+  if(v.pop===0){v.emptyT+=60;if(v.emptyT>TPY*1.5)abandonVillage(v,'abandoned');return;}
+  v.emptyT=0;
+  const c=G.cultures.get(v.culture);
+  const L=G.people.get(v.leader);
+  if(!L||L.dead||L.village!==v.id){
+    const cand=v.members.filter(m=>m.age>=18);
+    if(cand.length){cand.sort((a,b)=>b.age-a.age);v.leader=cand[0].id;}else v.leader=0;
+  }
+  const lv=levelOf(v,c);
+  if(lv>v.level&&lv>=2)log(`${v.name} has grown into a ${LEVEL_NAMES[lv]}`,'grow',v.x,v.y);
+  v.level=lv;
+  const nr=Math.min(24,5+Math.floor(Math.sqrt(v.pop)*1.3)+v.level*2);
+  if(nr!==v.radius){v.radius=nr;G.territoryDirty=true;}
+  v.cap=capacity(v);
+  v.stockCap=80+v.level*60+(countB(v,'granary')?150:0);
+  v.foodCap=Math.round(v.stockCap*1.5);
+  for(const k in v.stock)v.stock[k]=Math.min(v.stock[k],k==='food'?v.foodCap:v.stockCap);
+  planBuilding(v,c);
+  computeCraftNeed(v,c);
+  assignJobs(v,c);
+  colonize(v,c);
+  matchmake(v);
+  countryChecks(v,c);
+  captureCheck(v);
+  // towers defend
+  if(v.country){const k=G.countries.get(v.country);if(k&&k.wars.size)for(const id of v.bids){const b=G.buildings.get(id);if(!b||!b.done||(b.type!=='tower'&&b.type!=='castle'))continue;
+    const foe=nearest(b.x+.5,b.y+.5,7,o=>o.sp==='human'&&isEnemyOf(k,o));
+    if(foe){addFx('arrow',b.x+.5,b.y-.5,{tx:foe.x,ty:foe.y-.4});foe.hp-=6;if(foe.hp<=0)killUnit(foe,'shot by a tower of '+v.name);}}}
+}
+function planBuilding(v,c){
+  let pending=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&!b.done)pending++;}
+  if(pending>=(v.level>=2?2:1))return;
+  v.want=null;
+  let choice=null;
+  if(v.pop>=v.cap-1){
+    const opts=HOUSING.filter(t=>!BUILD[t].tech||has(c,BUILD[t].tech));
+    choice=opts.find(t=>afford(v.stock,BUILD[t].cost))||null;
+    if(!choice)v.want=opts[0];
+  }
+  if(!choice&&!v.want){
+    const specials=[
+      ['farm',()=>countB(v,'farm')<Math.ceil(v.pop/7)],
+      ['dock',()=>v.level>=1&&!countB(v,'dock')],
+      ['granary',()=>v.pop>=10&&!countB(v,'granary')],
+      ['smithy',()=>v.level>=1&&!countB(v,'smithy')],
+      ['library',()=>v.level>=1&&!countB(v,'library')],
+      ['temple',()=>v.pop>=20&&!countB(v,'temple')],
+      ['barracks',()=>v.country&&v.level>=1&&!countB(v,'barracks')],
+      ['market',()=>v.level>=2&&!countB(v,'market')],
+      ['tower',()=>v.level>=1&&countB(v,'tower')<v.level],
+      ['castle',()=>{if(v.level<2||countB(v,'castle'))return false;const k=G.countries.get(v.country);return !!(k&&k.capital===v.id);}],
+    ];
+    for(const [t,cond] of specials){
+      if(!has(c,BUILD[t].tech)||!cond())continue;
+      if(afford(v.stock,BUILD[t].cost)){choice=t;break;}
+      v.want=t;break;
+    }
+  }
+  if(choice){placeBuilding(v,choice);return;}
+  if(!v.want&&chance(.5))upgradeHousing(v,c);
+}
+function upgradeHousing(v,c){
+  const best=has(c,'masonry')?'house':has(c,'carpentry')?'hut':null;
+  if(!best||!afford(v.stock,BUILD[best].cost))return;
+  const rank={tent:0,hut:1,house:2};
+  let old=null;
+  for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.done&&rank[b.type]!==undefined&&rank[b.type]<rank[best]&&(!old||rank[b.type]<rank[old.type]))old=b;}
+  if(!old)return;
+  if(v.pop>v.cap-BUILD[old.type].cap+1)return;
+  pay(v.stock,BUILD[best].cost);
+  old.type=best;old.done=false;old.prog=0;old.need=BUILD[best].time;old.builders=0;
+  v.cap=capacity(v);
+}
+function placeBuilding(v,type){
+  const r=type==='farm'||type==='dock'?v.radius:Math.max(3,Math.floor(v.radius*.75));
+  const minD=type==='farm'?Math.max(3,v.radius*.45):0;
+  const ok=(i,x,y)=>{
+    if(!walkable(i)||bldAt[i]||road[i])return false;
+    if(owner[i]&&owner[i]!==v.id)return false;
+    const dx=x-v.x,dy=y-v.y;
+    if(Math.abs(dx)<=1&&Math.abs(dy)<=1)return false;
+    if(type==='dock')return adjWater(i);
+    if(type==='farm')return ter[i]===GRASS&&dx*dx+dy*dy>=minD*minD;
+    if(ter[i]===HILLS&&type!=='tower')return false;
+    if(adjWater(i))return false;
+    return true;
+  };
+  const i=findTile(v.x,v.y,r,ok);
+  if(i<0)return false;
+  pay(v.stock,BUILD[type].cost);
+  addBuilding(v,type,i%W,(i/W)|0);
+  return true;
+}
+function bestWeapon(v,c){const sm=v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='smithy';});
+  if(sm){if(has(c,'gunpowder'))return 5;if(has(c,'steel'))return 4;if(has(c,'iron'))return 3;if(has(c,'bronze'))return 2;}
+  return has(c,'tools')?1:0;}
+function bestArmor(v,c){const sm=v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='smithy';});
+  if(sm&&has(c,'warfare')){if(has(c,'steel'))return 4;if(has(c,'iron'))return 3;return 2;}
+  return has(c,'hunting')?1:0;}
+function computeCraftNeed(v,c){
+  v.craftNeed=null;
+  const bw=bestWeapon(v,c),ba=bestArmor(v,c);
+  if(bw>0){const lack=v.members.filter(m=>m.age>=16&&m.age<65&&m.weapon<bw).length-v.arm.w[bw];if(lack>0&&afford(v.stock,W_COST[bw])){v.craftNeed={kind:'w',tier:bw};return;}}
+  if(ba>0){const lack=v.members.filter(m=>m.age>=16&&m.age<65&&m.armor<ba).length-v.arm.a[ba];if(lack>0&&afford(v.stock,A_COST[ba])){v.craftNeed={kind:'a',tier:ba};return;}}
+}
+function craftItem(v){
+  const c=G.cultures.get(v.culture);computeCraftNeed(v,c);
+  const n=v.craftNeed;if(!n)return;
+  const cost=n.kind==='w'?W_COST[n.tier]:A_COST[n.tier];
+  if(!afford(v.stock,cost))return;
+  pay(v.stock,cost);
+  if(n.kind==='w')v.arm.w[n.tier]++;else v.arm.a[n.tier]++;
+}
+function largestRemainder(total,weights){
+  const s=weights.reduce((a,b)=>a+b,0)||1;
+  const raw=weights.map(w=>total*w/s),fl=raw.map(Math.floor);
+  let left=total-fl.reduce((a,b)=>a+b,0);
+  const ord=raw.map((r,i)=>[r-fl[i],i]).sort((a,b)=>b[0]-a[0]);
+  for(let k=0;k<left;k++)fl[ord[k%ord.length][1]]++;
+  return fl;
+}
+function assignJobs(v,c){
+  const workers=v.members.filter(m=>m.age>=16&&m.age<65&&!m.migr);
+  const n=workers.length;if(!n)return;
+  const k=v.country?G.countries.get(v.country):null;
+  const atWar=!!(k&&k.wars.size);
+  let sold=atWar?Math.round(n*(.25+.3*(c?c.aggr:.5))):(v.hasBarracks?Math.round(n*.1):0);
+  if(n<4)sold=atWar?Math.min(sold,Math.max(0,n-2)):0;
+  let rest=n-sold;
+  let pending=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&!b.done)pending++;}
+  const build=pending?Math.min(rest,Math.max(1,Math.round(rest*.2)),pending*3):0;rest-=build;
+  const craft=v.craftNeed&&rest>=4?(v.level>=2?2:1):0;rest-=craft;
+  const foodTarget=Math.max(20,Math.min(v.pop*4+10,v.foodCap*.9));
+  const want=v.want?BUILD[v.want].cost:{};
+  const wf=.6+clamp((foodTarget-v.stock.food)/foodTarget,0,1)*2;
+  const ww=.25+clamp(((want.wood||0)+25-v.stock.wood)/40,0,1);
+  const ws=(has(c,'masonry')||want.stone)?.15+clamp(((want.stone||0)+20-v.stock.stone)/40,0,1)*.9:0;
+  const wo=has(c,'bronze')?.1+clamp((25-v.stock.ore)/25,0,1)*.6:0;
+  const cut=r=>(v.noSrc[r]||0)>G.tick?0:1;
+  const q=largestRemainder(rest,[wf,ww*cut('wood'),ws*cut('stone'),wo*cut('ore')]);
+  if(rest>0&&q[0]===0){const mx=q.indexOf(Math.max(...q));q[mx]--;q[0]++;}
+  const quota={soldier:sold,build,craft,food:q[0],wood:q[1],stone:q[2],ore:q[3]};
+  const cnt={};for(const w of workers)cnt[w.job]=(cnt[w.job]||0)+1;
+  for(const w of workers){if(quota[w.job]===undefined||cnt[w.job]>quota[w.job]){cnt[w.job]--;w.job=null;}}
+  const order=['soldier','build','craft','food','wood','stone','ore'];
+  for(const w of workers){
+    if(w.job)continue;
+    let best='idle',bd=0;
+    for(const j of order){const d=quota[j]-(cnt[j]||0);if(d>bd){bd=d;best=j;}}
+    w.job=best;cnt[best]=(cnt[best]||0)+1;
+  }
+  for(const w of workers)w.soldier=w.job==='soldier';
+  v.jobs=cnt;
+}
+function colonize(v,c){
+  if(v.colonyCd>0){v.colonyCd-=60;return;}
+  const thr=16+v.level*10;
+  if(v.pop<thr||!has(c,'carpentry'))return;
+  if(v.pop<v.cap-3&&chance(.6))return;
+  let alive=0;for(const o of G.villages.values())if(o.alive)alive++;
+  if(alive>=120||G.humans>=HUMAN_CAP*.9)return;
+  let site=-1,bs=-1e9;
+  for(let k=0;k<40;k++){
+    const a=rand(0,Math.PI*2),r=rand(16,38),x=Math.round(v.x+Math.cos(a)*r),y=Math.round(v.y+Math.sin(a)*r);
+    if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;
+    if(!validCenter(i))continue;
+    let md=1e9;for(const o of G.villages.values())if(o.alive)md=Math.min(md,dist(x,y,o.x,o.y));
+    if(md<15)continue;
+    const s=siteScore(x,y);if(s>bs){bs=s;site=i;}
+  }
+  if(site<0||bs<10){v.colonyCd=TPY;return;}
+  const cands=shuffle(v.members.filter(m=>m.age>=17&&m.age<=40&&m.id!==v.leader&&!m.migr&&!isRuler(m)));
+  const target=randi(4,7),group=new Set();
+  for(const m of cands){
+    if(group.size>=target)break;
+    group.add(m);
+    const s=G.people.get(m.spouse);if(s&&!s.dead&&s.village===v.id&&!isRuler(s)&&s.id!==v.leader)group.add(s);
+    for(const kid of m.kids){const ch=G.people.get(kid);if(ch&&!ch.dead&&ch.age<14&&ch.village===v.id)group.add(ch);}
+  }
+  if(group.size<3)return;
+  const k=v.country?G.countries.get(v.country):null,cap=k?G.villages.get(k.capital):null;
+  const sx=site%W,sy=(site/W)|0;
+  const farFromCapital=!k||!cap||dist(sx,sy,cap.x,cap.y)>50;
+  const newCulture=chance(farFromCapital?.3:.05);
+  const col={gi:site,culture:v.culture,country:!newCulture&&k&&cap&&dist(sx,sy,cap.x,cap.y)<75?k.id:0,newCulture,vid:0,from:v.id};
+  for(const m of group){m.migr=col;m.village=0;m.job='idle';m.soldier=false;if(m.task)endTask(m);m.carry=null;}
+  v.colonyCd=TPY*randi(3,6);
+}
+function arriveColony(u){
+  const col=u.migr;u.migr=null;
+  let v=col.vid?G.villages.get(col.vid):null;
+  if(!v||!v.alive){
+    let site=idxOf(u);
+    if(!validCenter(site))site=findTile(u.x,u.y,6,validCenter);
+    if(site<0){return;}
+    let cid=col.culture;
+    const from=G.villages.get(col.from),pc=G.cultures.get(col.culture);
+    if(col.newCulture&&pc){const nc=createCulture(u,pc);cid=nc.id;col.culture=cid;}
+    const k=col.country?G.countries.get(col.country):null;
+    v=createVillage(site%W,(site/W)|0,cid,k&&k.alive?k.id:0,u);
+    col.vid=v.id;
+    const nc=G.cultures.get(cid);
+    if(col.newCulture&&pc)log(`Settlers from ${from?from.name:'afar'} broke away from the ${pc.name} and formed the ${nc.name} culture at ${v.name}`,'culture',v.x,v.y);
+    else log(`Settlers from ${from?from.name:'afar'} founded ${v.name}`,'found',v.x,v.y);
+  }
+  u.culture=col.culture;u.village=v.id;u.joined=G.year;
+}
+function foundCulture(u){
+  const group=[u];
+  forNear(u.x,u.y,10,o=>{if(o!==u&&o.sp==='human'&&!o.culture&&!o.migr)group.push(o);});
+  const site=findSite(u.x,u.y,8);
+  if(site<0){wanderAround(u,u.x,u.y,10);return;}
+  const c=createCulture(u,null);
+  const v=createVillage(site%W,(site/W)|0,c.id,0,u);
+  for(const g of group){g.culture=c.id;g.village=v.id;g.joined=G.year;if(g.task)endTask(g);}
+  log(`${u.name} founded the ${c.name} culture and the tribe of ${v.name}`,'culture',v.x,v.y);
+}
+function foundVillageHere(u){
+  const site=findSite(u.x,u.y,8);
+  if(site<0){wanderAround(u,u.x,u.y,10);return;}
+  const v=createVillage(site%W,(site/W)|0,u.culture,0,u);
+  forNear(u.x,u.y,10,o=>{if(o.sp==='human'&&o.culture===u.culture&&!villageOf(o)&&!o.migr){o.village=v.id;if(o.task)endTask(o);}});
+  u.village=v.id;
+  const c=G.cultures.get(u.culture);
+  log(`${u.name} led wandering ${c?c.name:''} folk to found ${v.name}`,'found',v.x,v.y);
+}
+
+/* ---------------- countries ---------------- */
+function rulerTitle(k,u){if(!k||!u)return '';const g=GOV_TYPES.find(g=>g.t===k.gov)||GOV_TYPES[0];return u.sex?g.m:g.f;}
+function countryName(L,gov){const p=placeName(L);return chance(.5)?`${gov} of ${p}`:`${p} ${gov}`;}
+function createCountry(v,quiet){
+  const c=G.cultures.get(v.culture);
+  const gov=pick(GOV_TYPES).t;
+  const k={id:G.ids.k++,name:countryName(c?c.lang:GENERIC_LANG,gov),gov,color:pickColor(usedColors(G.countries)),culture:v.culture,
+    capital:v.id,ruler:v.leader,founded:G.year,rel:new Map(),wars:new Map(),truce:new Map(),allies:new Set(),alive:true,pop:0,vcount:1,fell:0};
+  G.countries.set(k.id,k);v.country=k.id;
+  const r=G.people.get(v.leader);
+  if(r&&!r.dead)G.rulers.add(r.id);else k.ruler=0;
+  for(const o of G.villages.values())if(o.alive&&!o.country&&o.culture===v.culture&&o!==v&&dist(o.x,o.y,v.x,v.y)<40){o.country=k.id;}
+  if(!quiet)log(`${r?r.name:'The people'} united ${v.name} and founded the ${k.name}!`,'country',v.x,v.y);
+  G.ovDirty=true;G.territoryDirty=true;
+  return k;
+}
+function countryChecks(v,c){
+  if(v.country)return;
+  if(!has(c,'leadership')||v.pop<10)return;
+  let near=null,bd=45;
+  for(const o of G.villages.values()){if(!o.alive||!o.country||o.culture!==v.culture)continue;const k=G.countries.get(o.country);if(!k||!k.alive)continue;const d=dist(o.x,o.y,v.x,v.y);if(d<bd){bd=d;near=k;}}
+  if(near&&chance(.5)){v.country=near.id;log(`${v.name} peacefully joined the ${near.name}`,'join',v.x,v.y);G.ovDirty=true;G.territoryDirty=true;return;}
+  createCountry(v);
+}
+function captureCheck(v){
+  if(!v.country){v.captureT=0;return;}
+  const k=G.countries.get(v.country);
+  if(!k||!k.wars.size){v.captureT=0;return;}
+  let enemies=0,defense=0;const by=new Map();
+  forNear(v.x+.5,v.y+.5,v.radius,o=>{
+    if(o.sp!=='human'||o.age<16||o.age>=65)return;
+    const oc=countryOf(o),pw=1+o.weapon*.3+o.armor*.2;
+    if(oc===v.country)defense+=o.soldier?pw:pw*.35;
+    else if(oc&&k.wars.has(oc)&&o.soldier){enemies+=pw;by.set(oc,(by.get(oc)||0)+pw);}
+  });
+  if(v.hasBarracks)defense*=1.2;
+  for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.done&&(b.type==='tower'||b.type==='castle'))defense+=b.type==='castle'?6:2;}
+  if(enemies>=2&&enemies>defense*1.2){
+    v.captureT+=60;
+    if(v.captureT>=180){let top=0,tn=0;for(const [id,n] of by)if(n>tn){tn=n;top=id;}captureVillage(v,G.countries.get(top));}
+  }else v.captureT=Math.max(0,v.captureT-30);
+}
+function captureVillage(v,nk){
+  if(!nk||!nk.alive)return;
+  const old=G.countries.get(v.country);
+  v.country=nk.id;v.captureT=0;v.unreach={};
+  for(const m of v.members){m.soldier=false;m.job='idle';m.warTarget=0;if(m.task&&(m.task.type==='march'||m.task.type==='siege'||m.task.type==='fight'))endTask(m);}
+  log(`The ${nk.name} captured ${v.name} from the ${old?old.name:'locals'}!`,'capture',v.x,v.y);
+  addFx('sword',v.x+.5,v.y-1);
+  G.ovDirty=true;G.territoryDirty=true;
+  if(old){
+    const left=[...G.villages.values()].some(o=>o.alive&&o.country===old.id);
+    if(!left)fallCountry(old,nk);
+    else if(old.capital===v.id)relocateCapital(old);
+  }
+}
+function relocateCapital(k){
+  let best=null;for(const o of G.villages.values())if(o.alive&&o.country===k.id&&(!best||o.pop>best.pop))best=o;
+  if(best){k.capital=best.id;}
+}
+function fallCountry(k,by){
+  if(!k.alive)return;
+  k.alive=false;k.fell=G.year;
+  for(const o of G.countries.values()){o.rel.delete(k.id);o.wars.delete(k.id);o.truce.delete(k.id);o.allies.delete(k.id);}
+  k.wars.clear();k.allies.clear();
+  G.rulers.delete(k.ruler);
+  for(const v of G.villages.values())if(v.country===k.id)v.country=0;
+  log(by?`The ${k.name} has fallen to the ${by.name}!`:`The ${k.name} has collapsed`,'fall');
+  G.ovDirty=true;G.territoryDirty=true;
+}
+function succession(k,old){
+  let heir=null;
+  if(old){
+    const kids=old.kids.map(id=>G.people.get(id)).filter(p=>p&&!p.dead&&p.age>=16&&countryOf(p)===k.id).sort((a,b)=>b.age-a.age);
+    heir=kids[0]||null;
+  }
+  if(!heir){const cap=G.villages.get(k.capital);const L=cap?G.people.get(cap.leader):null;if(L&&!L.dead&&countryOf(L)===k.id)heir=L;}
+  if(!heir){
+    let best=null;for(const u of G.units)if(!u.dead&&u.sp==='human'&&u.age>=18&&countryOf(u)===k.id&&(!best||u.age>best.age))best=u;
+    heir=best;
+  }
+  if(old)G.rulers.delete(old.id);
+  if(heir){k.ruler=heir.id;G.rulers.add(heir.id);if(old)log(`${rulerTitle(k,heir)} ${heir.name} now rules the ${k.name}`,'royal',heir.x,heir.y);}
+  else k.ruler=0;
+}
+function onHumanDeath(u,killer){
+  const s=G.people.get(u.spouse);if(s&&!s.dead&&s.spouse===u.id)s.spouse=0;
+  if(killer&&killer.sp==='human'){
+    const ck=countryOf(killer),cu=countryOf(u);
+    if(ck&&cu){const k=G.countries.get(ck);const war=k&&k.wars.get(cu);if(war)war.cas++;}
+  }
+  if(G.rulers.has(u.id)){
+    for(const k of G.countries.values())if(k.alive&&k.ruler===u.id){
+      log(`${rulerTitle(k,u)} ${u.name} of the ${k.name} died (${u.cause}) at age ${Math.floor(u.age)}`,'royal',u.x,u.y);
+      succession(k,u);
+    }
+    G.rulers.delete(u.id);
+  }
+  if(u.task&&u.task.res)resv[u.task.tile]=0;
+  u.carry=null;
+}
+function countryContact(a,b){
+  let md=1e9;
+  for(const va of G.villages.values()){if(!va.alive||va.country!==a.id)continue;
+    for(const vb of G.villages.values()){if(!vb.alive||vb.country!==b.id)continue;const d=dist(va.x,va.y,vb.x,vb.y)-va.radius-vb.radius;if(d<md)md=d;}}
+  return md;
+}
+function declareWar(a,b){
+  const war={start:G.year,cas:0,att:a.id};
+  a.wars.set(b.id,war);b.wars.set(a.id,war);
+  a.allies.delete(b.id);b.allies.delete(a.id);
+  a.rel.set(b.id,Math.min(a.rel.get(b.id)||0,-60));b.rel.set(a.id,a.rel.get(b.id));
+  log(`⚔ The ${a.name} declared war on the ${b.name}!`,'war');
+  for(const id of b.allies){const x=G.countries.get(id);if(!x||!x.alive||x===a||x.wars.has(a.id)||x.allies.has(a.id)||(x.truce.get(a.id)||0)>G.year)continue;
+    if(chance(.55)){const w2={start:G.year,cas:0,att:x.id};x.wars.set(a.id,w2);a.wars.set(x.id,w2);log(`The ${x.name} joined the war to defend its ally, the ${b.name}`,'war');}}
+}
+function makeTruce(a,b){
+  a.wars.delete(b.id);b.wars.delete(a.id);
+  const until=G.year+randi(8,15);a.truce.set(b.id,until);b.truce.set(a.id,until);
+  a.rel.set(b.id,-10);b.rel.set(a.id,-10);
+  log(`🕊 The ${a.name} and the ${b.name} signed a truce`,'peace');
+}
+function relLabel(r){return r>=60?'Friendly':r>=20?'Cordial':r>-20?'Neutral':r>-50?'Tense':'Hostile';}
+function diplomacy(a,b){
+  const ca=G.cultures.get(a.culture)||{aggr:.5},cb=G.cultures.get(b.culture)||{aggr:.5};
+  const md=countryContact(a,b);
+  let rel=a.rel.get(b.id)||0;
+  const war=a.wars.get(b.id);
+  if(md>90&&!war){rel*=.9;a.rel.set(b.id,rel);b.rel.set(a.id,rel);return;}
+  const border=md<8;
+  let target=(a.culture===b.culture?18:-10)+(border?-22:0)+(md<30?-12:0)-(ca.aggr+cb.aggr)*18+(a.allies.has(b.id)?25:0)+(war?-70:0);
+  if(hasAnyMarket(a)&&hasAnyMarket(b))target+=18;
+  rel=clamp(rel+(target-rel)*.12+rand(-7,7),-100,100);
+  a.rel.set(b.id,rel);b.rel.set(a.id,rel);
+  if(war){
+    const yrs=G.year-war.start;
+    const p=.035*yrs+war.cas/Math.max(10,a.pop+b.pop)*2+(md>90?.25:0);
+    if(yrs>=2&&chance(Math.min(.7,p)))makeTruce(a,b);
+    return;
+  }
+  const tr=a.truce.get(b.id);
+  if(tr!==undefined){if(tr>G.year)return;a.truce.delete(b.id);b.truce.delete(a.id);}
+  if(rel<-40&&md<=60&&chance(.08+(ca.aggr+cb.aggr)*.12)){
+    const att=ca.aggr+rnd()*.3>=cb.aggr+rnd()*.3?a:b;declareWar(att,att===a?b:a);return;
+  }
+  if(!a.allies.has(b.id)&&rel>60&&chance(.25)){a.allies.add(b.id);b.allies.add(a.id);log(`The ${a.name} and the ${b.name} formed an alliance`,'alliance');}
+  else if(a.allies.has(b.id)&&rel<25){a.allies.delete(b.id);b.allies.delete(a.id);log(`The alliance between the ${a.name} and the ${b.name} has ended`,'alliance');}
+}
+function independenceChecks(){
+  for(const k of [...G.countries.values()]){
+    if(!k.alive||(k.vcount||0)<3)continue;
+    const cap=G.villages.get(k.capital);if(!cap||!cap.alive)continue;
+    for(const v of G.villages.values()){
+      if(!v.alive||v.country!==k.id||v.id===k.capital||v.pop<18)continue;
+      if(dist(v.x,v.y,cap.x,cap.y)<40||isRuler({id:v.leader}))continue;
+      if(!chance((v.culture!==k.culture?.06:.02)+(k.wars.size?.03:0)))continue;
+      const nk=createCountry(v,true);
+      for(const o of G.villages.values())if(o.alive&&o.country===k.id&&o.id!==k.capital&&dist(o.x,o.y,v.x,v.y)<22&&dist(o.x,o.y,v.x,v.y)<dist(o.x,o.y,cap.x,cap.y))o.country=nk.id;
+      nk.rel.set(k.id,-55);k.rel.set(nk.id,-55);
+      log(`${v.name} declared independence from the ${k.name}, forming the ${nk.name}!`,'country',v.x,v.y);
+      break;
+    }
+  }
+}
+function hasAnyMarket(k){for(const v of G.villages.values())if(v.alive&&v.country===k.id&&v.hasMarket)return true;return false;}
+
+/* ---------------- periodic updates ---------------- */
+function census(){
+  for(const v of G.villages.values()){v.members.length=0;v.adults=0;v.pop=0;}
+  for(const c of G.cultures.values())c.pop=0;
+  for(const k of G.countries.values())k.pop=0;
+  const sc={};let humans=0,animals=0;
+  for(const u of G.units){
+    if(u.dead)continue;
+    sc[u.sp]=(sc[u.sp]||0)+1;
+    if(u.sp!=='human'){animals++;continue;}
+    humans++;
+    const c=u.culture?G.cultures.get(u.culture):null;if(c)c.pop++;
+    const v=u.village?G.villages.get(u.village):null;
+    if(v&&v.alive){v.members.push(u);if(u.age>=16)v.adults++;}
+  }
+  for(const v of G.villages.values()){if(!v.alive)continue;v.pop=v.members.length;const k=v.country?G.countries.get(v.country):null;if(k)k.pop+=v.pop;}
+  G.sc=sc;G.humans=humans;G.animals=animals;
+  for(const c of G.cultures.values())researchTick(c,30);
+}
+function yearly(){
+  // countries
+  const list=[...G.countries.values()].filter(k=>k.alive);
+  for(const k of list){
+    let n=0;for(const v of G.villages.values())if(v.alive&&v.country===k.id)n++;
+    k.vcount=n;
+    if(!n){fallCountry(k,null);continue;}
+    const cap=G.villages.get(k.capital);if(!cap||!cap.alive||cap.country!==k.id)relocateCapital(k);
+    const r=G.people.get(k.ruler);
+    if(!r||r.dead||countryOf(r)!==k.id){if(r&&!r.dead)G.rulers.delete(r.id);succession(k,r&&r.dead?r:null);}
+  }
+  independenceChecks();
+  const alive=[...G.countries.values()].filter(k=>k.alive);
+  for(let i=0;i<alive.length;i++)for(let j=i+1;j<alive.length;j++)diplomacy(alive[i],alive[j]);
+  // culture blending & majority
+  for(const v of G.villages.values()){
+    if(!v.alive||!v.members.length)continue;
+    const k=v.country?G.countries.get(v.country):null;
+    for(const m of v.members){
+      if(m.culture!==v.culture&&chance(.08))m.culture=v.culture;
+      else if(k&&m.culture!==k.culture&&G.cultures.get(k.culture)&&G.cultures.get(k.culture).alive&&chance(.025))m.culture=k.culture;
+    }
+    const cnt=new Map();for(const m of v.members)cnt.set(m.culture,(cnt.get(m.culture)||0)+1);
+    let top=v.culture,tn=cnt.get(v.culture)||0;for(const [c,n] of cnt)if(n>tn&&c){tn=n;top=c;}
+    if(top!==v.culture){const nc=G.cultures.get(top);if(nc){log(`${v.name} has adopted the ${nc.name} culture`,'culture-shift',v.x,v.y);v.culture=top;}}
+  }
+  for(const c of G.cultures.values()){
+    if(c.alive&&c.pop===0&&G.year-c.founded>0){
+      const anyV=[...G.villages.values()].some(v=>v.alive&&v.culture===c.id);
+      if(!anyV){c.alive=false;c.extinct=G.year;log(`The ${c.name} culture has vanished`,'fall');}
+    }
+  }
+  G.hist.push({y:G.year,h:G.humans,a:G.animals});
+  if(G.hist.length>600)G.hist.shift();
+}
+
+/* =====================================================================
+   RENDERING
+   ===================================================================== */
+const view=document.getElementById('view');
+const vctx=view.getContext('2d');
+const miniView=document.getElementById('mini');
+const mctx=miniView.getContext('2d');
+let DPR=1;
+const ZOOMS=[1,2,3,4,5,6,8,10,12,16,20];
+const cam={x:0,y:0,zi:3,get z(){return ZOOMS[this.zi];}};
+const viewOpts={borders:true,names:true};
+let lastOv=0,lastMini=0;
+const hover={x:-1,y:-1,in:false};
+
+function resizeView(){
+  DPR=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+  view.width=Math.round(innerWidth*DPR);view.height=Math.round(innerHeight*DPR);
+  const mw=miniView.clientWidth||160;miniView.width=Math.round(mw*DPR);miniView.height=Math.round(mw*H/W*DPR);
+  clampCam();
+}
+function viewW(){return view.width/cam.z;}
+function viewH(){return view.height/cam.z;}
+function clampCam(){
+  const vw=viewW(),vh=viewH(),mw=W*T,mh=H*T;
+  cam.x=vw>=mw?(mw-vw)/2:clamp(cam.x,-vw*.25,mw-vw*.75);
+  cam.y=vh>=mh?(mh-vh)/2:clamp(cam.y,-vh*.25,mh-vh*.75);
+}
+function centerOn(tx,ty){cam.x=tx*T-viewW()/2;cam.y=ty*T-viewH()/2;clampCam();}
+function setZoom(zi,sx,sy){
+  zi=clamp(zi,0,ZOOMS.length-1);if(zi===cam.zi)return;
+  if(sx===undefined){sx=view.width/2;sy=view.height/2;}
+  const wx=cam.x+sx/cam.z,wy=cam.y+sy/cam.z;
+  cam.zi=zi;cam.x=wx-sx/cam.z;cam.y=wy-sy/cam.z;clampCam();
+}
+function fitZoom(){
+  let zi=0;for(let k=0;k<ZOOMS.length;k++)if(W*T*ZOOMS[k]<=view.width*1.15||H*T*ZOOMS[k]<=view.height*1.15)zi=k;
+  cam.zi=zi;centerOn(W/2,H/2);
+}
+function screenToTile(sx,sy){return{x:Math.floor((cam.x+sx*DPR/cam.z)/T),y:Math.floor((cam.y+sy*DPR/cam.z)/T),fx:(cam.x+sx*DPR/cam.z)/T,fy:(cam.y+sy*DPR/cam.z)/T};}
+
+/* ---------------- effects ---------------- */
+const FXLIFE={heart:50,chat:40,bang:50,baby:60,sword:90,star:50,food:40,tech:80,spark:14,hit:10,poof:18,bolt:20,boom:34,arrow:12,shot:8,bless:40,rain:36,fire:40,plague:40};
+function addFx(type,x,y,o){
+  if(G.fx.length>600)return;
+  const f={type,x,y,t:0,life:FXLIFE[type]||30};
+  if(o)Object.assign(f,o);
+  if(type==='bolt'){f.pts=[];let px=x;for(let k=0;k<=8;k++){f.pts.push([px,y-14+k*14/8]);px+=rand(-.6,.6);}f.pts[8]=[x,y];}
+  G.fx.push(f);
+}
+function updateFx(){let j=0;for(const f of G.fx){if(++f.t<f.life)G.fx[j++]=f;}G.fx.length=j;}
+function drawFx(ctx){
+  for(const f of G.fx){
+    const p=f.t/f.life,X=f.x*T,Y=f.y*T;
+    switch(f.type){
+      case 'heart':case 'chat':case 'baby':case 'star':case 'tech':case 'food':case 'sword':case 'bang':{
+        const s=FX_SPR[f.type];ctx.globalAlpha=1-p*p;ctx.drawImage(s,Math.round(X-s.width/2),Math.round(Y-s.height-p*6));break;}
+      case 'hit':{ctx.globalAlpha=1-p;ctx.fillStyle='#ff3030';ctx.fillRect(Math.round(X-1-p*3),Math.round(Y-p*3),1,1);ctx.fillRect(Math.round(X+1+p*3),Math.round(Y-p*2),1,1);ctx.fillStyle='#ffffff';ctx.fillRect(Math.round(X),Math.round(Y-1),1,1);break;}
+      case 'spark':{ctx.globalAlpha=1-p;ctx.fillStyle=p<.5?'#ffe14a':'#ff8a2a';ctx.fillRect(Math.round(X+(f.t%3)-1),Math.round(Y-p*5),1,1);ctx.fillRect(Math.round(X-(f.t%2)+1),Math.round(Y-p*4-1),1,1);break;}
+      case 'poof':{ctx.globalAlpha=(1-p)*.8;ctx.fillStyle='#d8d8d8';const r=1+p*4;for(let k=0;k<6;k++){const a=k/6*Math.PI*2;ctx.fillRect(Math.round(X+Math.cos(a)*r),Math.round(Y-2+Math.sin(a)*r*.6-p*2),1,1);}break;}
+      case 'bolt':{
+        if(f.t<10){ctx.globalAlpha=1;ctx.strokeStyle=f.t%2?'#ffffff':'#fff27a';ctx.lineWidth=1.5;ctx.beginPath();f.pts.forEach((q,k)=>{const sx=q[0]*T,sy=q[1]*T;k?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy);});ctx.stroke();}
+        ctx.globalAlpha=(1-p)*.5;ctx.fillStyle='#fff8c0';ctx.beginPath();ctx.arc(X,Y,6+p*6,0,Math.PI*2);ctx.fill();break;}
+      case 'boom':{
+        const r=(f.r||3)*T*(.3+p*.9);ctx.globalAlpha=(1-p);
+        ctx.fillStyle=p<.3?'#fff2a0':p<.6?'#ff9a2a':'#7a3020';ctx.beginPath();ctx.arc(X,Y,r,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#3a2a20';for(let k=0;k<14;k++){const a=k/14*Math.PI*2+f.t*.05,rr=r*(.8+.3*Math.sin(k*7));ctx.fillRect(Math.round(X+Math.cos(a)*rr),Math.round(Y+Math.sin(a)*rr),2,2);}
+        break;}
+      case 'arrow':case 'shot':{
+        const tx=f.tx*T,ty=f.ty*T,cx=X+(tx-X)*p,cy=Y+(ty-Y)*p-Math.sin(p*Math.PI)*(f.type==='arrow'?6:0);
+        ctx.globalAlpha=1;ctx.fillStyle=f.type==='arrow'?'#e8d8b0':'#ffe14a';ctx.fillRect(Math.round(cx),Math.round(cy),f.type==='arrow'?2:1,1);
+        if(f.type==='shot'&&f.t<3){ctx.fillStyle='#ffffff';ctx.fillRect(Math.round(X),Math.round(Y),2,2);}
+        break;}
+      case 'bless':{ctx.globalAlpha=1-p;ctx.fillStyle=f.t%4<2?'#fff27a':'#ffffff';for(let k=0;k<5;k++){const a=k*1.7+f.x;ctx.fillRect(Math.round(X+Math.cos(a)*(f.r||2)*T*.7*((k+1)/5)),Math.round(Y+Math.sin(a)*(f.r||2)*T*.5-p*10),1,1);}break;}
+      case 'rain':{ctx.globalAlpha=.7*(1-p);ctx.fillStyle='#8ec8ff';const r=(f.r||3)*T;for(let k=0;k<26;k++){const ox=(hash2(k,f.x*7|0,1)*2-1)*r,oy=((hash2(k,f.y*7|0,2)*2-1)*r+p*40+k*3)%(r*2)-r;ctx.fillRect(Math.round(X+ox),Math.round(Y+oy),1,3);}break;}
+      case 'fire':{ctx.globalAlpha=1-p;for(let k=0;k<4;k++){ctx.fillStyle=k%2?'#ff8a2a':'#ffe14a';ctx.fillRect(Math.round(X-2+k+Math.sin(f.t+k)*1),Math.round(Y-2-p*8-k),1,2);}break;}
+      case 'plague':{ctx.globalAlpha=(1-p)*.8;ctx.fillStyle='#7ad04a';for(let k=0;k<6;k++)ctx.fillRect(Math.round(X+Math.sin(k*2.1+f.t*.1)*(f.r||2)*T*.6),Math.round(Y+Math.cos(k*1.7)*(f.r||2)*T*.4-p*8),2,2);break;}
+    }
+  }
+  ctx.globalAlpha=1;
+}
+
+/* ---------------- entity drawing ---------------- */
+const CARRY_COL={food:'#e0503a',wood:'#8a5a30',stone:'#a8a39a',ore:'#e08a3a'};
+function drawBuilding(ctx,b){
+  const v=G.villages.get(b.v),c=v?G.cultures.get(v.culture):null,k=v&&v.country?G.countries.get(v.country):null;
+  const roof=c?c.color:'#a05030',flag=k&&k.alive?k.color:roof;
+  let type=b.type;if(type==='farm'&&b.done&&G.tick-b.harvest>220)type='farmR';
+  const spr=buildingSprite(type,roof,flag,type==='campfire'?((G.frame>>3)&1):0);
+  const px=b.x*T+Math.floor((T-spr.width)/2),py=(b.y+1)*T-spr.height;
+  if(!b.done){
+    ctx.globalAlpha=.25+.55*(b.prog/b.need);ctx.drawImage(spr,px,py);ctx.globalAlpha=1;
+    ctx.drawImage(buildingSprite('scaffold',roof,flag,0),b.x*T,b.y*T);return;
+  }
+  ctx.drawImage(spr,px,py);
+  if(b.type==='campfire'){
+    if(k&&k.alive){ctx.fillStyle='#5a4a3a';ctx.fillRect(b.x*T+6,b.y*T-1,1,8);ctx.fillStyle=flag;ctx.fillRect(b.x*T+7,b.y*T-1,3,2);if(k.capital===b.v){ctx.fillStyle='#ffd23a';ctx.fillRect(b.x*T+6,b.y*T-2,1,1);}}
+    if((G.frame%40)<2)addFx('spark',b.x+.4,b.y+.3);
+  }
+  if(b.type==='smithy'&&G.frame%30===0)addFx('poof',b.x+.8,b.y-.2);
+}
+function drawUnit(ctx,u,z){
+  const frame=u.moving?(((G.frame>>3)+u.id)&1):0;
+  let spr,sc=1;
+  if(u.sp==='human')spr=humanSprite(u,frame);
+  else{const S=SPECIES[u.sp];spr=animalSprite(u.sp,frame,u.dir,u.sex===1);if(u.age<S.adult*.5)sc=.6;else if(u.age<S.adult)sc=.8;}
+  const w=Math.max(1,Math.round(spr.width*sc)),h=Math.max(1,Math.round(spr.height*sc));
+  const px=Math.round(u.x*T-w/2),py=Math.round(u.y*T-h+1.5)-(u.working&&((G.frame>>2)+u.id)&1?1:0);
+  ctx.drawImage(spr,px,py,w,h);
+  if(u.carry){ctx.fillStyle=CARRY_COL[u.carry.t]||'#fff';ctx.fillRect(px+(u.dir>0?3:0),py+3,2,2);}
+  if(z>=3*DPR&&u.hp<u.maxHp*.98){const bw=Math.max(5,w);ctx.fillStyle='#000';ctx.fillRect(px,py-2,bw,2);ctx.fillStyle=u.hp/u.maxHp>.5?'#6cc04a':u.hp/u.maxHp>.25?'#e8b430':'#e0524a';ctx.fillRect(px,py-2,Math.max(1,Math.round(bw*u.hp/u.maxHp)),1);}
+}
+function drawSelection(ctx,x,y,w,h){
+  const b=(G.frame>>4)&1?1:0;ctx.fillStyle='#ffe14a';
+  const L=2;const x0=x-1-b,y0=y-1-b,x1=x+w+b,y1=y+h+b;
+  ctx.fillRect(x0,y0,L,1);ctx.fillRect(x0,y0,1,L);ctx.fillRect(x1-L+1,y0,L,1);ctx.fillRect(x1,y0,1,L);
+  ctx.fillRect(x0,y1,L,1);ctx.fillRect(x0,y1-L+1,1,L);ctx.fillRect(x1-L+1,y1,L,1);ctx.fillRect(x1,y1-L+1,1,L);
+}
+
+/* ---------------- main render ---------------- */
+function render(){
+  G.frame++;
+  const now=performance.now();
+  if(G.follow){const u=G.byId.get(G.follow);if(u){cam.x+=(u.x*T-viewW()/2-cam.x)*.15;cam.y+=(u.y*T-viewH()/2-cam.y)*.15;clampCam();}else G.follow=0;}
+  flushTerrain();
+  if(G.ovDirty&&now-lastOv>300){renderOverlay();lastOv=now;lastMini=now;}
+  else if(G.miniDirty&&now-lastMini>500){miniCtx.putImageData(miniImg,0,0);G.miniDirty=false;lastMini=now;}
+  const ctx=vctx,z=cam.z;
+  ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
+  ctx.fillStyle='#0f1d38';ctx.fillRect(0,0,view.width,view.height);
+  const ox=Math.round(-cam.x*z),oy=Math.round(-cam.y*z);
+  ctx.setTransform(z,0,0,z,ox,oy);
+  ctx.drawImage(terrCan,0,0);
+  if(viewOpts.borders)ctx.drawImage(ovCan,0,0);
+  const vx0=cam.x-24,vy0=cam.y-24,vx1=cam.x+viewW()+24,vy1=cam.y+viewH()+24;
+  const list=[];
+  for(const b of G.buildings.values()){const px=b.x*T,py=b.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;list.push({s:b.y+.98,b});}
+  for(const u of G.units){if(u.dead||(u.hidden&&!(G.selected&&G.selected.id===u.id)))continue;const px=u.x*T,py=u.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;list.push({s:u.y,u});}
+  list.sort((a,b)=>a.s-b.s);
+  for(const e of list){if(e.b)drawBuilding(ctx,e.b);else drawUnit(ctx,e.u,z);}
+  // selection
+  const sel=G.selected;
+  if(sel){
+    if(sel.kind==='unit'){const u=G.byId.get(sel.id);if(u){const h=u.sp==='human'?7:5;drawSelection(ctx,Math.round(u.x*T-3),Math.round(u.y*T-h+1),6,h);}}
+    else if(sel.kind==='village'){const v=G.villages.get(sel.id);if(v&&v.alive){ctx.strokeStyle='rgba(255,225,74,.9)';ctx.lineWidth=1/z*DPR;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(v.x*T+4,v.y*T+4,(v.radius+.5)*T,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}}
+  }
+  drawFx(ctx);
+  // brush outline
+  if(hover.in&&UI.tool&&BRUSH_TOOLS.has(UI.tool)){
+    const r=UI.brush;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=Math.max(1/z,DPR/z);
+    ctx.beginPath();ctx.arc(hover.x*T+4,hover.y*T+4,(r+.5)*T,0,Math.PI*2);ctx.stroke();
+  }else if(hover.in&&UI.tool){ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=Math.max(1/z,DPR/z);ctx.strokeRect(hover.x*T+.5,hover.y*T+.5,T-1,T-1);}
+  // labels
+  ctx.setTransform(1,0,0,1,0,0);
+  if(viewOpts.names)drawLabels(ctx,z,ox,oy);
+  drawMini();
+}
+function textOutlined(ctx,s,x,y,col){ctx.fillStyle='#000';const d=Math.max(1,Math.round(DPR));ctx.fillText(s,x-d,y);ctx.fillText(s,x+d,y);ctx.fillText(s,x,y-d);ctx.fillText(s,x,y+d);ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function drawLabels(ctx,z,ox,oy){
+  const small=z<3*DPR;
+  ctx.textAlign='center';ctx.textBaseline='bottom';
+  const fs=Math.round(16*DPR);ctx.font=`${fs}px VT323, monospace`;
+  for(const v of G.villages.values()){
+    if(!v.alive)continue;
+    const k=v.country?G.countries.get(v.country):null;
+    const isCap=k&&k.capital===v.id;
+    if(small&&!isCap&&v.level<2)continue;
+    const sx=(v.x*T+4)*z+ox,sy=(v.y*T-8)*z+oy;
+    if(sx<-200||sy<-50||sx>view.width+200||sy>view.height+80)continue;
+    const col=k&&k.alive?k.color:(G.cultures.get(v.culture)||{color:'#ddd'}).color;
+    const label=(isCap?'★ ':'')+v.name+' '+v.pop;
+    textOutlined(ctx,label,sx,sy,v.captureT>0?'#ff6a5a':'#ffffff');
+    const tw=ctx.measureText(label).width;ctx.fillStyle='#000';ctx.fillRect(sx-tw/2-fs*.7-DPR,sy-fs*.62-DPR,fs*.5+2*DPR,fs*.4+2*DPR);ctx.fillStyle=col;ctx.fillRect(sx-tw/2-fs*.7,sy-fs*.62,fs*.5,fs*.4);
+    if(v.captureT>0){const s=FX_SPR.sword;ctx.imageSmoothingEnabled=false;ctx.drawImage(s,sx+tw/2+4*DPR,sy-fs*.75,s.width*2*DPR,s.height*2*DPR);}
+  }
+  if(z<=4*DPR){
+    ctx.font=`${Math.round(22*DPR)}px VT323, monospace`;
+    for(const k of G.countries.values()){
+      if(!k.alive)continue;const v=G.villages.get(k.capital);if(!v||!v.alive)continue;
+      const sx=(v.x*T+4)*z+ox,sy=(v.y*T-8)*z+oy-fs*1.05;
+      textOutlined(ctx,k.name.toUpperCase(),sx,sy,k.color);
+    }
+  }
+}
+function drawMini(){
+  if(G.frame%6!==0||!miniView.clientWidth)return;
+  const mw=miniView.width,mh=miniView.height;
+  mctx.imageSmoothingEnabled=false;mctx.fillStyle='#0f1d38';mctx.fillRect(0,0,mw,mh);
+  mctx.drawImage(miniCan,0,0,mw,mh);
+  const sx=mw/(W*T),sy=mh/(H*T);
+  mctx.strokeStyle='#ffe14a';mctx.lineWidth=Math.max(1,DPR);
+  mctx.strokeRect(cam.x*sx,cam.y*sy,viewW()*sx,viewH()*sy);
+}
+
+/* =====================================================================
+   UI: toolbar, tools, inspector panels, input
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const UI={tool:'inspect',cat:'powers',brush:2,speed:1,prevSpeed:1,panel:null,painting:false,lastSpawn:0,lastTile:-1,lastApply:0};
+const SPEEDS=[0,1,2,4,8,16];
+const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
+const TOOL_DEFS={
+  terrain:[['raise','Raise'],['lower','Lower'],['t0','Ocean'],['t1','Water'],['t2','Sand'],['t3','Grass'],['forest','Forest'],['t4','Hills'],['t5','Mountain'],['t6','Snow'],['axe','Cut Trees']],
+  life:[['human','Human'],['sheep','Sheep'],['cow','Cow'],['deer','Deer'],['rabbit','Rabbit'],['chicken','Chicken'],['wolf','Wolf'],['bear','Bear']],
+  powers:[['inspect','Inspect'],['lightning','Lightning'],['meteor','Meteor'],['bless','Bless'],['rain','Rain'],['fire','Fire'],['plague','Plague']],
+};
+const CAT_NAMES={terrain:'Terrain',life:'Life',powers:'Powers'};
+const BRUSH_TOOLS=new Set(['raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','meteor']);
+const TOOL_HINT={
+  inspect:'Click anyone or any village to inspect it. Drag to pan.',raise:'Hold to raise land',lower:'Hold to lower land',forest:'Plant trees',axe:'Remove trees',
+  human:'Click land to spawn people. They will join a culture or found their own.',lightning:'Strike the land',meteor:'Blast a crater',bless:'Heal, feed and bless creatures',
+  rain:'Regrow grass and forests',fire:'Burn trees and buildings',plague:'Sicken creatures',
+};
+let toolIcons={};
+function buildToolbar(){
+  toolIcons={};
+  for(let t=0;t<=6;t++)toolIcons['t'+t]=terrainIcon(t);
+  for(const k of ['raise','lower','forest','axe','inspect','lightning','meteor','bless','rain','fire','plague'])toolIcons[k]=rowIcon(k);
+  for(const a of ANIMALS)toolIcons[a]=animalIcon(a);
+  toolIcons.human=humanIcon();
+  const cats=$('cats');cats.innerHTML='';
+  for(const c in TOOL_DEFS){const b=document.createElement('button');b.textContent=CAT_NAMES[c];b.dataset.cat=c;b.setAttribute('role','tab');b.onclick=()=>{UI.cat=c;renderTools();};cats.appendChild(b);}
+  const br=$('brushes');br.innerHTML='';
+  for(const [r,l] of BRUSHES){const b=document.createElement('button');b.textContent=l;b.dataset.r=r;b.title='Brush radius '+(r+1);b.onclick=()=>{UI.brush=r;renderTools();};br.appendChild(b);}
+  const sp=$('speeds');sp.innerHTML='';
+  SPEEDS.forEach(s=>{const b=document.createElement('button');b.textContent=s?s+'x':'❚❚';b.dataset.s=s;b.title=s?`Speed ${s}x`:'Pause (Space)';b.onclick=()=>setSpeed(s);sp.appendChild(b);});
+  renderTools();
+}
+function renderTools(){
+  for(const b of $('cats').children)b.classList.toggle('on',b.dataset.cat===UI.cat);
+  for(const b of $('brushes').children)b.classList.toggle('on',+b.dataset.r===UI.brush);
+  const tl=$('tools');tl.innerHTML='';
+  for(const [id,name] of TOOL_DEFS[UI.cat]){
+    const b=document.createElement('button');b.className='tool'+(UI.tool===id?' on':'');b.title=TOOL_HINT[id]||name;
+    const c=makeCanvas(16,16);c.getContext('2d').drawImage(toolIcons[id],0,0);
+    b.appendChild(c);const s=document.createElement('span');s.textContent=name;b.appendChild(s);
+    b.onclick=()=>{UI.tool=id;renderTools();};
+    tl.appendChild(b);
+  }
+}
+function setSpeed(s){if(s===0&&UI.speed)UI.prevSpeed=UI.speed;UI.speed=s;for(const b of $('speeds').children)b.classList.toggle('on',+b.dataset.s===s);}
+
+/* ---------------- tools ---------------- */
+function brushTiles(cx,cy,r,fn){for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+r)continue;const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=W||y>=H)continue;fn(y*W+x,Math.sqrt(dx*dx+dy*dy));}}
+function rerenderArea(cx,cy,r){for(let y=cy-r-1;y<=cy+r+1;y++)for(let x=cx-r-1;x<=cx+r+1;x++)renderTile(x,y);}
+function applyTool(tx,ty,isDown){
+  if(tx<0||ty<0||tx>=W||ty>=H)return;
+  const tool=UI.tool,r=UI.brush;
+  if(tool[0]==='t'&&tool.length===2){
+    const tt=+tool[1];
+    brushTiles(tx,ty,r,i=>{setHeight(i,PAINT_H[tt]+rand(-.012,.012));if(tt===GRASS&&tree[i])tree[i]=0;if(tt<=SAND)grass[i]=0;else grass[i]=1;});
+    rerenderArea(tx,ty,r);displaceUnits(tx,ty,r);return;
+  }
+  switch(tool){
+    case 'raise':case 'lower':{
+      const s=tool==='raise'?1:-1;
+      brushTiles(tx,ty,r,(i,d)=>setHeight(i,hgt[i]+s*.014*(1-d/(r+1.5))));
+      rerenderArea(tx,ty,r);displaceUnits(tx,ty,r);return;
+    }
+    case 'forest':brushTiles(tx,ty,r,i=>{if(treeOk(i)&&chance(.55))tree[i]=1;});rerenderArea(tx,ty,r);return;
+    case 'axe':brushTiles(tx,ty,r,i=>{tree[i]=0;});rerenderArea(tx,ty,r);return;
+    case 'human':case 'sheep':case 'cow':case 'deer':case 'rabbit':case 'chicken':case 'wolf':case 'bear':{
+      const now=performance.now();if(!isDown&&now-UI.lastSpawn<90)return;UI.lastSpawn=now;
+      const i=ty*W+tx;if(!walkable(i)){addFx('bang',tx+.5,ty+.5);return;}
+      if(tool==='human'){
+        UI.sexFlip=!UI.sexFlip;
+        if(!spawnHuman(tx,ty,{sex:UI.sexFlip?1:0})){if(now-(UI.fullToast||0)>10000){UI.fullToast=now;toast({msg:`The world is at its limit of ${HUMAN_CAP} people.`,kind:'info'});}return;}
+      }
+      else{
+        UI.sexFlip=!UI.sexFlip;
+        const u=spawnAnimal(tool,tx,ty,{sex:UI.sexFlip?1:0});
+        if(u&&!animalPopOk(tool)&&now-(UI.fullToast||0)>10000){UI.fullToast=now;toast({msg:`There are too many ${SPECIES[tool].name.toLowerCase()}s for the land to support — they won't breed until there is room.`,kind:'info'});}
+      }
+      addFx('star',tx+.5,ty);return;
+    }
+    case 'lightning':{
+      const now=performance.now();if(!isDown&&now-UI.lastSpawn<180)return;UI.lastSpawn=now;
+      addFx('bolt',tx+.5,ty+.5);
+      forNear(tx+.5,ty+.5,1.3,u=>killUnit(u,'struck by lightning'));
+      if(tree[ty*W+tx]&&chance(.7)){tree[ty*W+tx]=0;grass[ty*W+tx]=0;renderTileN(ty*W+tx);addFx('fire',tx+.5,ty+.5);}
+      const b=G.buildings.get(bldAt[ty*W+tx]);if(b&&b.type!=='campfire'&&chance(.5)){destroyBuilding(b);addFx('fire',tx+.5,ty+.5);}
+      return;
+    }
+    case 'meteor':{
+      if(!isDown)return;
+      const R=Math.max(3,r+2);
+      brushTiles(tx,ty,R,(i,d)=>{const h=d<R*.45?.34:d<R*.75?.415:hgt[i]-.06;setHeight(i,Math.min(hgt[i],h));tree[i]=0;grass[i]=0;const b=G.buildings.get(bldAt[i]);if(b)destroyBuilding(b,true);});
+      forNear(tx+.5,ty+.5,R+.5,u=>killUnit(u,'killed by a meteor'));
+      rerenderArea(tx,ty,R);displaceUnits(tx,ty,R);
+      addFx('boom',tx+.5,ty+.5,{r:R});G.territoryDirty=true;
+      return;
+    }
+    case 'bless':forNear(tx+.5,ty+.5,r+1,u=>{u.hp=u.maxHp;u.food=100;u.mateCd=0;if(u.sp==='human')u.childCd=0;});brushTiles(tx,ty,r,i=>{grass[i]=1;});addFx('bless',tx+.5,ty+.5,{r:r+1});return;
+    case 'rain':{const now=performance.now();if(!isDown&&now-UI.lastSpawn<120)return;UI.lastSpawn=now;brushTiles(tx,ty,r+1,i=>{grass[i]=1;if(treeOk(i)&&!owner[i]&&chance(.12)){tree[i]=1;}});rerenderArea(tx,ty,r+1);addFx('rain',tx+.5,ty+.5,{r:r+1});return;}
+    case 'fire':{
+      const now=performance.now();if(!isDown&&now-UI.lastSpawn<120)return;UI.lastSpawn=now;
+      brushTiles(tx,ty,r,i=>{if(tree[i]){tree[i]=0;grass[i]=0;}const b=G.buildings.get(bldAt[i]);if(b&&chance(.6))destroyBuilding(b);if(chance(.3))addFx('fire',i%W+.5,((i/W)|0)+.5);});
+      forNear(tx+.5,ty+.5,r+.5,u=>{u.hp-=12;addFx('fire',u.x,u.y);if(u.hp<=0)killUnit(u,'burned');});
+      rerenderArea(tx,ty,r);return;
+    }
+    case 'plague':{
+      const now=performance.now();if(!isDown&&now-UI.lastSpawn<150)return;UI.lastSpawn=now;
+      forNear(tx+.5,ty+.5,r+1,u=>{u.hp-=u.maxHp*.6;if(u.hp<=0)killUnit(u,'plague');});addFx('plague',tx+.5,ty+.5,{r:r+1});return;
+    }
+  }
+}
+function inspectAt(fx,fy){
+  let best=null,bd=.95*.95;
+  for(const u of G.units){if(u.dead||u.hidden)continue;const dx=u.x-fx,dy=(u.y-.35)-fy,d=dx*dx+dy*dy;if(d<bd){bd=d;best=u;}}
+  if(best){selectUnit(best);return;}
+  const tx=Math.floor(fx),ty=Math.floor(fy);if(tx<0||ty<0||tx>=W||ty>=H){closePanel();return;}
+  const i=ty*W+tx;
+  const b=G.buildings.get(bldAt[i]);
+  if(b&&G.villages.get(b.v)&&G.villages.get(b.v).alive){openPanel('village',b.v);return;}
+  if(owner[i]){openPanel('village',owner[i]);return;}
+  openPanel('tile',i);
+}
+function selectUnit(u){openPanel(u.sp==='human'?'human':'animal',u.id);}
+
+/* ---------------- panel ---------------- */
+function openPanel(kind,id,tab){
+  UI.panel={kind,id,tab:tab||(UI.panel&&UI.panel.kind===kind?UI.panel.tab:null)};
+  if(kind==='human'||kind==='animal')G.selected={kind:'unit',id};else if(kind==='village')G.selected={kind:'village',id};else G.selected=null;
+  if(G.follow&&G.follow!==id)G.follow=0;
+  $('panel').hidden=false;renderPanel(true);
+}
+function closePanel(){UI.panel=null;G.selected=null;G.follow=0;$('panel').hidden=true;}
+function panelFocusLocked(){const a=document.activeElement;return UI.panelDown||(a&&a.tagName==='INPUT'&&$('panel').contains(a));}
+function renderPanel(force){
+  const P=UI.panel;if(!P)return;
+  if(!force&&panelFocusLocked())return;
+  const body=$('panelBody'),title=$('panelTitle'),fb=$('pFollow');
+  const sc=body.scrollTop;
+  let html='',ttl='',canFollow=false,after=null;
+  switch(P.kind){
+    case 'human':{const u=G.people.get(P.id);if(!u){closePanel();return;}ttl=u.name;canFollow=!u.dead;html=humanPanel(u,P);break;}
+    case 'animal':{const u=G.byId.get(P.id)||P.dead;if(!u){closePanel();return;}if(!u.dead)P.dead=u;ttl=u.name+' the '+SPECIES[u.sp].name;canFollow=!u.dead;html=animalPanel(u);break;}
+    case 'village':{const v=G.villages.get(P.id);if(!v){closePanel();return;}ttl=v.name;html=villagePanel(v);break;}
+    case 'country':{const k=G.countries.get(P.id);if(!k){closePanel();return;}ttl=k.name;html=countryPanel(k);break;}
+    case 'culture':{const c=G.cultures.get(P.id);if(!c){closePanel();return;}ttl='The '+c.name+' culture';html=culturePanel(c,P);break;}
+    case 'world':{ttl='World of Year '+G.year;const r=worldPanel(P);html=r.html;after=r.after;break;}
+    case 'tile':{const i=P.id;ttl=TER_NAMES[ter[i]];html=`<div class="kv"><span>Terrain</span><span>${TER_NAMES[ter[i]]}</span><span>Elevation</span><span>${Math.round(hgt[i]*100)}</span><span>Forest</span><span>${tree[i]?'Yes':'No'}</span><span>Grass</span><span>${Math.round(grass[i]*100)}%</span><span>Road</span><span>${road[i]?'Yes':'No'}</span><span>Tile</span><span>${i%W}, ${(i/W)|0}</span></div><p class="hint">Unclaimed land. Use the Life tools to bring it to life.</p>`;break;}
+  }
+  title.textContent=ttl;fb.hidden=!canFollow;fb.classList.toggle('on',!!G.follow&&G.follow===P.id);
+  body.innerHTML=html;body.scrollTop=sc;
+  if(after)after();
+}
+const portraitCache=new WeakMap();
+function portraitURL(u){
+  const s=u.sp==='human'?humanSprite({...u,dir:1},0):animalSprite(u.sp,0,1,u.sex===1);
+  let url=portraitCache.get(s);if(url)return url;
+  const c=makeCanvas(32,32),x=c.getContext('2d');x.imageSmoothingEnabled=false;
+  const sc=Math.floor(Math.min(28/s.width,28/s.height));const w=s.width*sc,h=s.height*sc;
+  x.drawImage(s,Math.floor((32-w)/2),Math.floor((32-h)/2),w,h);
+  url=c.toDataURL();portraitCache.set(s,url);return url;
+}
+function bar(v,col){v=clamp(v,0,100);return `<div class="bar"><i style="width:${v}%;background:${col}"></i></div>`;}
+function lnk(act,id,text){return `<button class="link" data-act="${act}" data-id="${id}">${esc(text)}</button>`;}
+function personLink(id){const p=G.people.get(id);if(!p)return '<span class="hint">unknown</span>';return lnk('person',p.id,p.name)+(p.dead?' <span class="hint">†</span>':'');}
+function ageStr(u){return Math.floor(u.dead?(u.deathAge||u.age):u.age);}
+function titleOf(u){
+  if(u.dead)return 'Deceased';
+  if(isRuler(u)){const k=G.countries.get(countryOf(u));if(k)return rulerTitle(k,u)+' of '+k.name;}
+  const v=villageOf(u);
+  if(v&&v.leader===u.id)return (v.level>=2?'Mayor':'Chief')+' of '+v.name;
+  if(u.age<14)return 'Child';
+  if(!u.culture)return 'Wanderer';
+  if(!v)return u.migr?'Settler':'Homeless';
+  if(u.age>=65)return 'Elder';
+  return ({soldier:'Soldier',food:'Gatherer',wood:'Woodcutter',stone:'Stonemason',ore:'Miner',build:'Builder',craft:'Smith',idle:'Villager'})[u.job]||'Villager';
+}
+function activityOf(u){
+  if(u.dead)return `Died in year ${u.deathYear} (${u.cause})`;
+  const t=u.task;if(!t)return 'Thinking';
+  const nm=id=>{const p=G.byId.get(id)||G.people.get(id);return p?p.name:'someone';};
+  const vn=id=>{const v=G.villages.get(id);return v?v.name:'a village';};
+  switch(t.type){
+    case 'gather':return ({food:t.eat?'Foraging for a meal':'Gathering berries',fish:'Fishing',wood:'Chopping wood',stone:'Quarrying stone',ore:'Mining ore'})[t.res]||'Gathering';
+    case 'deliver':return u.carry?`Hauling ${u.carry.t} home`:'Heading home';
+    case 'gohome':return 'Going home to eat';case 'equip':return 'Collecting equipment';
+    case 'farm':return 'Tending the fields';
+    case 'build':{const b=G.buildings.get(t.bid);return 'Building a '+(b?BUILD[b.type].name:'structure');}
+    case 'craft':return 'Forging equipment';
+    case 'hunt':{const p=G.byId.get(t.target);return p?(u.sp==='human'?'Hunting a ':'Hunting a ')+SPECIES[p.sp].name.toLowerCase():'Hunting';}
+    case 'fight':return 'Fighting '+nm(t.target);
+    case 'chat':case 'chatp':return 'Chatting with '+nm(t.pid);
+    case 'join':return 'Travelling to join '+vn(t.vid);
+    case 'migrate':return 'Migrating to found a new settlement';
+    case 'march':return 'Marching on '+vn(t.vid);case 'siege':return 'Besieging '+vn(t.vid);
+    case 'flee':return 'Fleeing!';case 'walk':return 'Wandering';case 'idle':return 'Taking a break';case 'rest':return t.arrived?'Resting at home':'Heading home to rest';
+    case 'graze':return 'Grazing';case 'mate':return 'Courting '+nm(t.target);case 'wait':return 'Waiting for a mate';case 'go':return 'Roaming';
+  }
+  return 'Busy';
+}
+function humanPanel(u,P){
+  const tab=P.tab||'info';
+  let h=`<div class="tabs">${['info','family','friends'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
+  h+=`<div class="hero"><img class="portrait" src="${portraitURL(u)}" alt=""><div><h3>${esc(u.name)}</h3><div class="sub">${esc(titleOf(u))}</div><div class="sub">${u.sex?'Male':'Female'} · ${ageStr(u)} years${u.preg?' · expecting':''}</div></div></div>`;
+  if(tab==='info'){
+    const c=G.cultures.get(u.culture),v=G.villages.get(u.village),k=G.countries.get(countryOf(u));
+    h+=`<div class="kv">`;
+    if(!u.dead){h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,'#6cc04a')}`;}
+    h+=`<span>Doing</span><span>${esc(activityOf(u))}</span>`;
+    h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'None (wanderer)'}</span>`;
+    h+=`<span>Home</span><span>${v&&v.alive?lnk('village',v.id,v.name):(u.migr?'On the move':'—')}</span>`;
+    h+=`<span>Country</span><span>${k?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'—'}</span>`;
+    h+=`<span>Trait</span><span>${cap1(u.trait)}</span>`;
+    h+=`<span>Weapon</span><span>${WEAPONS[u.weapon].name}</span><span>Armor</span><span>${ARMORS[u.armor].name}</span>`;
+    h+=`<span>Kills</span><span>${u.kills}</span>`;
+    h+=`<span>Spouse</span><span>${u.spouse?personLink(u.spouse):(u.spouses.length?'Widowed':'Single')}</span>`;
+    h+=`<span>Children</span><span>${u.kids.length}</span>`;
+    h+=`<span>Born</span><span>Year ${Math.floor(u.born)}${u.birthPlace?' in '+esc(u.birthPlace):''}</span>`;
+    if(u.dead)h+=`<span>Died</span><span>Year ${u.deathYear}, ${esc(u.cause)}</span>`;
+    h+=`</div><div class="btns"><button data-act="tab" data-id="family">Family tree</button>${u.dead?'':'<button data-act="follow">Follow</button>'}</div>`;
+  }else if(tab==='family')h+=familyTree(u);
+  else{
+    const fr=Object.entries(u.friends).map(([id,a])=>[+id,a]).sort((a,b)=>b[1]-a[1]);
+    h+=`<div class="sec">RELATIONSHIPS</div><div class="list">`;
+    if(!fr.length)h+=`<div class="hint">No close relationships yet.</div>`;
+    for(const [id,a] of fr){const p=G.people.get(id);if(!p)continue;const lab=id===u.spouse?'Spouse':a>=60?'Best friend':a>=30?'Friend':a>=0?'Acquaintance':'Rival';
+      h+=`<button class="item ${p.dead?'dead':''}" data-act="person" data-id="${id}"><img src="${portraitURL(p)}" width="24" height="24" style="image-rendering:pixelated" alt=""><span class="grow">${esc(p.name)}${p.dead?' †':''}</span><span class="dim">${lab}</span>${bar(Math.max(0,a),'#ff6f93').replace('class="bar"','class="bar" style="width:60px;min-width:60px"')}</button>`;}
+    h+=`</div>`;
+  }
+  return h;
+}
+function fnode(id,me){
+  const p=G.people.get(id);
+  if(!p)return `<div class="fnode empty">?</div>`;
+  const yrs=p.dead?`† age ${Math.floor(p.deathAge||p.age)}`:`age ${Math.floor(p.age)}`;
+  return `<button class="fnode ${p.dead?'dead':''} ${me?'me':''}" data-act="person" data-id="${p.id}" title="${esc(p.name)}"><img src="${portraitURL(p)}" alt=""><b>${esc(p.first)}</b><span>${esc(p.last)}</span><i>${yrs}</i></button>`;
+}
+function familyTree(u){
+  const P=id=>G.people.get(id);
+  const m=P(u.mother),f=P(u.father);
+  const gp=[m&&m.mother,m&&m.father,f&&f.mother,f&&f.father];
+  const sibs=new Set();for(const par of [m,f])if(par)for(const k of par.kids)if(k!==u.id)sibs.add(k);
+  const kids=u.kids.slice();
+  const gk=[];for(const k of kids){const c=P(k);if(c)gk.push(...c.kids);}
+  let h=`<div class="ftree">`;
+  const gen=(label,inner)=>`<div class="fgen"><div class="glabel">${label}</div><div class="frow">${inner}</div></div>`;
+  if(gp.some(Boolean))h+=gen('Grandparents',gp.map(id=>id?fnode(id):'<div class="fnode empty">?</div>').join(''));
+  if(u.mother||u.father)h+=gen('Parents',(u.mother?fnode(u.mother):'<div class="fnode empty">?</div>')+'<span class="heart">♥</span>'+(u.father?fnode(u.father):'<div class="fnode empty">?</div>'));
+  else h+=gen('Parents','<div class="hint">Created by the gods — no known parents</div>');
+  const sp=u.spouses.length?u.spouses:[];
+  if(sibs.size)h+=`<div class="fgen sib"><div class="glabel">Siblings (${sibs.size})</div><div class="frow">${[...sibs].slice(0,12).map(id=>fnode(id)).join('')}</div></div>`;
+  h+=gen(sp.length?(sp.length>1?'Self & spouses':'Self & spouse'):'Self',fnode(u.id,true)+sp.map(id=>'<span class="heart">♥</span>'+fnode(id)).join(''));
+  if(kids.length)h+=gen(`Children (${kids.length})`,kids.map(id=>fnode(id)).join(''));
+  if(gk.length)h+=gen(`Grandchildren (${gk.length})`,gk.slice(0,16).map(id=>fnode(id)).join('')+(gk.length>16?`<div class="hint">+${gk.length-16} more</div>`:''));
+  h+=`</div><p class="hint">Click anyone to view their own family tree.</p>`;
+  return h;
+}
+function animalPanel(u){
+  const S=SPECIES[u.sp];
+  const stage=u.age<S.adult*.5?'Baby':u.age<S.adult?'Young':u.age>u.maxAge*.8?'Elder':'Adult';
+  const par=id=>{const p=G.byId.get(id);return p?lnk('animal',p.id,p.name):(id?'<span class="hint">gone</span>':'<span class="hint">unknown</span>');};
+  let h=`<div class="hero"><img class="portrait" src="${portraitURL(u)}" alt=""><div><h3>${esc(u.name)}</h3><div class="sub">${S.name} · ${u.sex?'Male':'Female'} · ${stage}</div><div class="sub">${Math.floor(u.age*10)/10} years old</div></div></div><div class="kv">`;
+  if(!u.dead)h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,'#6cc04a')}`;
+  h+=`<span>Doing</span><span>${esc(activityOf(u))}</span><span>Diet</span><span>${S.diet==='meat'?'Carnivore':'Herbivore'}</span>`;
+  h+=`<span>Mother</span><span>${par(u.mother)}</span><span>Father</span><span>${par(u.father)}</span><span>Offspring</span><span>${u.kids.length}</span>`;
+  if(u.preg)h+=`<span>Status</span><span>Expecting young</span>`;
+  h+=`</div>`;
+  const kids=u.kids.map(id=>G.byId.get(id)).filter(Boolean);
+  if(kids.length){h+=`<div class="sec">LIVING OFFSPRING</div><div class="list">`+kids.slice(0,12).map(k=>`<button class="item" data-act="animal" data-id="${k.id}"><span class="grow">${esc(k.name)}</span><span class="dim">${Math.floor(k.age*10)/10}y</span></button>`).join('')+`</div>`;}
+  if(!u.dead)h+=`<div class="btns"><button data-act="follow">Follow</button></div>`;
+  return h;
+}
+function stockLine(v){const s=v.stock;return ['food','wood','stone','ore','hide'].map(k=>`<span class="tag" style="background:#000;color:${({food:'#ff8a6a',wood:'#d8a060',stone:'#d0ccc4',ore:'#ffb060',hide:'#e0c090'})[k]}">${k} ${Math.floor(s[k])}</span>`).join(' ');}
+function villagePanel(v){
+  const c=G.cultures.get(v.culture),k=v.country?G.countries.get(v.country):null;
+  if(!v.alive)return `<p>${esc(v.name)} lies abandoned. Founded in year ${v.founded}.</p>`;
+  const lvl=v.level===0&&!k?'Tribe':LEVEL_NAMES[v.level];
+  let h=`<div class="kv"><span>Name</span><span><input type="text" id="vName" value="${esc(v.name)}" maxlength="24" style="width:100%"></span>`;
+  h+=`<span>Type</span><span>${lvl}${k&&k.capital===v.id?' · Capital':''}</span>`;
+  h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'—'}</span>`;
+  h+=`<span>Country</span><span>${k&&k.alive?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'Independent tribe'}</span>`;
+  h+=`<span>Leader</span><span>${v.leader?personLink(v.leader):'—'}</span>`;
+  h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing</span><span>Founded</span><span>Year ${v.founded}</span>`;
+  if(v.captureT>0)h+=`<span>Status</span><span style="color:#ff6a5a">Under siege!</span>`;
+  h+=`</div><div class="sec">STOCKPILE</div><div>${stockLine(v)}</div>`;
+  const cnt={},pend={};for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;(b.done?cnt:pend)[b.type]=((b.done?cnt:pend)[b.type]||0)+1;}
+  h+=`<div class="sec">BUILDINGS</div><div>`+Object.entries(cnt).map(([t,n])=>`<span class="tag">${BUILD[t].name}${n>1?' ×'+n:''}</span>`).join(' ')+Object.entries(pend).map(([t])=>` <span class="tag" style="background:#3a3050">building ${BUILD[t].name}…</span>`).join('')+`</div>`;
+  const J=v.jobs||{};const jn={food:'Gatherers',wood:'Woodcutters',stone:'Masons',ore:'Miners',build:'Builders',craft:'Smiths',soldier:'Soldiers',idle:'Idle'};
+  h+=`<div class="sec">WORKFORCE</div><div>`+Object.entries(J).filter(([,n])=>n>0).map(([j,n])=>`<span class="tag">${jn[j]||j} ${n}</span>`).join(' ')+`</div>`;
+  const aw=v.arm.w.map((n,t)=>n?`${WEAPONS[t].name} ×${n}`:'').filter(Boolean),aa=v.arm.a.map((n,t)=>n?`${ARMORS[t].name} ×${n}`:'').filter(Boolean);
+  h+=`<div class="sec">ARMORY</div><div class="hint">${[...aw,...aa].join(', ')||'Empty'}</div>`;
+  h+=`<div class="sec">RESIDENTS</div><div class="list">`+v.members.slice().sort((a,b)=>b.age-a.age).slice(0,40).map(m=>`<button class="item" data-act="person" data-id="${m.id}"><img src="${portraitURL(m)}" width="24" height="24" style="image-rendering:pixelated" alt=""><span class="grow">${esc(m.name)}</span><span class="dim">${esc(titleOf(m))}</span></button>`).join('')+(v.members.length>40?`<div class="hint">+${v.members.length-40} more</div>`:'')+`</div>`;
+  h+=`<div class="btns"><button data-act="goto" data-id="${v.x},${v.y}">Go to</button></div>`;
+  return h;
+}
+function countryPanel(k){
+  const c=G.cultures.get(k.culture),cap=G.villages.get(k.capital),r=G.people.get(k.ruler);
+  let h=`<div class="kv"><span>Name</span><span><input type="text" id="kName" value="${esc(k.name)}" maxlength="40" style="width:100%" aria-label="Country name"></span>`;
+  h+=`<span>Flag</span><span><i class="sw" style="background:${k.color};width:28px;height:16px"></i> ${k.gov}</span>`;
+  if(!k.alive){h+=`<span>Status</span><span style="color:#ff6a5a">Fell in year ${k.fell}</span></div>`;return h;}
+  h+=`<span>Ruler</span><span>${r&&!r.dead?esc(rulerTitle(k,r))+' '+personLink(r.id):'Vacant'}</span>`;
+  h+=`<span>Capital</span><span>${cap&&cap.alive?lnk('village',cap.id,cap.name):'—'}</span>`;
+  h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'—'}</span>`;
+  h+=`<span>Population</span><span>${k.pop}</span><span>Founded</span><span>Year ${k.founded}</span></div>`;
+  const vs=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id).sort((a,b)=>b.pop-a.pop);
+  h+=`<div class="sec">SETTLEMENTS (${vs.length})</div><div class="list">`+vs.map(v=>`<button class="item" data-act="village" data-id="${v.id}"><span class="grow">${v.id===k.capital?'★ ':''}${esc(v.name)}</span><span class="dim">${LEVEL_NAMES[v.level]} · ${v.pop}</span></button>`).join('')+`</div>`;
+  const others=[...G.countries.values()].filter(o=>o.alive&&o!==k);
+  h+=`<div class="sec">DIPLOMACY</div><div class="list">`;
+  if(!others.length)h+=`<div class="hint">No other countries exist yet.</div>`;
+  for(const o of others.sort((a,b)=>(k.rel.get(a.id)||0)-(k.rel.get(b.id)||0))){
+    const rel=Math.round(k.rel.get(o.id)||0),war=k.wars.has(o.id),tr=(k.truce.get(o.id)||0)>G.year,al=k.allies.has(o.id);
+    const st=war?`<span class="tag war">AT WAR</span>`:tr?`<span class="tag truce">TRUCE ${k.truce.get(o.id)-G.year}y</span>`:al?`<span class="tag ally">ALLIED</span>`:`<span class="tag">${relLabel(rel)}</span>`;
+    const col=rel>=20?'#6cc04a':rel>-20?'#c8c070':'#e0524a';
+    h+=`<div class="item" style="cursor:default"><i class="sw" style="background:${o.color}"></i><span class="grow">${lnk('country',o.id,o.name)}</span>${st}<span class="dim" style="min-width:34px;text-align:right;color:${col}">${rel>0?'+':''}${rel}</span>`+
+      (war?`<button data-act="peace" data-id="${o.id}" title="Force a truce">Peace</button>`:`<button data-act="war" data-id="${o.id}" title="Force a war">War</button>`)+`</div>`;
+  }
+  h+=`</div><p class="hint">Relations drift with culture, borders, trade and temperament. You can rename the country above at any time.</p>`;
+  return h;
+}
+function techTree(c){
+  const BW=106,BH=40,GX=10,GY=20,PAD=6;
+  const rows={};for(const t of TECHS){(rows[t.depth]=rows[t.depth]||[]).push(t);}
+  const maxN=Math.max(...Object.values(rows).map(r=>r.length));
+  const Wd=PAD*2+maxN*BW+(maxN-1)*GX,depthN=Math.max(...TECHS.map(t=>t.depth))+1,Hd=PAD*2+depthN*BH+(depthN-1)*GY;
+  const pos={};
+  for(const d in rows){const r=rows[d],rw=r.length*BW+(r.length-1)*GX,x0=(Wd-rw)/2;r.forEach((t,i)=>{pos[t.id]={x:x0+i*(BW+GX),y:PAD+d*(BH+GY)};});}
+  let lines='';
+  for(const t of TECHS)for(const r of t.req){const a=pos[r],b=pos[t.id];const known=c.techs.has(r);const my=b.y-GY/2;
+    lines+=`<path d="M${a.x+BW/2} ${a.y+BH} V${my} H${b.x+BW/2} V${b.y}" fill="none" stroke="${known?'#d8c070':'#4a4060'}" stroke-width="2"/>`;}
+  let nodes='';
+  for(const t of TECHS){
+    const p=pos[t.id],known=c.techs.has(t.id),cur=c.research===t.id,avail=!known&&t.req.every(r=>c.techs.has(r));
+    const cls=known?'known':cur?'cur':avail?'avail':'';
+    const style=known?`background:${c.color}`:'';
+    const pg=cur?`<i class="pg" style="width:${Math.min(100,c.progress/(t.cost*TECH_MULT)*100)}%"></i>`:'';
+    nodes+=`<div class="tn ${cls}" style="left:${p.x}px;top:${p.y}px;${style}" title="${esc(t.name)}: ${esc(t.desc)}"><b>${esc(t.name)}</b>${esc(t.desc)}${pg}</div>`;
+  }
+  return `<div class="ttwrap"><div class="tt" style="width:${Wd}px;height:${Hd}px;margin:0 auto"><svg width="${Wd}" height="${Hd}">${lines}</svg>${nodes}</div></div>`;
+}
+function culturePanel(c,P){
+  const tab=P.tab||'tech';
+  let h=`<div class="tabs">${['tech','info'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${t==='tech'?'Technology':'Info'}</button>`).join('')}</div>`;
+  if(tab==='tech'){
+    const cur=c.research?TECH[c.research]:null;
+    h+=`<p style="margin:0 0 6px">${c.techs.size}/${TECHS.length} discovered${cur&&c.alive?` · researching <b style="color:var(--gold);font-weight:normal">${cur.name}</b> (${Math.floor(c.progress/(cur.cost*TECH_MULT)*100)}%, ${Math.round(c.rate*TPY)} pts/yr)`:''}</p>`;
+    h+=techTree(c);
+    h+=`<p class="hint">Gold lines show unlocked paths. Each culture researches on its own, so neighbours can be ages apart.</p>`;
+  }else{
+    const par=G.cultures.get(c.parent),fd=G.people.get(c.founder);
+    h+=`<div class="kv"><span>Color</span><span><i class="sw" style="background:${c.color};width:28px;height:16px"></i></span><span>Founded</span><span>Year ${c.founded}</span>`;
+    h+=`<span>Founder</span><span>${fd?personLink(fd.id):'—'}</span>`;
+    if(par)h+=`<span>Split from</span><span>${lnk('culture',par.id,par.name)}</span>`;
+    h+=`<span>People</span><span>${c.pop}</span><span>Temperament</span><span>${c.aggr>.66?'Warlike':c.aggr>.33?'Proud':'Peaceful'}</span><span>Scholarship</span><span>${c.sci>1.08?'Studious':c.sci>.95?'Steady':'Practical'}</span>`;
+    if(!c.alive)h+=`<span>Status</span><span style="color:#ff6a5a">Vanished in year ${c.extinct}</span>`;
+    h+=`</div>`;
+    const vs=[...G.villages.values()].filter(v=>v.alive&&v.culture===c.id);
+    h+=`<div class="sec">SETTLEMENTS (${vs.length})</div><div class="list">`+vs.map(v=>`<button class="item" data-act="village" data-id="${v.id}"><span class="grow">${esc(v.name)}</span><span class="dim">${v.pop}</span></button>`).join('')+`</div>`;
+    h+=`<div class="sec">SAMPLE NAMES</div><div class="hint">${[0,1,0,1].map(s=>personName(c.lang,s)).join(', ')}</div>`;
+  }
+  return h;
+}
+function worldPanel(P){
+  const tab=P.tab||'countries';let h=`<div class="tabs">${['countries','cultures','history','stats'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
+  let after=null;
+  if(tab==='countries'){
+    const ks=[...G.countries.values()].sort((a,b)=>(b.alive-a.alive)||(b.pop-a.pop));
+    if(!ks.length)h+=`<p class="hint">No countries yet. Tribes found countries once they discover Leadership and grow to 10 people.</p>`;
+    h+=`<div class="list">`+ks.map(k=>`<button class="item ${k.alive?'':'dead'}" data-act="country" data-id="${k.id}"><i class="sw" style="background:${k.color}"></i><span class="grow">${esc(k.name)}</span>${k.alive?(k.wars.size?`<span class="tag war">WAR ×${k.wars.size}</span>`:'')+`<span class="dim">${k.pop} ppl · ${k.vcount||0} towns</span>`:'<span class="dim">fallen</span>'}</button>`).join('')+`</div>`;
+  }else if(tab==='cultures'){
+    const cs=[...G.cultures.values()].sort((a,b)=>(b.alive-a.alive)||(b.pop-a.pop));
+    if(!cs.length)h+=`<p class="hint">No cultures yet. Spawn some humans — they will gather and found one.</p>`;
+    h+=`<div class="list">`+cs.map(c=>`<button class="item ${c.alive?'':'dead'}" data-act="culture" data-id="${c.id}"><i class="sw" style="background:${c.color}"></i><span class="grow">${esc(c.name)}</span><span class="dim">${c.alive?c.pop+' ppl · '+c.techs.size+' techs':'vanished'}</span></button>`).join('')+`</div>`;
+  }else if(tab==='history'){
+    const L=G.log.slice().reverse().slice(0,200);
+    if(!L.length)h+=`<p class="hint">History has not begun.</p>`;
+    h+=`<div class="list log">`+L.map((e,i)=>`<div class="item" ${e.x!==undefined?`data-act="goto" data-id="${e.x},${e.y}"`:''} style="${e.x===undefined?'cursor:default':''}"><span><span class="y">Y${e.year}</span>${esc(e.msg)}</span></div>`).join('')+`</div>`;
+  }else{
+    h+=`<div class="kv"><span>Year</span><span>${G.year}</span><span>Humans</span><span>${G.humans}</span><span>Animals</span><span>${G.animals}</span><span>Births</span><span>${fmt(G.births)}</span><span>Deaths</span><span>${fmt(G.deaths)}</span>`;
+    h+=`<span>Settlements</span><span>${[...G.villages.values()].filter(v=>v.alive).length}</span><span>Countries</span><span>${[...G.countries.values()].filter(k=>k.alive).length}</span></div>`;
+    h+=`<div class="sec">SPECIES</div><div>`+['human',...ANIMALS].map(s=>`<span class="tag">${SPECIES[s].name} ${G.sc[s]||0}</span>`).join(' ')+`</div>`;
+    h+=`<div class="sec">POPULATION</div><canvas id="graph" width="360" height="120"></canvas><div class="hint"><span style="color:#ffd23a">■</span> humans <span style="color:#6cc04a">■</span> animals</div>`;
+    after=drawGraph;
+  }
+  return{html:h,after};
+}
+function drawGraph(){
+  const c=$('graph');if(!c)return;const x=c.getContext('2d'),w=c.width,h=c.height;
+  x.fillStyle='#120f1c';x.fillRect(0,0,w,h);
+  const d=G.hist;if(d.length<2){x.fillStyle='#a99db9';x.font='16px VT323, monospace';x.fillText('Collecting data…',8,20);return;}
+  const mx=Math.max(10,...d.map(p=>Math.max(p.h,p.a)));
+  for(const [key,col] of [['a','#6cc04a'],['h','#ffd23a']]){
+    x.fillStyle=col;
+    for(let i=0;i<w;i++){const p=d[Math.floor(i/(w-1)*(d.length-1))];const y=h-2-Math.round(p[key]/mx*(h-6));x.fillRect(i,y,1,2);}
+  }
+}
+
+/* ---------------- toasts & modal ---------------- */
+function toast(e){
+  const box=$('toasts');if(!box)return;
+  const d=document.createElement('div');d.className='toast pbox '+(e.kind||'');
+  d.textContent=(e.year!==undefined?`Year ${e.year}: `:'')+e.msg;
+  if(e.x!==undefined)d.onclick=()=>{centerOn(e.x,e.y);d.remove();};else d.onclick=()=>d.remove();
+  box.appendChild(d);while(box.children.length>3)box.firstChild.remove();
+  setTimeout(()=>d.remove(),5000);
+}
+function showModal(html){$('modalBox').innerHTML=html;$('modal').hidden=false;}
+function hideModal(){$('modal').hidden=true;}
+function helpModal(){
+  showModal(`<h2>PIXEL GENESIS</h2>
+  <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
+  <div class="sec">HOW LIFE WORKS</div>
+  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b>; inspect a country to <b>rename</b> it.</p>
+  <div class="sec">CONTROLS</div>
+  <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd>, speeds <kbd>1</kbd>–<kbd>5</kbd></span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
+  <div class="btns"><button id="mClose">Let there be life</button></div>`);
+  $('mClose').onclick=hideModal;
+}
+function newWorldModal(){
+  showModal(`<h2>NEW WORLD</h2>
+  <div class="kv"><span>Landmass</span><span><select id="nwType"><option value="continents">Continents</option><option value="islands">Islands</option><option value="pangaea">Pangaea</option><option value="flat">Flat land</option><option value="ocean">Empty ocean</option></select></span>
+  <span>Size</span><span><select id="nwSize"><option value="s">Small (128×88)</option><option value="m" selected>Medium (192×128)</option><option value="l">Large (256×176)</option></select></span>
+  <span>Wildlife</span><span><label><input type="checkbox" id="nwAnimals" checked> Spawn animals</label></span>
+  <span>People</span><span><label><input type="checkbox" id="nwHumans" checked> Spawn wandering humans</label></span>
+  <span>Seed</span><span><input type="text" id="nwSeed" placeholder="random" style="width:100%"></span></div>
+  <div class="btns"><button id="nwGo">Create world</button><button id="nwCancel">Cancel</button></div>`);
+  $('nwCancel').onclick=hideModal;
+  $('nwGo').onclick=()=>{
+    const s=$('nwSeed').value.trim();
+    const seed=s?(isNaN(+s)?[...s].reduce((a,ch)=>(Math.imul(a,31)+ch.charCodeAt(0))|0,7):+s):0;
+    const size={s:[128,88],m:[192,128],l:[256,176]}[$('nwSize').value];
+    hideModal();
+    newWorld({type:$('nwType').value,w:size[0],h:size[1],animals:$('nwAnimals').checked,humans:$('nwHumans').checked,seed});
+  };
+}
+
+/* ---------------- events ---------------- */
+function updateLayoutVars(){
+  const r=document.documentElement.style;
+  r.setProperty('--th',$('top').offsetHeight+'px');
+  r.setProperty('--tb',$('toolbar').offsetHeight+'px');
+}
+function bindUI(){
+  if(window.ResizeObserver){const ro=new ResizeObserver(updateLayoutVars);ro.observe($('top'));ro.observe($('toolbar'));}
+  updateLayoutVars();
+  $('pClose').onclick=closePanel;
+  $('panel').addEventListener('pointerdown',()=>{UI.panelDown=true;});
+  addEventListener('pointerup',()=>{UI.panelDown=false;});addEventListener('pointercancel',()=>{UI.panelDown=false;});
+  $('pFollow').onclick=()=>{const P=UI.panel;if(!P)return;G.follow=G.follow===P.id?0:P.id;renderPanel(true);};
+  $('bWorld').onclick=()=>{if(UI.panel&&UI.panel.kind==='world')closePanel();else openPanel('world',0);};
+  $('bBorders').onclick=e=>{viewOpts.borders=!viewOpts.borders;e.currentTarget.classList.toggle('on',viewOpts.borders);};
+  $('bNames').onclick=e=>{viewOpts.names=!viewOpts.names;e.currentTarget.classList.toggle('on',viewOpts.names);};
+  $('bNew').onclick=newWorldModal;$('bHelp').onclick=helpModal;
+  $('modal').addEventListener('click',e=>{if(e.target.id==='modal')hideModal();});
+  $('panelBody').addEventListener('click',e=>{
+    const el=e.target.closest('[data-act]');if(!el)return;
+    const act=el.dataset.act,id=el.dataset.id;
+    switch(act){
+      case 'tab':UI.panel.tab=id;renderPanel(true);$('panelBody').scrollTop=0;break;
+      case 'person':{const p=G.people.get(+id);if(p){openPanel('human',p.id,UI.panel&&UI.panel.kind==='human'?UI.panel.tab:null);if(!p.dead&&!G.follow)centerOn(p.x,p.y);}break;}
+      case 'animal':{const a=G.byId.get(+id);if(a){openPanel('animal',a.id);centerOn(a.x,a.y);}break;}
+      case 'village':{const v=G.villages.get(+id);if(v){openPanel('village',v.id);centerOn(v.x,v.y);}break;}
+      case 'country':{openPanel('country',+id);const k=G.countries.get(+id);const v=k&&G.villages.get(k.capital);if(v&&v.alive)centerOn(v.x,v.y);break;}
+      case 'culture':openPanel('culture',+id);break;
+      case 'goto':{const [x,y]=id.split(',').map(Number);centerOn(x,y);break;}
+      case 'follow':{G.follow=UI.panel.id;renderPanel(true);break;}
+      case 'war':case 'peace':{
+        const k=G.countries.get(UI.panel.id),o=G.countries.get(+id);if(!k||!o||!k.alive||!o.alive)break;
+        if(act==='war'&&!k.wars.has(o.id)){k.truce.delete(o.id);o.truce.delete(k.id);declareWar(k,o);}
+        else if(act==='peace'&&k.wars.has(o.id))makeTruce(k,o);
+        renderPanel(true);break;
+      }
+    }
+  });
+  $('panelBody').addEventListener('input',e=>{
+    const P=UI.panel;if(!P)return;
+    if(e.target.id==='kName'){const k=G.countries.get(P.id);const v=e.target.value.trim();if(k&&v){k.name=v;$('panelTitle').textContent=v;}}
+    if(e.target.id==='vName'){const vv=G.villages.get(P.id);const v=e.target.value.trim();if(vv&&v){vv.name=v;$('panelTitle').textContent=v;}}
+  });
+  $('panelBody').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur();e.stopPropagation();});
+  // minimap
+  const miniJump=e=>{const r=miniView.getBoundingClientRect();centerOn((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H);};
+  miniView.addEventListener('pointerdown',e=>{miniJump(e);miniView.setPointerCapture(e.pointerId);});
+  miniView.addEventListener('pointermove',e=>{if(e.buttons)miniJump(e);});
+  // canvas input
+  const ptrs=new Map();let pan=null,pinch=null,downInfo=null;
+  view.addEventListener('contextmenu',e=>e.preventDefault());
+  view.addEventListener('pointerdown',e=>{
+    view.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(ptrs.size===2){
+      UI.painting=false;downInfo=null;
+      const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2,z:cam.zi};pan=null;return;
+    }
+    if(e.button===1||e.button===2){pan={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};return;}
+    const t=screenToTile(e.clientX,e.clientY);
+    if(UI.tool==='inspect'){downInfo={x:e.clientX,y:e.clientY,t};pan={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,soft:true};return;}
+    UI.painting=true;UI.lastTile=t.y*W+t.x;applyTool(t.x,t.y,true);
+  });
+  view.addEventListener('pointermove',e=>{
+    const t=screenToTile(e.clientX,e.clientY);hover.x=t.x;hover.y=t.y;hover.in=true;
+    if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch&&ptrs.size===2){
+      const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      const steps=Math.round(Math.log2(d/pinch.d)*2.2);setZoom(pinch.z+steps,mx*DPR,my*DPR);
+      cam.x-=(mx-pinch.mx)*DPR/cam.z;cam.y-=(my-pinch.my)*DPR/cam.z;pinch.mx=mx;pinch.my=my;clampCam();return;
+    }
+    if(pan){
+      if(pan.soft&&downInfo&&Math.hypot(e.clientX-downInfo.x,e.clientY-downInfo.y)<6)return;
+      if(pan.soft)downInfo=null;
+      cam.x=pan.cx-(e.clientX-pan.x)*DPR/cam.z;cam.y=pan.cy-(e.clientY-pan.y)*DPR/cam.z;clampCam();G.follow=0;return;
+    }
+    if(UI.painting){const i=t.y*W+t.x;if(i!==UI.lastTile||UI.tool==='human'||ANIMALS.includes(UI.tool)){UI.lastTile=i;if(UI.tool!=='raise'&&UI.tool!=='lower')applyTool(t.x,t.y,false);}}
+  });
+  const up=e=>{
+    ptrs.delete(e.pointerId);
+    if(downInfo&&UI.tool==='inspect'){const t=downInfo.t;inspectAt(t.fx,t.fy);}
+    downInfo=null;if(ptrs.size<2)pinch=null;if(!ptrs.size){pan=null;UI.painting=false;}
+  };
+  view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
+  view.addEventListener('pointerleave',()=>{hover.in=false;});
+  view.addEventListener('wheel',e=>{e.preventDefault();setZoom(cam.zi+(e.deltaY<0?1:-1),e.clientX*DPR,e.clientY*DPR);},{passive:false});
+  const keys=new Set();
+  addEventListener('keydown',e=>{
+    if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+    if(!$('modal').hidden){if(e.key==='Escape')hideModal();return;}
+    const k=e.key.toLowerCase();
+    if(k===' '){e.preventDefault();setSpeed(UI.speed?0:(UI.prevSpeed||1));return;}
+    if(k>='1'&&k<='5'){setSpeed(SPEEDS[+k]);return;}
+    if(k==='+'||k==='='){setZoom(cam.zi+1);return;}
+    if(k==='-'||k==='_'){setZoom(cam.zi-1);return;}
+    if(k==='escape'){closePanel();return;}
+    if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);if(k.startsWith('arrow'))e.preventDefault();}
+  });
+  addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+  addEventListener('blur',()=>keys.clear());
+  UI.keys=keys;
+  addEventListener('resize',resizeView);
+}
+function keyPan(){
+  const k=UI.keys;if(!k||!k.size)return;
+  const s=12*DPR/cam.z;
+  if(k.has('a')||k.has('arrowleft'))cam.x-=s;if(k.has('d')||k.has('arrowright'))cam.x+=s;
+  if(k.has('w')||k.has('arrowup'))cam.y-=s;if(k.has('s')||k.has('arrowdown'))cam.y+=s;
+  G.follow=0;clampCam();
+}
+function updateStats(){
+  const ks=[...G.countries.values()].filter(k=>k.alive),wars=new Set();for(const k of ks)for(const o of k.wars.keys())wars.add(Math.min(k.id,o)+'-'+Math.max(k.id,o));
+  $('stats').innerHTML=`Year <b>${G.year}</b> · People <b>${G.humans}</b> · Animals <b>${G.animals}</b> · Countries <b>${ks.length}</b>${wars.size?` · <span style="color:#ff6a5a">Wars ${wars.size}</span>`:''}`;
+}
+
+/* =====================================================================
+   MAIN: world setup & loop
+   ===================================================================== */
+function randomLand(pred,tries){
+  for(let k=0;k<(tries||400);k++){const i=(rnd()*N)|0;if(walkable(i)&&(!pred||pred(i)))return i;}
+  return -1;
+}
+function spawnWildlife(){
+  const scale=N/(192*128);
+  const groups={sheep:5,cow:4,deer:6,rabbit:6,chicken:4,wolf:2,bear:1};
+  for(const sp in groups){
+    const n=Math.max(1,Math.round(groups[sp]*scale));
+    for(let g=0;g<n;g++){
+      const c=randomLand(i=>ter[i]===GRASS);if(c<0)continue;
+      const size=SPECIES[sp].diet==='meat'?randi(2,3):randi(3,6);
+      for(let k=0;k<size;k++){
+        const i=findTile(c%W+randi(-2,2),((c/W)|0)+randi(-2,2),3,walkable);
+        if(i>=0)spawnAnimal(sp,i%W,(i/W)|0,{sex:k%2});
+      }
+    }
+  }
+}
+function spawnBands(){
+  const scale=N/(192*128),bands=Math.max(2,Math.round(3*scale)),centers=[];
+  for(let b=0;b<bands;b++){
+    let c=-1;
+    for(let t=0;t<60;t++){const i=randomLand(i=>ter[i]===GRASS);if(i<0)break;const x=i%W,y=(i/W)|0;if(centers.every(([cx,cy])=>dist(x,y,cx,cy)>35)){c=i;break;}}
+    if(c<0)continue;
+    centers.push([c%W,(c/W)|0]);
+    const size=randi(4,6);
+    for(let k=0;k<size;k++){const i=findTile(c%W+randi(-2,2),((c/W)|0)+randi(-2,2),3,walkable);if(i>=0)spawnHuman(i%W,(i/W)|0,{sex:k%2});}
+  }
+}
+function newWorld(o){
+  rnd=mulberry32(o.seed||((Math.random()*2e9)|0));
+  resetState();GENERIC_LANG=makeLang();
+  humanCache.clear();bldCache.clear();
+  allocWorld(o.w,o.h);genTerrain(o.type);renderAllTiles();flushTerrain();
+  computeTerritory();renderOverlay();
+  if(o.animals)spawnWildlife();
+  if(o.humans)spawnBands();
+  rebuildGrid();census();
+  closePanel();resizeView();fitZoom();updateStats();
+  log('A new world was born','world');
+}
+function simTick(){
+  G.tick++;
+  rebuildGrid();
+  const us=G.units;
+  for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)updateUnit(u);}
+  let j=0;for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)us[j++]=u;}us.length=j;
+  worldTick();
+  if(G.tick%30===0)census();
+  for(const v of G.villages.values())if(v.alive&&(G.tick+v.mgrT)%60===0)manageVillage(v);
+  if(G.tick%60===0&&G.territoryDirty)computeTerritory();
+  if(G.tick%TPY===0){G.year++;yearly();}
+}
+let acc=0,lastT=performance.now(),lastUI=0;
+function frame(now){
+  const dt=Math.min(.1,Math.max(0,(now-lastT)/1000));lastT=now;
+  keyPan();
+  if(UI.painting&&(UI.tool==='raise'||UI.tool==='lower')&&hover.in&&now-UI.lastApply>45){UI.lastApply=now;applyTool(hover.x,hover.y,false);}
+  if(UI.speed>0){
+    acc+=dt*TICK_HZ*UI.speed;
+    const t0=performance.now();
+    while(acc>=1){simTick();acc-=1;if(performance.now()-t0>30){acc=Math.min(acc,1);break;}}
+  }
+  updateFx();
+  render();
+  if(now-lastUI>400){lastUI=now;updateStats();renderPanel(false);}
+  requestAnimationFrame(frame);
+}
+function boot(){
+  compilePalettes();
+  buildToolbar();
+  bindUI();
+  setSpeed(1);
+  newWorld({type:'continents',w:192,h:128,animals:true,humans:true,seed:0});
+  requestAnimationFrame(frame);
+  let seen=false;try{seen=!!localStorage.getItem('pixelgenesis_seen');localStorage.setItem('pixelgenesis_seen','1');}catch(e){}
+  if(!seen)helpModal();
+}
+window.PixelGenesis={G,simTick,newWorld,census,get W(){return W;},get H(){return H;}};
+boot();
+
+</script>
+</body>
+</html>
