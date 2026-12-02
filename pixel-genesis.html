@@ -67,6 +67,17 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .tag.war{background:#7a1f1a}.tag.truce{background:#2a5a7a}.tag.ally{background:#2a6a2a}
 .dead{opacity:.55}
 .btns{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.slots{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.slot{display:flex;align-items:center;gap:8px;padding:5px 7px;box-shadow:none}
+.sthumb{width:58px;height:40px;object-fit:cover;image-rendering:pixelated;border:2px solid #000;background:#120f1c;flex:none}
+.sinfo{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.05}
+.sinfo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sinfo .dim{color:var(--muted);font-size:15px}
+.sbtn{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.filebtn{position:relative;display:inline-flex;align-items:center;cursor:pointer;background:var(--panel2);border:2px solid #000;box-shadow:inset 0 0 0 1px var(--hi),inset -2px -2px 0 rgba(0,0,0,.4);padding:2px 8px;line-height:1.05;font-size:19px}
+.filebtn:hover{background:#3a2f4e}.filebtn:focus-within{outline:2px solid var(--gold)}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+@media (max-width:480px){.slot{flex-wrap:wrap}.sbtn{width:100%}}
 .log{font-size:17px}
 .log .y{color:var(--gold);margin-right:6px}
 /* family tree */
@@ -107,6 +118,8 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .toast{pointer-events:auto;padding:5px 9px;cursor:pointer;font-size:17px;line-height:1.1;animation:tin .25s steps(4)}
 .toast.war,.toast.capture,.toast.fall{border-color:#000;box-shadow:inset 0 0 0 2px #a03a30,4px 4px 0 rgba(0,0,0,.5)}
 .toast.peace,.toast.alliance{box-shadow:inset 0 0 0 2px #3a8ac0,4px 4px 0 rgba(0,0,0,.5)}
+.toast.royal{box-shadow:inset 0 0 0 2px #ffd23a,4px 4px 0 rgba(0,0,0,.5);color:#ffe9a0}
+.toast.royaldeath{box-shadow:inset 0 0 0 2px #8a7aa8,4px 4px 0 rgba(0,0,0,.5);color:#d8cfe8}
 .toast.country,.toast.culture{box-shadow:inset 0 0 0 2px var(--gold),4px 4px 0 rgba(0,0,0,.5)}
 @keyframes tin{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
 #modal{position:fixed;inset:0;background:rgba(5,3,10,.72);z-index:10;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -143,6 +156,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
     <button id="bSound" class="on" title="Turn sound effects on or off">Sound: On</button>
     <button id="bBorders" class="on" title="Toggle territory borders">Borders</button>
     <button id="bNames" class="on" title="Toggle place names">Names</button>
+    <button id="bSaves" title="Save, load, export or import worlds">Saves</button>
     <button id="bNew" title="Create a new world">New World</button>
     <button id="bHelp" title="How to play">?</button>
   </div>
@@ -482,6 +496,7 @@ const BUILD={
   aqueduct:{name:'Aqueduct', cost:{stone:60},         time:220,tech:'aqueducts'},
   university:{name:'University',cost:{wood:30,stone:50},time:260,tech:'education'},
   factory: {name:'Factory',  cost:{wood:40,stone:60,ore:20},time:300,tech:'industry'},
+  mine:    {name:'Mine',     cost:{wood:8},           time:90},
   bank:    {name:'Bank',     cost:{wood:20,stone:40},  time:220,tech:'banking'},
   hospital:{name:'Hospital', cost:{wood:30,stone:50},  time:260,tech:'sanitation'},
   spaceport:{name:'Spaceport',cost:{stone:120,ore:60},time:500,tech:'spaceflight'},
@@ -515,7 +530,7 @@ function resetState(){
 }
 resetState();
 
-const LOUD_KINDS=new Set(['war','peace','country','culture','fall','capture','alliance','tribute','economy']);
+const LOUD_KINDS=new Set(['war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath']);
 function log(msg,kind,x,y){
   const e={year:G.year,msg,kind:kind||'info',x,y};
   G.log.push(e);
@@ -532,7 +547,10 @@ const TER_NAMES=['Deep Ocean','Shallow Water','Beach','Grassland','Hills','Mount
 const PAINT_H=[.22,.36,.415,.55,.72,.82,.93];
 function terOf(h){return h<.32?DEEP:h<.40?SHALLOW:h<.43?SAND:h<.68?GRASS:h<.77?HILLS:h<.88?MOUNT:SNOW;}
 
-let hgt,moist,ter,tree,grass,traffic,road,rail,owner,bldAt,resv,dirtyMark;
+let hgt,moist,ter,tree,grass,traffic,road,rail,owner,bldAt,resv,dirtyMark,dep,depAmt;
+/* mineral deposits: stone, iron, gold and silver can only be dug from these */
+const DEP_NAMES=['','Stone','Iron','Gold','Silver'],DEP_RES=['','stone','ore','gold','silver'],DEP_AMT=[0,420,260,90,140];
+const DEP_HEX={1:['#aba69c','#d2cdc3','#77726b'],2:['#6e5a4e','#8c7464','#4a3a32','#c8662e'],3:['#7a6a52','#968468','#5a4a38','#ffd23a','#fff4b0'],4:['#77777f','#9a9aa4','#55555c','#dfe9fa','#ffffff']};
 const OT=8; // overlay pixels per tile (borders are drawn at half resolution and scaled up)
 let terrCan,terrCtx,terrImg,terrBuf,ovCan,ovCtx,ovImg,ovBuf,miniCan,miniCtx,miniImg,miniBuf,miniBase;
 const dirtyTiles=[];let fullDirty=true;
@@ -543,7 +561,7 @@ function idxOf(u){return (u.y|0)*W+(u.x|0);}
 function allocWorld(w,h){
   W=w;H=h;N=w*h;
   hgt=new Float32Array(N);moist=new Float32Array(N);ter=new Uint8Array(N);tree=new Uint8Array(N);
-  grass=new Float32Array(N);traffic=new Uint16Array(N);road=new Uint8Array(N);rail=new Uint8Array(N);owner=new Int32Array(N);
+  grass=new Float32Array(N);traffic=new Uint16Array(N);road=new Uint8Array(N);rail=new Uint8Array(N);dep=new Uint8Array(N);depAmt=new Uint16Array(N);owner=new Int32Array(N);
   bldAt=new Int32Array(N);resv=new Uint32Array(N);dirtyMark=new Uint8Array(N);dirtyTiles.length=0;
   terrCan=makeCanvas(W*T,H*T);terrCtx=terrCan.getContext('2d');terrImg=terrCtx.createImageData(W*T,H*T);terrBuf=new Uint32Array(terrImg.data.buffer);
   ovCan=makeCanvas(W*OT,H*OT);ovCtx=ovCan.getContext('2d');ovImg=ovCtx.createImageData(W*OT,H*OT);ovBuf=new Uint32Array(ovImg.data.buffer);
@@ -667,6 +685,16 @@ function renderTile(tx,ty){
         buf[k]=c;}}
     for(let k=0;k<3;k++){const cx=(hash2(tx,ty,84+k)*10|0)+3,cy=(hash2(tx,ty,87+k)*6|0)+8;at(cx,cy,P[2]);at(cx+1,cy+1,P[2]);}
   }
+  // mineral deposits: a few boulders, with rust, gold or silver glints
+  if(dep[i]&&t>=SAND&&t<=HILLS){
+    const C=DEP_HEX[dep[i]].map(h=>c32(h));
+    for(const [rx,ry,sz] of [[2,9,4],[8,6,5],[11,11,3]]){
+      for(let yy=0;yy<sz-1;yy++)for(let xx=0;xx<sz;xx++){if((xx===0||xx===sz-1)&&(yy===0))continue;at(rx+xx,ry+yy,yy===0?C[1]:xx===sz-1?C[2]:C[0]);}
+      for(let xx=1;xx<sz;xx++)at(rx+xx,ry+sz-1,darken32(buf[base+(ry+sz-1)*stride+rx+xx]||C[2],.7));
+      if(dep[i]===2){at(rx+1,ry+1,C[3]);if(sz>3)at(rx+2,ry+2,C[3]);}
+      if(dep[i]>=3){at(rx+1,ry+1,C[3]);at(rx+sz-2,ry+1,C[4]);if(sz>3)at(rx+2,ry+2,C[3]);}
+    }
+  }
   // roads: a cobbled path that joins neighbouring roads and buildings
   if(road[i]&&t>=SAND&&t<=HILLS){
     const R=PALC.road[2];
@@ -740,17 +768,27 @@ function genTerrain(type){
     if(ter[i]===GRASS&&f+(moist[i]-.5)*.9>.56)tree[i]=1;
     else if(ter[i]===HILLS&&f>.6)tree[i]=1;
   }
+  seedDeposits();
+}
+function placeDeposit(i,type){dep[i]=type;depAmt[i]=Math.round(DEP_AMT[type]*rand(.7,1.3));tree[i]=0;}
+function seedDeposits(){
+  for(let i=0;i<N;i++){
+    dep[i]=0;depAmt[i]=0;if(!walkable(i))continue;
+    const r=rnd(),nm=adjMount(i),hl=ter[i]===HILLS;
+    const p=nm?[.05,.035,.008,.012]:hl?[.04,.02,.004,.006]:[.004,.002,0,0];
+    let acc=0;for(let t=0;t<4;t++){acc+=p[t];if(r<acc){placeDeposit(i,t+1);break;}}
+  }
 }
 
 /* ---------------- terrain editing ---------------- */
-function treeOk(i){const t=ter[i];return(t===GRASS||t===HILLS)&&!bldAt[i]&&!road[i];}
+function treeOk(i){const t=ter[i];return(t===GRASS||t===HILLS)&&!bldAt[i]&&!road[i]&&!dep[i];}
 function setHeight(i,h){
   hgt[i]=clamp(h,0,1);const nt=terOf(hgt[i]);
   if(nt!==ter[i]){ter[i]=nt;onTerrainChanged(i);}
 }
 function onTerrainChanged(i){
   if(tree[i]&&!(ter[i]===GRASS||ter[i]===HILLS))tree[i]=0;
-  if(!walkable(i)){road[i]=0;rail[i]=0;traffic[i]=0;if(bldAt[i]){const b=G.buildings.get(bldAt[i]);if(b)destroyBuilding(b,true);else bldAt[i]=0;}}
+  if(!walkable(i)){road[i]=0;rail[i]=0;dep[i]=0;depAmt[i]=0;traffic[i]=0;if(bldAt[i]){const b=G.buildings.get(bldAt[i]);if(b)destroyBuilding(b,true);else bldAt[i]=0;}}
   G.territoryDirty=true;
 }
 function displaceUnits(cx,cy,r){
@@ -1154,6 +1192,16 @@ function buildingSprite(type,roof,flag,frame){
       p.rect(6,4,4,18,'#eef2f8');p.rect(9,4,1,18,'#c2c8d2');p.rect(7,0,2,4,'#eef2f8');p.px(7,0,'#ff5a4a');p.px(8,0,'#ff5a4a');
       p.rect(6,10,4,2,flag);p.rect(4,18,2,5,'#c2c8d2');p.rect(10,18,2,5,'#a2a8b2');p.blob(8,7,1,1,'#3a8ad0','#8ac8ff','#2a5a90');
       break;}
+    case 'mine1':case 'mine2':case 'mine3':case 'mine4':{p=painter(16,15);
+      const C=DEP_HEX[+type[4]];
+      p.blob(8,10,7.5,5,'#8e877c','#aca59a','#6a645c');
+      p.rect(5,6,6,8,'#1e1610');p.rect(4,5,1,9,'#7a5230');p.rect(11,5,1,9,'#6a4220');p.rect(4,5,8,1,'#9a6a3a');
+      p.rect(5,13,6,1,'#5a5f66');
+      p.rect(10,10,5,3,'#5a4a3a');p.rect(10,10,5,1,'#7a6a5a');p.px(11,13,'#1a1a1a');p.px(14,13,'#1a1a1a');
+      p.rect(11,9,3,1,C[0]);if(C[3])p.px(12,9,C[3]);if(C[4])p.px(13,9,C[4]);
+      p.rect(0,12,3,2,C[0]);p.px(1,11,C[1]);if(C[3])p.px(0,12,C[3]);
+      p.px(7,7,'#ffd86a');
+      break;}
     default:{p=painter(16,16); // scaffold
       for(const x of [1,7,14])p.rect(x,2,1,14,'#8a5a30');
       for(const y of [3,8,13])p.rect(0,y,16,1,'#a8763e');
@@ -1458,8 +1506,9 @@ function updateUnit(u){
   if(u.mateCd>0)u.mateCd--;
   u.food-=S.decay*(u.age<S.adult?.6:1);
   if(u.food<=0){u.food=0;u.hp-=.06;if(u.hp<=0){killUnit(u,'starvation');return;}}
-  else if(u.food>45&&u.hp<u.maxHp)u.hp=Math.min(u.maxHp,u.hp+.03*(u.bHeal||1));
+  else if(u.food>45&&u.hp<u.maxHp&&!u.sick)u.hp=Math.min(u.maxHp,u.hp+.03*(u.bHeal||1));
   if(u.age>=u.maxAge){killUnit(u,'old age');return;}
+  if(u.sick){diseaseTick(u);if(u.dead)return;}
   if(u.preg>0){if(--u.preg===0){if(onWaterOrAir(u))u.preg=1;else giveBirth(u);}}
   if(u.sp==='human')humanTick(u);else animalTick(u,S);
 }
@@ -1489,6 +1538,23 @@ function giveBirth(m){
   }
   addFx(m.sp==='human'?'baby':'heart',m.x,m.y-1);
   m.pregBy=0;
+}
+
+/* ---------------- disease ----------------
+   The sick lose health every tick and spread it to their own kind nearby.
+   Few recover (people do better with medicine and hospitals); survivors are immune. */
+// u.sick holds the strain's strength: each passing-on weakens it a little, so outbreaks burn out.
+function infect(u,str=1){if(u.dead||u.sick||u.immune||str<.3)return false;u.sick=str;u.sickT=G.tick;return true;}
+function diseaseTick(u){
+  u.hp-=u.maxHp*.0022;
+  if(u.hp<=0){killUnit(u,'plague');return;}
+  if((G.tick+u.id)%30!==0)return;
+  let rec=.012;
+  if(u.sp==='human'){rec+=.008*(bonusOf(u.culture).heal||0);const v=villageOf(u);if(v&&v.hasHospital)rec+=.03;}
+  if(chance(rec)){u.sick=0;u.immune=true;addFx('star',u.x,u.y-1);return;}
+  const human=u.sp==='human',slow=human&&has(cult(u),'sanitation')?.5:1;
+  const s2=u.sick*.93;forNear(u.x,u.y,1.6,o=>{if(o!==u&&(human?o.sp==='human':o.sp===u.sp)&&chance(.18*slow*u.sick))infect(o,s2);});
+  if(chance(.25))addFx('plague',u.x,u.y-.5,{r:.4});
 }
 
 /* ---------------- combat ---------------- */
@@ -1742,8 +1808,8 @@ function doJob(u,v,k){
     case 'soldier':return soldierThink(u,v,k);
     case 'food':return foodJob(u,v);
     case 'wood':{const i=findTile(u.x,u.y,26+Math.min(14,v.radius),i=>tree[i]&&walkable(i)&&!bldAt[i]&&resvFree(i));if(i<0){v.noSrc.wood=G.tick+TPY;return false;}reserve(i);u.task={type:'gather',res:'wood',tile:i,stand:i,work:45};return true;}
-    case 'stone':{const i=findTile(u.x,u.y,30+Math.min(12,v.radius),i=>walkable(i)&&!bldAt[i]&&resvFree(i)&&(ter[i]===HILLS||adjMount(i)));if(i<0){v.noSrc.stone=G.tick+TPY;return false;}reserve(i);u.task={type:'gather',res:'stone',tile:i,stand:i,work:55};return true;}
-    case 'ore':{if(!has(cult(u),'bronze')){v.noSrc.ore=G.tick+TPY;return false;}const i=findTile(u.x,u.y,34+Math.min(10,v.radius),i=>walkable(i)&&!bldAt[i]&&resvFree(i)&&adjMount(i));if(i<0){v.noSrc.ore=G.tick+TPY;return false;}reserve(i);u.task={type:'gather',res:'ore',tile:i,stand:i,work:75};return true;}
+    case 'stone':if(mineJob(u,v,[1]))return true;v.noSrc.stone=G.tick+TPY;return false;
+    case 'ore':if(mineJob(u,v,[2,3,4]))return true;v.noSrc.ore=G.tick+TPY;return false;
     case 'build':{
       let best=null,bd=1e9;
       for(const id of v.bids){const b=G.buildings.get(id);if(!b||b.done)continue;const d=Math.abs(b.x-u.x)+Math.abs(b.y-u.y)+(b.builders||0)*6;if(d<bd){bd=d;best=b;}}
@@ -1762,6 +1828,14 @@ function doJob(u,v,k){
     }
   }
   return false;
+}
+/* stone, iron, gold and silver only come out of the village's quarries and mines */
+function mineJob(u,v,types){
+  let best=null,bs=-1e9;
+  for(const id of v.bids){const b=G.buildings.get(id);if(!b||!b.done||b.type!=='mine'||!types.includes(b.dep)||b.busy>G.tick)continue;
+    const s=(b.dep>=3?20:0)-(Math.abs(b.x-u.x)+Math.abs(b.y-u.y))+rand(0,8);if(s>bs){bs=s;best=b;}}
+  if(!best)return false;
+  best.busy=G.tick+220;u.task={type:'mine',bid:best.id,work:best.dep>=3?80:60};return true;
 }
 function startForage(u,eat){
   const i=findTile(u.x,u.y,14,i=>walkable(i)&&!bldAt[i]&&(tree[i]||grass[i]>.6)&&resvFree(i));
@@ -1919,7 +1993,7 @@ function marry(a,b){
   if(va&&vb&&va!==vb){if(chance(.5))b.village=va.id;else a.village=vb.id;}
   const wife=a.sex===0?a:b,hus=wife===a?b:a;
   if(wife.last!==hus.last&&chance(.6))setPersonName(wife,wife.first,hus.last,'married '+hus.name);
-  if(isRuler(a)||isRuler(b)){const r=isRuler(a)?a:b,o=r===a?b:a;log(`Royal wedding! ${displayName(r)} married ${o.name}`,'royal',r.x,r.y);}
+  if(isRuler(a)||isRuler(b)){const r=isRuler(a)?a:b,o=r===a?b:a;log(`Royal wedding! ${displayName(r)} married ${o.name}`,'wedding',r.x,r.y);}
 }
 function tryConceive(u,v){
   if(u.preg||u.childCd>0||!u.spouse||u.age<18||u.age>44)return;
@@ -1982,6 +2056,18 @@ function runHumanTask(u){
       if(!t.arrived){const r=goTo(u,b.y*W+b.x,0);if(r==='fail'){b.busy=0;endTask(u);return;}if(r==='moving')return;t.arrived=true;}
       u.working=true;if(--t.work>0)return;
       const c=cult(u),B=bonusOf(u.culture);u.carry={t:'food',n:6*toolMult(c)*(1+(B.farm||0)+(B.food||0))};b.busy=0;b.harvest=G.tick;endTask(u);return;
+    }
+    case 'mine':{
+      const b=G.buildings.get(t.bid);if(!b||!b.done){endTask(u);return;}
+      if(!t.arrived){const r=goTo(u,b.y*W+b.x,0);if(r==='fail'){b.busy=0;endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+      u.working=true;if((G.tick+u.id)%30===0)sfx('chop',b.x+.5,b.y+.5,.6);
+      if(--t.work>0)return;
+      const i=b.y*W+b.x,type=dep[i]||b.dep,c=cult(u),res=DEP_RES[type],vv=villageOf(u);
+      const n=(type===1?3:type===2?2+(has(c,'iron')?1:0):type===3?1:1.5)*toolMult(c)*resMult(u,vv,type===1?'stone':'ore');
+      u.carry={t:res,n};b.busy=0;
+      depAmt[i]=Math.max(0,depAmt[i]-Math.ceil(n));
+      if(!depAmt[i]){dep[i]=0;const ov=G.villages.get(b.v);log(`The ${DEP_NAMES[type].toLowerCase()} ${type===1?'quarry':'mine'} at ${ov?ov.name:'a town'} has run dry`,'build',b.x,b.y);endTask(u);destroyBuilding(b);return;}
+      endTask(u);return;
     }
     case 'build':{
       const b=G.buildings.get(t.bid);if(!b||b.done){endTask(u);return;}
@@ -2319,7 +2405,7 @@ function createVillage(x,y,cid,countryId,founder){
   const c=G.cultures.get(cid);
   let name=placeName(c?c.lang:GENERIC_LANG);
   for(let k=0;k<10&&[...G.villages.values()].some(v=>v.name===name);k++)name=placeName(c?c.lang:GENERIC_LANG);
-  const v={id:G.ids.v++,name,x,y,c:y*W+x,culture:cid,country:countryId||0,stock:{food:15,wood:8,stone:0,ore:0,hide:0},
+  const v={id:G.ids.v++,name,x,y,c:y*W+x,culture:cid,country:countryId||0,stock:{food:15,wood:8,stone:0,ore:0,hide:0,gold:0,silver:0},
     bids:[],members:[],pop:0,adults:0,level:0,radius:5,cap:4,leader:founder?founder.id:0,founded:G.year,alive:true,
     arm:{w:[0,0,0,0,0,0],a:[0,0,0,0,0]},emptyT:0,colonyCd:TPY*3,captureT:0,captureBy:0,unreach:{},want:null,craftNeed:null,
     stockCap:80,foodCap:120,centerB:0,noSrc:{},srcFail:{},hasLibrary:false,hasTemple:false,hasMarket:false,hasBarracks:false,jobs:{},mgrT:randi(0,59)};
@@ -2374,6 +2460,17 @@ function abandonVillage(v,how){
   log(`${v.name} was ${how||'abandoned'}`,'abandon',v.x,v.y);
   G.territoryDirty=true;
 }
+/* ---------------- mines ---------------- */
+function canMine(c,type){return type===1?has(c,'tools'):type===2?has(c,'bronze'):has(c,'mining');}
+function minesOf(v){const m={stone:0,metal:0,precious:0,all:0};for(const id of v.bids){const b=G.buildings.get(id);if(!b||b.type!=='mine')continue;m.all++;if(!b.done)continue;if(b.dep===1)m.stone++;else{m.metal++;if(b.dep>=3)m.precious++;}}return m;}
+function planMine(v,c){
+  if(minesOf(v).all>=2+v.level*2||!afford(v.stock,BUILD.mine.cost))return false;
+  const i=findTile(v.x,v.y,v.radius+4,j=>dep[j]&&!bldAt[j]&&walkable(j)&&(owner[j]===v.id||!owner[j])&&canMine(c,dep[j]));
+  if(i<0)return false;
+  pay(v.stock,BUILD.mine.cost);
+  const b=addBuilding(v,'mine',i%W,(i/W)|0);b.dep=dep[i];
+  return true;
+}
 function countB(v,type){let n=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.type===type)n++;}return n;}
 function afford(stock,cost){for(const k in cost)if((stock[k]||0)<cost[k])return false;return true;}
 function pay(stock,cost){for(const k in cost)stock[k]-=cost[k];}
@@ -2392,8 +2489,14 @@ function manageVillage(v){
   const c=G.cultures.get(v.culture);
   const L=G.people.get(v.leader);
   if(!L||L.dead||L.village!==v.id){
-    const cand=v.members.filter(m=>m.age>=18);
-    if(cand.length){cand.sort((a,b)=>b.age-a.age);v.leader=cand[0].id;}else v.leader=0;
+    /* the eldest adult still in their prime leads; the very old only when nobody else can */
+    const cand=v.members.filter(m=>!m.dead&&m.age>=18),prime=cand.filter(m=>m.age<=60);
+    const pool=prime.length?prime:cand;
+    if(pool.length){pool.sort((a,b)=>b.age-a.age);v.leader=pool[0].id;}else v.leader=0;
+    /* independent tribes announce their chiefs; towns inside a country only note them in the chronicle */
+    const N=G.people.get(v.leader),loud=!v.country&&v.founded<G.year;
+    if(L&&L.dead&&!v.country)log(`${L.sex?'Chief':'Chieftess'} ${L.name} of ${v.name} has died (${L.cause||'unknown'})`,loud?'royaldeath':'info',v.x,v.y);
+    if(N&&L)log(`${N.name} is the new ${v.country?'leader':N.sex?'chief':'chieftess'} of ${v.name}`,loud?'royal':'info',N.x,N.y);
   }
   const lv=levelOf(v,c);
   if(lv>v.level&&lv>=2)log(`${v.name} has grown into a ${LEVEL_NAMES[lv]}`,'grow',v.x,v.y);
@@ -2426,6 +2529,7 @@ function planBuilding(v,c){
     choice=opts.find(t=>afford(v.stock,BUILD[t].cost))||null;
     if(!choice)v.want=opts[0];
   }
+  if(!choice&&!v.want&&planMine(v,c))return;
   if(!choice&&!v.want){
     const specials=[
       ['farm',()=>countB(v,'farm')<Math.ceil(v.pop/7)],
@@ -2470,7 +2574,7 @@ function placeBuilding(v,type){
   const r=type==='farm'||type==='dock'?v.radius:Math.max(3,Math.floor(v.radius*.75));
   const minD=type==='farm'?Math.max(3,v.radius*.45):0;
   const ok=(i,x,y)=>{
-    if(!walkable(i)||bldAt[i]||road[i])return false;
+    if(!walkable(i)||bldAt[i]||road[i]||dep[i])return false;
     if(owner[i]&&owner[i]!==v.id)return false;
     const dx=x-v.x,dy=y-v.y;
     if(Math.abs(dx)<=1&&Math.abs(dy)<=1)return false;
@@ -2530,8 +2634,9 @@ function assignJobs(v,c){
   const want=v.want?BUILD[v.want].cost:{};
   const wf=.6+clamp((foodTarget-v.stock.food)/foodTarget,0,1)*2;
   const ww=.25+clamp(((want.wood||0)+25-v.stock.wood)/40,0,1);
-  const ws=(has(c,'masonry')||want.stone)?.15+clamp(((want.stone||0)+20-v.stock.stone)/40,0,1)*.9:0;
-  const wo=has(c,'bronze')?.1+clamp((25-v.stock.ore)/25,0,1)*.6:0;
+  const mn=minesOf(v);
+  const ws=mn.stone?.15+clamp(((want.stone||0)+20-v.stock.stone)/40,0,1)*.9:0;
+  const wo=mn.metal?.2+clamp((25-v.stock.ore)/25,0,1)*.6+(mn.precious?.4:0):0;
   const cut=r=>(v.noSrc[r]||0)>G.tick?0:1;
   const q=largestRemainder(rest,[wf,ww*cut('wood'),ws*cut('stone'),wo*cut('ore')]);
   if(rest>0&&q[0]===0){const mx=q.indexOf(Math.max(...q));q[mx]--;q[0]++;}
@@ -2662,10 +2767,10 @@ function holdElection(k,why){
   const inc=G.people.get(k.ruler),lastE=k.rulerHist&&k.rulerHist[k.rulerHist.length-1],incTerms=inc&&lastE&&lastE.id===inc.id&&lastE.to===undefined?(lastE.terms||1):0;
   let best=null,bs=-1e9;
   for(const u of cands){syncMoney(u);let s=Math.sqrt(Math.max(0,goldOf(u)))*4+u.age*.5+rand(0,40)+(u.trait==='charming'?15:0)+(u.trait==='ambitious'?10:0);if(inc&&u.id===inc.id)s+=incTerms<2?25:-1e6;if(s>bs){bs=s;best=u;}}
-  if(inc&&best&&best.id===inc.id&&!inc.dead){k.termStart=G.year;k.rulerHist[k.rulerHist.length-1].terms=(k.rulerHist[k.rulerHist.length-1].terms||1)+1;log(`${displayName(inc)} was re-elected in the ${k.name}`,'royal',inc.x,inc.y);return;}
+  if(inc&&best&&best.id===inc.id&&!inc.dead){k.termStart=G.year;k.rulerHist[k.rulerHist.length-1].terms=(k.rulerHist[k.rulerHist.length-1].terms||1)+1;log(`🗳 ${displayName(inc)} was re-elected in the ${k.name}`,'royal',inc.x,inc.y);return;}
   endReign(k,why);
   crown(k,best,'elected');
-  log(`${best.name} was elected ${best.reign.title} of the ${k.name}`,'royal',best.x,best.y);
+  log(`🗳 ${best.name} was elected ${best.reign.title} of the ${k.name}`,'royal',best.x,best.y);
 }
 function changeGov(k,gov,why){
   if(k.gov===gov)return;
@@ -2768,7 +2873,10 @@ function succession(k,old,why){
     heir=best;
   }
   endReign(k,why||(old&&old.dead?'died':'lost the throne'));
-  if(heir){crown(k,heir,how);if(old)log(`${displayName(heir)}${heir.reign.name!==heir.first?' (born '+heir.name+')':''} now rules the ${k.name}`,'royal',heir.x,heir.y);}
+  if(heir){crown(k,heir,how);
+    const rel=how==='inherited'&&old?`, succeeding ${heir.sex?'his':'her'} ${old.sex?'father':'mother'}`:'';
+    log(`👑 ${displayName(heir)}${heir.reign.name!==heir.first?' (born '+heir.name+')':''} is the new ruler of the ${k.name}${rel}`,'royal',heir.x,heir.y);}
+  else log(`The throne of the ${k.name} stands empty`,'royaldeath');
 }
 function onHumanDeath(u,killer){
   const s=G.people.get(u.spouse);if(s&&!s.dead&&s.spouse===u.id)s.spouse=0;
@@ -2778,7 +2886,7 @@ function onHumanDeath(u,killer){
   }
   if(G.rulers.has(u.id)){
     for(const k of G.countries.values())if(k.alive&&k.ruler===u.id){
-      log(`${displayName(u)} of the ${k.name} died (${u.cause}) at age ${Math.floor(u.age)}`,'royal',u.x,u.y);
+      log(`👑 ${displayName(u)} of the ${k.name} has died (${u.cause}) at age ${Math.floor(u.age)}`,'royaldeath',u.x,u.y);
       succession(k,u,ELECTED.has(k.gov)?'died in office':'died');
     }
     G.rulers.delete(u.id);
@@ -2872,6 +2980,51 @@ function independenceChecks(){
     }
   }
 }
+/* ---------------- god-made independence & revolts ---------------- */
+function rebelLeader(v){
+  if(v.leader&&!isRuler({id:v.leader})){const L=G.people.get(v.leader);if(L&&!L.dead&&L.village===v.id)return;}
+  const c=v.members.filter(m=>!m.dead&&m.age>=18&&!isRuler(m)).sort((a,b)=>(b.age<=60)-(a.age<=60)||b.age-a.age);v.leader=c.length?c[0].id:0;
+}
+function canSecede(v){
+  const k=v&&v.alive&&v.country?G.countries.get(v.country):null;if(!k||!k.alive)return null;
+  for(const o of G.villages.values())if(o.alive&&o!==v&&o.country===k.id)return k;
+  return null;
+}
+function secede(v,revolt){
+  const k=canSecede(v);if(!k)return null;
+  rebelLeader(v);
+  for(const m of v.members){m.soldier=false;m.job='idle';m.warTarget=0;if(m.task&&(m.task.type==='march'||m.task.type==='siege'||m.task.type==='fight'||m.task.type==='join'))endTask(m);}
+  v.captureT=0;v.unreach={};
+  const nk=createCountry(v,true);
+  if(k.capital===v.id)relocateCapital(k);
+  if(revolt){
+    const cap=G.villages.get(k.capital),joined=[];
+    for(const o of G.villages.values()){
+      if(!o.alive||o.country!==k.id||o.id===k.capital)continue;
+      const d=dist(o.x,o.y,v.x,v.y);if(d>30||cap&&d>dist(o.x,o.y,cap.x,cap.y))continue;
+      if(chance(.35+(o.culture!==k.culture?.3:0)+(o.culture===v.culture?.1:0))){o.country=nk.id;joined.push(o.name);}
+    }
+    nk.stance='aggressive';
+    log(`🔥 ${v.name} rose in revolt against the ${k.name} and proclaimed the ${nk.name}!${joined.length?' '+joined.join(', ')+(joined.length>1?' joined':' joined')+' the rebels.':''}`,'war',v.x,v.y);
+    k.truce.delete(nk.id);nk.truce.delete(k.id);
+    declareWar(nk,k);
+    nk.rel.set(k.id,-90);k.rel.set(nk.id,-90);
+  }else{
+    const until=G.year+15;nk.truce.set(k.id,until);k.truce.set(nk.id,until);
+    nk.rel.set(k.id,40);k.rel.set(nk.id,40);
+    log(`🕊 The ${k.name} granted ${v.name} independence — it is now the ${nk.name}`,'country',v.x,v.y);
+  }
+  const r=G.people.get(nk.ruler);if(r)log(`👑 ${displayName(r)} leads the new ${nk.name}`,'royal',r.x,r.y);
+  G.ovDirty=true;G.territoryDirty=true;
+  return nk;
+}
+function foundCountryNow(v){
+  if(!v||!v.alive||v.country||!v.pop)return null;
+  rebelLeader(v);
+  const nk=createCountry(v);
+  const r=G.people.get(nk.ruler);if(r)log(`👑 ${displayName(r)} leads the new ${nk.name}`,'royal',r.x,r.y);
+  return nk;
+}
 function hasAnyMarket(k){for(const v of G.villages.values())if(v.alive&&v.country===k.id&&v.hasMarket)return true;return false;}
 
 /* ---------------- periodic updates ---------------- */
@@ -2923,6 +3076,13 @@ function yearly(){
   }
   economyYear();
   buildRailways();
+  /* the long dead keep only their closest friendships, so old worlds stay small to save */
+  if(G.year%5===0)for(const u of G.people.values()){
+    if(!u.dead||u.compact||!(u.deathYear<=G.year-3))continue;
+    const top=Object.entries(u.friends||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    u.friends={};for(const [id,a] of top)u.friends[id]=a;
+    u.badV=[];u.compact=true;
+  }
   const alive=[...G.countries.values()].filter(k=>k.alive);
   for(let i=0;i<alive.length;i++)for(let j=i+1;j<alive.length;j++)diplomacy(alive[i],alive[j]);
   // culture blending & majority
@@ -2954,7 +3114,7 @@ function yearly(){
    - People hold money in their country's currency (or gold before a currency exists).
      When someone's country changes, their savings are converted at current rates.
    ===================================================================== */
-const PRICE={food:1,wood:1.2,stone:1.5,ore:3,hide:2};
+const PRICE={food:1,wood:1.2,stone:1.5,ore:3,hide:2,gold:12,silver:6};
 const TRADE_RES=['food','wood','stone','ore'];
 const WORLD_RULES={wars:true};
 
@@ -3151,6 +3311,13 @@ function economyYear(){
     treasuryAdd(k,-spend);
     if(cz.length){const each=spend*.6/cz.length;for(const u of cz)payPerson(u,each);k.gdpAcc+=spend*.6;}
   }
+  /* gold and silver brought up from mines go into the state's reserves */
+  for(const v of G.villages.values()){
+    if(!v.alive||!v.country)continue;const k=G.countries.get(v.country);if(!k||!k.alive)continue;
+    const val=(v.stock.gold||0)*PRICE.gold+(v.stock.silver||0)*PRICE.silver;if(val<=0)continue;
+    treasuryAdd(k,val);k.reserves=(k.reserves||0)+val;k.metalsYear=(k.metalsYear||0)+val;v.stock.gold=0;v.stock.silver=0;
+  }
+  for(const k of ks){k.metals=k.metalsYear||0;k.metalsYear=0;k.reserves=(k.reserves||0)*.95;}
   for(const v of G.villages.values()){v.gdp=v.gdpAcc||0;v.gdpAcc=0;if(v.alive&&v.hasBank){const k=G.countries.get(v.country);if(k&&k.alive&&k.treasury>0)k.treasury*=1.02;}}
   for(const k of ks){
     k.gdp=k.gdpAcc;k.gdpAcc=0;k.exp=k.expAcc;k.imp=k.impAcc;k.expAcc=0;k.impAcc=0;
@@ -3177,6 +3344,7 @@ function economyYear(){
     ch+=clamp((k.exp-k.imp)/Math.max(20,k.gdp)*.3,-.04,.04);
     if(k.overlord)ch-=.01;
     ch-=.04*Math.log(k.cur.rate); /* rates drift back toward parity over time */
+    ch+=clamp((k.reserves||0)/Math.max(1,k.pop)*.002,0,.03); /* gold and silver reserves back the currency */
     if(k.treasury<0){
       const infl=Math.min(.3,-treasuryGold(k)/(k.gdp+30))*calm;
       ch-=infl;k.treasury=0;
@@ -3329,12 +3497,12 @@ function drawFx(ctx){
 }
 
 /* ---------------- entity drawing ---------------- */
-const CARRY_COL={food:'#e0503a',wood:'#8a5a30',stone:'#a8a39a',ore:'#e08a3a',hide:'#c8a070'};
+const CARRY_COL={food:'#e0503a',wood:'#8a5a30',stone:'#a8a39a',ore:'#8a6a5a',hide:'#c8a070',gold:'#ffd23a',silver:'#e4ecf8'};
 function bldFrame(b){return b.type==='campfire'?((G.frame>>3)%2):0;}
 function drawBuilding(ctx,b){
   const v=G.villages.get(b.v),c=v?G.cultures.get(v.culture):null,k=v&&v.country?G.countries.get(v.country):null;
   const roof=c?c.color:'#a05030',flag=k&&k.alive?k.color:roof;
-  let type=b.type;
+  let type=b.type==='mine'?'mine'+(b.dep||1):b.type;
   if(type==='farm'&&b.done){const age=G.tick-b.harvest;type=age<90?'farmY':age>220?'farmR':'farm';}
   const spr=buildingSprite(type,roof,flag,bldFrame(b));
   const px=b.x*T+Math.floor((T-spr.width)/2),py=(b.y+1)*T-spr.height;
@@ -3394,6 +3562,7 @@ function drawUnit(ctx,u,z){
   const bob=(u.working&&((G.frame>>2)+u.id)&1?1:0)+(love&&(((G.frame>>2)+(u.sex?1:0))&1)?2:0);
   const px=snap(ux*T-w/2),py=snap(uy*T-h+3)-bob;
   ctx.drawImage(spr,px,py,w,h);
+  if(u.sick){ctx.fillStyle='#7ad04a';const f=((G.frame>>3)+u.id)&1;ctx.fillRect(px+w-3,py+2+f,2,2);ctx.fillRect(px+1,py+Math.round(h/2)-f,2,2);ctx.fillStyle='#3a7a2a';ctx.fillRect(px+w-2,py+3+f,1,1);}
   u._box=[px,py,w,h];
   if(u.carry&&u.sp==='human'){ctx.fillStyle='#000';ctx.fillRect(px+(u.dir>0?7:0),py+9,4,4);ctx.fillStyle=CARRY_COL[u.carry.t]||'#fff';ctx.fillRect(px+(u.dir>0?7:0)+1,py+10,2,2);}
   if(z>=1.5&&u.hp<u.maxHp*.98&&G.tick-(u.hitT||-1e9)<360){const bw=Math.max(8,w);ctx.fillStyle='#000';ctx.fillRect(px,py-4,bw,3);ctx.fillStyle=u.hp/u.maxHp>.5?'#6cc04a':u.hp/u.maxHp>.25?'#e8b430':'#e0524a';ctx.fillRect(px,py-3,Math.max(1,Math.round(bw*u.hp/u.maxHp)),1);}
@@ -3557,6 +3726,8 @@ const SOUNDS={
   plasma:(t,o)=>{sTone(t,380,.22,'square',.05,1500,o);sNoise(t,.15,.08,'highpass',3000,null,o);},
   war:(t,o)=>{for(let k=0;k<3;k++)sTone(t+k*.22,72,.3,'sine',.45,48,o);const h=sTone(t+.7,220,.9,'sawtooth',.07,null,o,.08);},
   peace:(t,o)=>{sTone(t,988,1.4,'sine',.13,null,o);sTone(t,1976,.9,'sine',.04,null,o);sTone(t+.35,1318,1.1,'sine',.08,null,o);},
+  crown:(t,o)=>{[392,523,659,784,1047].forEach((f,k)=>sTone(t+k*.08,f,.24,'square',.04,null,o));},
+  toll:(t,o)=>{[0,.75].forEach(d=>{sTone(t+d,147,1.5,'triangle',.09,null,o);sTone(t+d,294,1.1,'sine',.04,null,o);});},
   fanfare:(t,o)=>{[523,659,784,1047,784,1047].forEach((f,k)=>sTone(t+k*.11,f,.22,'square',.05,null,o));},
   capture:(t,o)=>{sTone(t,196,.55,'sawtooth',.08,146,o);sTone(t,70,.35,'sine',.35,45,o);},
   fall:(t,o)=>{[392,330,262,196].forEach((f,k)=>sTone(t+k*.16,f,.4,'triangle',.08,null,o));},
@@ -3573,7 +3744,7 @@ const SOUNDS={
   plane:(t,o)=>sNoise(t,1.3,.08,'bandpass',400,1400,o,2),
   carhorn:(t,o)=>{sTone(t,440,.22,'square',.03,null,o);sTone(t,554,.22,'square',.03,null,o);},
 };
-const SFX_GAP={click:40,hit:60,bite:90,shot:70,mg:200,laser:70,plasma:90,chat:250,love:200,hammer:150,coin:150,splash:300,pop:60,dig:70,rumble:160,rustle:120,chop:120,fire:250,rain:400,baa:900,moo:1400,bleat:900,cluck:700,howl:4000,growl:2000,squeak:900,whistle:1500,shiphorn:2500,plane:2500,carhorn:2000,birth:300,build:300,tech:500};
+const SFX_GAP={plague:1500,thunder:300,boom:400,click:40,hit:60,bite:90,shot:70,mg:200,laser:70,plasma:90,chat:250,love:200,hammer:150,coin:150,splash:300,pop:60,dig:70,rumble:160,rustle:120,chop:120,fire:250,rain:400,baa:900,moo:1400,bleat:900,cluck:700,howl:4000,growl:2000,squeak:900,whistle:1500,shiphorn:2500,plane:2500,carhorn:2000,birth:300,build:300,tech:500};
 /* x,y in tiles (optional). Off-screen positional sounds are skipped. */
 function sfx(name,x,y,vol){
   if(!AUDIO.on||!AUDIO.ctx||AUDIO.ctx.state!=='running')return;
@@ -3602,9 +3773,9 @@ function fxSound(f){
   if(f.type==='shot'){sfx(f.w===7?'mg':f.w===8?'laser':f.w===9?'plasma':'shot',f.x,f.y);return;}
   const n=FX_SOUND[f.type];if(n)sfx(n,f.x,f.y);
 }
-const EVENT_SOUND={war:'war',peace:'peace',country:'fanfare',culture:'fanfare',capture:'capture',fall:'fall',alliance:'peace',tribute:'capture',economy:'economy'};
+const EVENT_SOUND={war:'war',peace:'peace',country:'fanfare',culture:'fanfare',capture:'capture',fall:'fall',alliance:'peace',tribute:'capture',economy:'economy',royal:'crown',royaldeath:'toll'};
 function eventSound(kind){const n=EVENT_SOUND[kind];if(n)sfx(n,undefined,undefined,.8);}
-const TOOL_SOUND={raise:'rumble',lower:'rumble',t0:'splash',t1:'splash',t2:'dig',t3:'dig',t4:'dig',t5:'rumble',t6:'rumble',forest:'rustle',axe:'chop',human:'pop',sheep:'baa',cow:'moo',deer:'bleat',rabbit:'squeak',chicken:'cluck',wolf:'howl',bear:'growl'};
+const TOOL_SOUND={dep1:'dig',dep2:'dig',dep3:'coin',dep4:'coin',raise:'rumble',lower:'rumble',t0:'splash',t1:'splash',t2:'dig',t3:'dig',t4:'dig',t5:'rumble',t6:'rumble',forest:'rustle',axe:'chop',human:'pop',sheep:'baa',cow:'moo',deer:'bleat',rabbit:'squeak',chicken:'cluck',wolf:'howl',bear:'growl'};
 function toolSound(tool,x,y){const n=TOOL_SOUND[tool];if(n)sfx(n,x+.5,y+.5,tool==='wolf'?.6:1);}
 const ANIMAL_CALL={sheep:'baa',cow:'moo',deer:'bleat',chicken:'cluck',wolf:'howl',bear:'growl',rabbit:'squeak'};
 /* now and then a creature on screen calls out */
@@ -3626,21 +3797,27 @@ const UI={tool:'inspect',cat:'powers',brush:2,speed:1,prevSpeed:1,panel:null,pai
 const SPEEDS=[0,.5,1,2,4,8,16];
 const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
 const TOOL_DEFS={
-  terrain:[['raise','Raise'],['lower','Lower'],['t0','Ocean'],['t1','Water'],['t2','Sand'],['t3','Grass'],['forest','Forest'],['t4','Hills'],['t5','Mountain'],['t6','Snow'],['axe','Cut Trees']],
+  terrain:[['raise','Raise'],['lower','Lower'],['t0','Ocean'],['t1','Water'],['t2','Sand'],['t3','Grass'],['forest','Forest'],['t4','Hills'],['t5','Mountain'],['t6','Snow'],['axe','Cut Trees'],['dep1','Stone'],['dep2','Iron'],['dep3','Gold'],['dep4','Silver']],
   life:[['human','Human'],['sheep','Sheep'],['cow','Cow'],['deer','Deer'],['rabbit','Rabbit'],['chicken','Chicken'],['wolf','Wolf'],['bear','Bear']],
   powers:[['inspect','Inspect'],['lightning','Lightning'],['meteor','Meteor'],['bless','Bless'],['rain','Rain'],['fire','Fire'],['plague','Plague']],
 };
 const CAT_NAMES={terrain:'Terrain',life:'Life',powers:'Powers'};
-const BRUSH_TOOLS=new Set(['raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','meteor']);
+const BRUSH_TOOLS=new Set(['raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','meteor','dep1','dep2','dep3','dep4']);
 const TOOL_HINT={
   inspect:'Click anyone or any village to inspect it. Drag to pan.',raise:'Hold to raise land',lower:'Hold to lower land',forest:'Plant trees',axe:'Remove trees',
   human:'Click land to spawn people. They will join a culture or found their own.',lightning:'Strike the land',meteor:'Blast a crater',bless:'Heal, feed and bless creatures',
-  rain:'Regrow grass and forests',fire:'Burn trees and buildings',plague:'Sicken creatures',
+  rain:'Regrow grass and forests',dep1:'Place stone deposits for quarries',dep2:'Place iron deposits for mines',dep3:'Place gold deposits for mines',dep4:'Place silver deposits for mines',fire:'Burn trees and buildings',plague:'Sicken creatures',
 };
 let toolIcons={};
+function depositIcon(d){
+  return iconCanvas(x=>{const C=DEP_HEX[d];x.fillStyle='#5a7a3a';x.fillRect(0,0,16,16);
+    for(const [rx,ry,s] of [[1,8,6],[8,5,7],[9,12,4]]){x.fillStyle=C[0];x.fillRect(rx,ry,s,s-2);x.fillStyle=C[1];x.fillRect(rx,ry,s-1,1);x.fillStyle=C[2];x.fillRect(rx+s-1,ry,1,s-2);if(C[3]){x.fillStyle=C[3];x.fillRect(rx+1,ry+1,2,1);}if(C[4]){x.fillStyle=C[4];x.fillRect(rx+s-3,ry+2,1,1);}}
+    x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(.5,.5,15,15);});
+}
 function buildToolbar(){
   toolIcons={};
   for(let t=0;t<=6;t++)toolIcons['t'+t]=terrainIcon(t);
+  for(let d=1;d<=4;d++)toolIcons['dep'+d]=depositIcon(d);
   for(const k of ['raise','lower','forest','axe','inspect','lightning','meteor','bless','rain','fire','plague'])toolIcons[k]=rowIcon(k);
   for(const a of ANIMALS)toolIcons[a]=animalIcon(a);
   toolIcons.human=humanIcon();
@@ -3719,7 +3896,12 @@ function applyTool(tx,ty,isDown){
       addFx('boom',tx+.5,ty+.5,{r:R});G.territoryDirty=true;
       return;
     }
-    case 'bless':forNear(tx+.5,ty+.5,r+1,u=>{u.hp=u.maxHp;u.food=100;u.mateCd=0;if(u.sp==='human')u.childCd=0;});brushTiles(tx,ty,r,i=>{grass[i]=1;});addFx('bless',tx+.5,ty+.5,{r:r+1});return;
+    case 'dep1':case 'dep2':case 'dep3':case 'dep4':{
+      const type=+tool[3];
+      brushTiles(tx,ty,r,i=>{if(walkable(i)&&!bldAt[i]&&(r===0||chance(.45)))placeDeposit(i,type);});
+      rerenderArea(tx,ty,r);return;
+    }
+    case 'bless':forNear(tx+.5,ty+.5,r+1,u=>{u.sick=0;u.hp=u.maxHp;u.food=100;u.mateCd=0;if(u.sp==='human')u.childCd=0;});brushTiles(tx,ty,r,i=>{grass[i]=1;});addFx('bless',tx+.5,ty+.5,{r:r+1});return;
     case 'rain':{const now=performance.now();if(!isDown&&now-UI.lastSpawn<120)return;UI.lastSpawn=now;brushTiles(tx,ty,r+1,i=>{grass[i]=1;if(treeOk(i)&&!owner[i]&&chance(.12)){tree[i]=1;}});rerenderArea(tx,ty,r+1);addFx('rain',tx+.5,ty+.5,{r:r+1});return;}
     case 'fire':{
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<120)return;UI.lastSpawn=now;
@@ -3729,7 +3911,7 @@ function applyTool(tx,ty,isDown){
     }
     case 'plague':{
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<150)return;UI.lastSpawn=now;
-      forNear(tx+.5,ty+.5,r+1,u=>{u.hp-=u.maxHp*.6;if(u.hp<=0)killUnit(u,'plague');});addFx('plague',tx+.5,ty+.5,{r:r+1});return;
+      let n=0;forNear(tx+.5,ty+.5,r+1,u=>{if(infect(u))n++;});addFx('plague',tx+.5,ty+.5,{r:r+1});return;
     }
   }
 }
@@ -3769,7 +3951,7 @@ function renderPanel(force){
     case 'country':{const k=G.countries.get(P.id);if(!k){closePanel();return;}ttl=k.name;const r=countryPanel(k,P);html=r.html;after=r.after;break;}
     case 'culture':{const c=G.cultures.get(P.id);if(!c){closePanel();return;}ttl='The '+c.name+' culture';html=culturePanel(c,P);break;}
     case 'world':{ttl='World of Year '+G.year;const r=worldPanel(P);html=r.html;after=r.after;break;}
-    case 'tile':{const i=P.id;ttl=TER_NAMES[ter[i]];html=`<div class="kv"><span>Terrain</span><span>${TER_NAMES[ter[i]]}</span><span>Elevation</span><span>${Math.round(hgt[i]*100)}</span><span>Forest</span><span>${tree[i]?'Yes':'No'}</span><span>Grass</span><span>${Math.round(grass[i]*100)}%</span><span>Road</span><span>${road[i]?'Yes':'No'}</span><span>Tile</span><span>${i%W}, ${(i/W)|0}</span></div><p class="hint">Unclaimed land. Use the Life tools to bring it to life.</p>`;break;}
+    case 'tile':{const i=P.id;ttl=TER_NAMES[ter[i]];html=`<div class="kv"><span>Terrain</span><span>${TER_NAMES[ter[i]]}</span><span>Elevation</span><span>${Math.round(hgt[i]*100)}</span><span>Forest</span><span>${tree[i]?'Yes':'No'}</span><span>Grass</span><span>${Math.round(grass[i]*100)}%</span><span>Road</span><span>${road[i]?'Yes':'No'}</span><span>Deposit</span><span>${dep[i]?DEP_NAMES[dep[i]]+' — '+depAmt[i]+' left':'None'}</span><span>Tile</span><span>${i%W}, ${(i/W)|0}</span></div><p class="hint">Unclaimed land. Use the Life tools to bring it to life.</p>`;break;}
   }
   title.textContent=ttl;fb.hidden=!canFollow;fb.classList.toggle('on',!!G.follow&&G.follow===P.id);
   body.innerHTML=html;body.scrollTop=sc;
@@ -3784,6 +3966,7 @@ function portraitURL(u){
   x.drawImage(s,Math.floor((32-w)/2),Math.floor((32-h)/2),w,h);
   url=c.toDataURL();portraitCache.set(s,url);return url;
 }
+function sickRow(u){return u.sick?`<span>Status</span><span style="color:#9ae06a">Sick with plague (since Y${Math.floor((u.sickT||0)/TPY)})</span>`:u.immune?`<span>Status</span><span>Immune to plague</span>`:'';}
 function bar(v,col){v=clamp(v,0,100);return `<div class="bar"><i style="width:${v}%;background:${col}"></i></div>`;}
 function lnk(act,id,text){return `<button class="link" data-act="${act}" data-id="${id}">${esc(text)}</button>`;}
 function pastNames(o){const h=o&&o.nameHist;if(!h||!h.length)return '';return `<span>Past names</span><span>${h.slice().reverse().map(e=>`${esc(e.name)} <span class="dim">(until Y${e.until}${e.why?', '+esc(e.why):''})</span>`).join('<br>')}</span>`;}
@@ -3798,7 +3981,7 @@ function titleOf(u){
   if(!u.culture)return 'Wanderer';
   if(!v)return u.migr?'Settler':'Homeless';
   if(u.age>=65)return 'Elder';
-  return ({merchant:'Merchant',soldier:'Soldier',food:'Gatherer',wood:'Woodcutter',stone:'Stonemason',ore:'Miner',build:'Builder',craft:'Smith',idle:'Villager'})[u.job]||'Villager';
+  return ({merchant:'Merchant',soldier:'Soldier',food:'Gatherer',wood:'Woodcutter',stone:'Quarryman',ore:'Miner',build:'Builder',craft:'Smith',idle:'Villager'})[u.job]||'Villager';
 }
 const VEH_TEXT={car:' by car',cart:' with a cart',train:' by train',boat:' by boat',ship:' by ship',steamship:' by steamship',plane:' by plane'};
 function vehText(u){return u.veh?VEH_TEXT[u.veh]||'':(u.trip&&u.trip.mode==='toShore'?' (heading for the coast)':u.trip&&u.trip.mode==='toStation'?' (heading for the station)':'');}
@@ -3809,6 +3992,7 @@ function activityOf(u){
   const vn=id=>{const v=G.villages.get(id);return v?v.name:'a village';};
   switch(t.type){
     case 'gather':return ({food:t.eat?'Foraging for a meal':'Gathering berries',fish:'Fishing',wood:'Chopping wood',stone:'Quarrying stone',ore:'Mining ore'})[t.res]||'Gathering';
+    case 'mine':{const b=G.buildings.get(t.bid);return b&&b.dep===1?'Working the stone quarry':'Mining '+(b?DEP_NAMES[b.dep||2].toLowerCase():'ore');}
     case 'deliver':return u.carry?`Hauling ${u.carry.t} home`:'Heading home';
     case 'gohome':return 'Going home to eat';case 'equip':return 'Collecting equipment';
     case 'farm':return 'Tending the fields';
@@ -3837,7 +4021,7 @@ function humanPanel(u,P){
     h+=pastNames(u);
     if(u.reign){const rk=G.countries.get(u.reign.k);const e=rk&&rk.rulerHist?rk.rulerHist.filter(x=>x.id===u.id).pop():null;
       h+=`<span>Reign</span><span>${esc(rk?reignLabel(rk,u.reign):'')} of ${rk?lnk('country',rk.id,rk.name):'a lost realm'}${e?` <span class="dim">(Y${e.from}–${e.to===undefined?'now':'Y'+e.to})</span>`:''}</span>`;}
-    if(!u.dead){h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,'#6cc04a')}`;}
+    if(!u.dead){h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,u.sick?'#7ad04a':'#6cc04a')}`;h+=sickRow(u);}
     h+=`<span>Doing</span><span>${esc(activityOf(u))}</span>`;
     h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'None (wanderer)'}</span>`;
     h+=`<span>Home</span><span>${v&&v.alive?lnk('village',v.id,v.name):(u.migr?'On the move':'—')}</span>`;
@@ -3894,7 +4078,7 @@ function animalPanel(u){
   const stage=u.age<S.adult*.5?'Baby':u.age<S.adult?'Young':u.age>u.maxAge*.8?'Elder':'Adult';
   const par=id=>{const p=G.byId.get(id);return p?lnk('animal',p.id,p.name):(id?'<span class="hint">gone</span>':'<span class="hint">unknown</span>');};
   let h=`<div class="hero"><img class="portrait" src="${portraitURL(u)}" alt=""><div><h3>${esc(u.name)}</h3><div class="sub">${S.name} · ${u.sex?'Male':'Female'} · ${stage}</div><div class="sub">${Math.floor(u.age*10)/10} years old</div></div></div><div class="kv">`;
-  if(!u.dead)h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,'#6cc04a')}`;
+  if(!u.dead)h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,u.sick?'#7ad04a':'#6cc04a')}`+sickRow(u);
   h+=`<span>Doing</span><span>${esc(activityOf(u))}</span><span>Diet</span><span>${S.diet==='meat'?'Carnivore':'Herbivore'}</span>`;
   h+=`<span>Mother</span><span>${par(u.mother)}</span><span>Father</span><span>${par(u.father)}</span><span>Offspring</span><span>${u.kids.length}</span>`;
   if(u.preg)h+=`<span>Status</span><span>Expecting young</span>`;
@@ -3904,7 +4088,7 @@ function animalPanel(u){
   if(!u.dead)h+=`<div class="btns"><button data-act="follow">Follow</button></div>`;
   return h;
 }
-function stockLine(v){const s=v.stock;return ['food','wood','stone','ore','hide'].map(k=>`<span class="tag" style="background:#000;color:${({food:'#ff8a6a',wood:'#d8a060',stone:'#d0ccc4',ore:'#ffb060',hide:'#e0c090'})[k]}">${k} ${Math.floor(s[k])}</span>`).join(' ');}
+function stockLine(v){const s=v.stock;return ['food','wood','stone','ore','gold','silver','hide'].map(k=>`<span class="tag" style="background:#000;color:${({food:'#ff8a6a',wood:'#d8a060',stone:'#d0ccc4',ore:'#d0a090',gold:'#ffd23a',silver:'#e4ecf8',hide:'#e0c090'})[k]}">${k==='ore'?'iron':k} ${Math.floor(s[k]||0)}</span>`).join(' ');}
 function villagePanel(v){
   const c=G.cultures.get(v.culture),k=v.country?G.countries.get(v.country):null;
   if(!v.alive)return `<p>${esc(v.name)} lies abandoned. Founded in year ${v.founded}.</p>`;
@@ -3917,15 +4101,18 @@ function villagePanel(v){
   h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing</span><span>Economy</span><span>${Math.round(v.gdp||0)} gold/yr</span><span>Founded</span><span>Year ${v.founded}</span>`;
   if(v.captureT>0)h+=`<span>Status</span><span style="color:#ff6a5a">Under siege!</span>`;
   h+=`</div><div class="sec">STOCKPILE</div><div>${stockLine(v)}</div>`;
-  const cnt={},pend={};for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;(b.done?cnt:pend)[b.type]=((b.done?cnt:pend)[b.type]||0)+1;}
-  h+=`<div class="sec">BUILDINGS</div><div>`+Object.entries(cnt).map(([t,n])=>`<span class="tag">${BUILD[t].name}${n>1?' ×'+n:''}</span>`).join(' ')+Object.entries(pend).map(([t])=>` <span class="tag" style="background:#3a3050">building ${BUILD[t].name}…</span>`).join('')+`</div>`;
-  const J=v.jobs||{};const jn={merchant:'Merchants',food:'Gatherers',wood:'Woodcutters',stone:'Masons',ore:'Miners',build:'Builders',craft:'Smiths',soldier:'Soldiers',idle:'Idle'};
+  const bname=b=>b.type==='mine'?(b.dep===1?'Stone quarry':DEP_NAMES[b.dep||2]+' mine'):BUILD[b.type].name;
+  const cnt={},pend={};for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;const n=bname(b);(b.done?cnt:pend)[n]=((b.done?cnt:pend)[n]||0)+1;}
+  h+=`<div class="sec">BUILDINGS</div><div>`+Object.entries(cnt).map(([t,n])=>`<span class="tag">${esc(t)}${n>1?' ×'+n:''}</span>`).join(' ')+Object.entries(pend).map(([t])=>` <span class="tag" style="background:#3a3050">building ${esc(t)}…</span>`).join('')+`</div>`;
+  const J=v.jobs||{};const jn={merchant:'Merchants',food:'Gatherers',wood:'Woodcutters',stone:'Quarrymen',ore:'Miners',build:'Builders',craft:'Smiths',soldier:'Soldiers',idle:'Idle'};
   h+=`<div class="sec">WORKFORCE</div><div>`+Object.entries(J).filter(([,n])=>n>0).map(([j,n])=>`<span class="tag">${jn[j]||j} ${n}</span>`).join(' ')+`</div>`;
   const aw=v.arm.w.map((n,t)=>n?`${WEAPONS[t].name} ×${n}`:'').filter(Boolean),aa=v.arm.a.map((n,t)=>n?`${ARMORS[t].name} ×${n}`:'').filter(Boolean);
   h+=`<div class="sec">ARMORY</div><div class="hint">${[...aw,...aa].join(', ')||'Empty'}</div>`;
   h+=`<div class="sec">RESIDENTS</div><div class="list">`+v.members.slice().sort((a,b)=>b.age-a.age).slice(0,40).map(m=>`<button class="item" data-act="person" data-id="${m.id}"><img src="${portraitURL(m)}" width="24" height="24" style="image-rendering:pixelated" alt=""><span class="grow">${esc(m.name)}</span><span class="dim">${esc(titleOf(m))}</span></button>`).join('')+(v.members.length>40?`<div class="hint">+${v.members.length-40} more</div>`:'')+`</div>`;
-  h+=`<div class="btns"><button data-act="goto" data-id="${v.x},${v.y}">Go to</button></div>`;
-  return h;
+  h+=`<div class="btns"><button data-act="goto" data-id="${v.x},${v.y}">Go to</button>`;
+  if(canSecede(v))h+=`<button data-act="vfree" title="Peacefully release this settlement as its own country">Grant independence</button><button data-act="vrevolt" title="Start an uprising: it breaks away and goes to war with the ${esc(k.name)}; nearby towns may join">Start a revolt</button>`;
+  else if(!k&&v.pop)h+=`<button data-act="vfound" title="Turn this tribe into a country right away">Found a country</button>`;
+  return h+`</div>`;
 }
 function sparkline(id,data,col){
   const c=$(id);if(!c||!data||data.length<2)return;const x=c.getContext('2d'),w=c.width,h=c.height;
@@ -4147,7 +4334,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.</p>
+  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -4196,7 +4383,7 @@ function bindUI(){
   $('bNames').onclick=e=>{viewOpts.names=!viewOpts.names;e.currentTarget.classList.toggle('on',viewOpts.names);};
   $('bWars').onclick=()=>setWorldWars(!WORLD_RULES.wars);
   $('bSound').onclick=()=>setSound(!AUDIO.on);setSound(AUDIO.on);
-  $('bNew').onclick=newWorldModal;$('bHelp').onclick=helpModal;
+  $('bNew').onclick=newWorldModal;$('bSaves').onclick=()=>{SaveUI.confirm=null;savesModal();};$('bHelp').onclick=helpModal;
   $('modal').addEventListener('click',e=>{if(e.target.id==='modal')hideModal();});
   $('panelBody').addEventListener('click',e=>{
     const el=e.target.closest('[data-act]');if(!el)return;
@@ -4209,6 +4396,12 @@ function bindUI(){
       case 'country':{openPanel('country',+id,el.dataset.tab||null);const k=G.countries.get(+id);const v=k&&G.villages.get(k.capital);if(v&&v.alive)centerOn(v.x,v.y);break;}
       case 'culture':openPanel('culture',+id);break;
       case 'wars':setWorldWars(!WORLD_RULES.wars);renderPanel(true);break;
+      case 'vfree':case 'vrevolt':case 'vfound':{
+        const v=G.villages.get(UI.panel.id);if(!v)break;
+        const nk=act==='vfound'?foundCountryNow(v):secede(v,act==='vrevolt');
+        if(nk)openPanel('country',nk.id);else renderPanel(true);
+        break;
+      }
       case 'tech':UI.panel.sel=id;renderPanel(true);break;
       case 'goto':{const [x,y]=id.split(',').map(Number);centerOn(x,y);break;}
       case 'follow':{G.follow=UI.panel.id;renderPanel(true);break;}
@@ -4332,6 +4525,300 @@ function updateStats(){
   $('stats').innerHTML=`Year <b>${G.year}</b> · People <b>${G.humans}</b> · Animals <b>${G.animals}</b> · Countries <b>${ks.length}</b>${wars.size?` · <span style="color:#ff6a5a">Wars ${wars.size}</span>`:''}`;
 }
 
+/* ================= SAVING & LOADING =================
+   The whole world — terrain, every creature, town, country, culture and the chronicle — is packed
+   into JSON that keeps shared references, Maps, Sets and typed arrays intact.
+   Slots live in this browser (IndexedDB, falling back to localStorage); a world can also be
+   exported to a .json file and imported again. */
+const SAVE_VER=1,SAVE_SLOTS=6,AUTOSAVE_MS=180000;
+const TYPED={Float32Array,Float64Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,Int16Array,Int32Array,Uint8ClampedArray};
+
+function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
+function unb64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+function plainObj(v){const p=Object.getPrototypeOf(v);return p===Object.prototype||p===null;}
+
+/* Objects reached more than once get an id ($i) where they first appear and a reference ($r) after;
+   the decoder walks the data in the same order, so every reference meets its object first. */
+function packGraph(root){
+  const seen=new Set(),multi=new Set(),stack=[root];
+  while(stack.length){
+    const v=stack.pop();if(v===null||typeof v!=='object')continue;
+    if(seen.has(v)){multi.add(v);continue;}seen.add(v);
+    if(ArrayBuffer.isView(v))continue;
+    if(Array.isArray(v))for(let i=0;i<v.length;i++)stack.push(v[i]);
+    else if(v instanceof Map)for(const [k,x] of v){stack.push(k);stack.push(x);}
+    else if(v instanceof Set)for(const x of v)stack.push(x);
+    else if(plainObj(v))for(const k of Object.keys(v))stack.push(v[k]);
+  }
+  const ids=new Map(),skipped=[];let next=0;
+  function enc(v){
+    if(v===undefined)return {$u:1};
+    if(typeof v==='number')return Number.isFinite(v)?v:{$n:String(v)};
+    if(typeof v==='function'||typeof v==='symbol'||typeof v==='bigint'){skipped.push(typeof v);return null;}
+    if(v===null||typeof v!=='object')return v;
+    if(ids.has(v))return {$r:ids.get(v)};
+    const typed=ArrayBuffer.isView(v)&&TYPED[v.constructor.name];
+    if(!typed&&!Array.isArray(v)&&!(v instanceof Map)&&!(v instanceof Set)&&!plainObj(v)){skipped.push(v.constructor?v.constructor.name:'object');return null;}
+    let tag=-1;if(multi.has(v)){tag=next++;ids.set(v,tag);}
+    let o;
+    if(typed)o={$t:v.constructor.name,d:b64(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))};
+    else if(Array.isArray(v)){const a=new Array(v.length);for(let i=0;i<v.length;i++)a[i]=enc(v[i]);if(tag<0)return a;o={$a:a};}
+    else if(v instanceof Map){const a=[];for(const [k,x] of v)a.push(enc(k),enc(x));o={$m:a};}
+    else if(v instanceof Set){const a=[];for(const x of v)a.push(enc(x));o={$s:a};}
+    else{o={};for(const k of Object.keys(v)){const x=v[k];if(x===undefined||typeof x==='function')continue;o[k]=enc(x);}}
+    if(tag>=0)o.$i=tag;
+    return o;
+  }
+  const out=enc(root);
+  return {data:out,skipped};
+}
+function unpackGraph(data){
+  const tab=[];
+  function dec(v){
+    if(v===null||typeof v!=='object')return v;
+    if(Array.isArray(v)){const a=new Array(v.length);for(let i=0;i<v.length;i++)a[i]=dec(v[i]);return a;}
+    if(v.$r!==undefined)return tab[v.$r]===undefined?null:tab[v.$r];
+    if(v.$u!==undefined)return undefined;
+    if(v.$n!==undefined)return Number(v.$n);
+    const reg=o=>{if(v.$i!==undefined)tab[v.$i]=o;return o;};
+    if(v.$t!==undefined){const C=TYPED[v.$t];if(!C)throw new Error('Unknown array type '+v.$t);const u8=unb64(v.d);return reg(new C(u8.buffer,0,u8.byteLength/C.BYTES_PER_ELEMENT));}
+    if(v.$a!==undefined){const a=reg(new Array(v.$a.length));for(let i=0;i<v.$a.length;i++)a[i]=dec(v.$a[i]);return a;}
+    if(v.$m!==undefined){const m=reg(new Map());for(let i=0;i<v.$m.length;i+=2)m.set(dec(v.$m[i]),dec(v.$m[i+1]));return m;}
+    if(v.$s!==undefined){const s=reg(new Set());for(const x of v.$s)s.add(dec(x));return s;}
+    const o=reg({});for(const k of Object.keys(v))if(k!=='$i')o[k]=dec(v[k]);
+    return o;
+  }
+  return dec(data);
+}
+
+/* ---------------- world snapshot ---------------- */
+function worldArrays(){return {hgt,moist,ter,tree,grass,traffic,road,rail,dep,depAmt,bldAt,resv,owner};}
+function saveMeta(name){
+  let k=0;for(const c of G.countries.values())if(c.alive)k++;
+  let thumb='';try{if(miniCan)thumb=miniCan.toDataURL('image/png');}catch(e){}
+  return {name:name||'World',year:G.year,humans:G.humans,animals:G.animals,countries:k,w:W,h:H,date:Date.now(),thumb};
+}
+function serializeWorld(name){
+  const state={ver:SAVE_VER,W,H,world:worldArrays(),G:Object.assign({},G,{fx:[],selected:null,follow:0}),
+    lang:GENERIC_LANG,rules:Object.assign({},WORLD_RULES),cam:{x:cam.x,y:cam.y,zi:cam.zi}};
+  const {data,skipped}=packGraph(state);
+  if(skipped.length)console.warn('Save skipped',skipped.length,'values:',[...new Set(skipped)].join(', '));
+  return JSON.stringify({game:'pixel-genesis',ver:SAVE_VER,meta:saveMeta(name),state:data});
+}
+function deserializeWorld(text){
+  let file;try{file=JSON.parse(text);}catch(e){throw new Error('That file is not a Pixel Genesis world.');}
+  if(!file||file.game!=='pixel-genesis'||!file.state)throw new Error('That file is not a Pixel Genesis world.');
+  if(file.ver>SAVE_VER)throw new Error('This world was saved by a newer version of the game.');
+  const s=unpackGraph(file.state);
+  if(!s||!s.G||!s.world||!(s.W>0)||!(s.H>0))throw new Error('The save is damaged.');
+  return {s,meta:file.meta||{}};
+}
+function applyWorld(s){
+  rnd=mulberry32((Math.random()*2e9)|0);
+  resetState();
+  humanCache.clear();bldCache.clear();vehCache.clear();
+  allocWorld(s.W,s.H);
+  const arr=worldArrays();
+  for(const k in arr){const src=s.world[k];if(src&&src.length===arr[k].length)arr[k].set(src);}
+  Object.assign(G,s.G);
+  G.fx=[];G.selected=null;G.follow=0;
+  const tb=$('toasts');if(tb)tb.innerHTML='';
+  if(!(G.rulers instanceof Set))G.rulers=new Set();
+  if(s.lang)GENERIC_LANG=s.lang;
+  if(s.rules)Object.assign(WORLD_RULES,s.rules);
+  const bw=$('bWars');if(bw){bw.textContent=WORLD_RULES.wars?'Wars: On':'Wars: Off';bw.classList.toggle('on',WORLD_RULES.wars);}
+  renderAllTiles();flushTerrain();
+  G.territoryDirty=true;G.ovDirty=true;G.miniDirty=true;
+  computeTerritory();renderOverlay();
+  rebuildGrid();
+  closePanel();resizeView();fitZoom();
+  if(s.cam){cam.zi=clamp(s.cam.zi|0,0,ZOOMS.length-1);cam.z=ZOOMS[cam.zi];cam.x=s.cam.x;cam.y=s.cam.y;cam.vx=cam.vy=0;cam.anchor=null;}
+  updateStats();
+}
+
+/* ---------------- storage: IndexedDB with a localStorage fallback ---------------- */
+const SaveDB={db:null,failed:false};
+function idbOpen(){
+  if(SaveDB.db)return Promise.resolve(SaveDB.db);
+  if(SaveDB.failed||!window.indexedDB)return Promise.resolve(null);
+  return new Promise(res=>{
+    let req;try{req=indexedDB.open('pixel-genesis',1);}catch(e){SaveDB.failed=true;res(null);return;}
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(!db.objectStoreNames.contains('data'))db.createObjectStore('data');};
+    req.onsuccess=()=>{SaveDB.db=req.result;res(SaveDB.db);};
+    req.onerror=req.onblocked=()=>{SaveDB.failed=true;res(null);};
+  });
+}
+function idbReq(db,store,mode,fn){
+  return new Promise((res,rej)=>{
+    let tx;try{tx=db.transaction(store,mode);}catch(e){rej(e);return;}
+    const r=fn(tx.objectStore(store));let val;
+    if(r)r.onsuccess=()=>{val=r.result;};
+    tx.oncomplete=()=>res(val);tx.onerror=tx.onabort=()=>rej(tx.error||new Error('Storage error'));
+  });
+}
+async function gzipText(text){
+  if(typeof CompressionStream==='undefined')return text;
+  try{return await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();}catch(e){return text;}
+}
+async function blobText(data){
+  if(typeof data==='string')return data;
+  const head=new Uint8Array(await data.slice(0,2).arrayBuffer());
+  if(head[0]===0x1f&&head[1]===0x8b){
+    if(typeof DecompressionStream==='undefined')throw new Error('This browser cannot open compressed saves.');
+    return await new Response(data.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  return await data.text();
+}
+const LS_KEY=slot=>'pixel-genesis-save-'+slot;
+async function storePut(slot,meta,text){
+  const db=await idbOpen();
+  if(db){
+    const data=await gzipText(text);
+    await idbReq(db,'data','readwrite',s=>s.put(data,slot));
+    await idbReq(db,'meta','readwrite',s=>s.put(meta,slot));
+    return;
+  }
+  try{localStorage.setItem(LS_KEY(slot),text);localStorage.setItem(LS_KEY(slot)+'-meta',JSON.stringify(meta));}
+  catch(e){throw new Error('Browser storage is full or blocked here. Use "Export file" instead.');}
+}
+async function storeGet(slot){
+  const db=await idbOpen();
+  if(db){const d=await idbReq(db,'data','readonly',s=>s.get(slot));if(d===undefined)throw new Error('That slot is empty.');return blobText(d);}
+  let t=null;try{t=localStorage.getItem(LS_KEY(slot));}catch(e){}
+  if(t===null)throw new Error('That slot is empty.');return t;
+}
+async function storeDel(slot){
+  const db=await idbOpen();
+  if(db){await idbReq(db,'data','readwrite',s=>s.delete(slot));await idbReq(db,'meta','readwrite',s=>s.delete(slot));return;}
+  try{localStorage.removeItem(LS_KEY(slot));localStorage.removeItem(LS_KEY(slot)+'-meta');}catch(e){}
+}
+async function storeList(){
+  const out={},db=await idbOpen();
+  const slots=['auto',...Array.from({length:SAVE_SLOTS},(_,i)=>'slot'+(i+1))];
+  for(const sl of slots){
+    try{
+      if(db)out[sl]=await idbReq(db,'meta','readonly',s=>s.get(sl))||null;
+      else{const m=localStorage.getItem(LS_KEY(sl)+'-meta');out[sl]=m?JSON.parse(m):null;}
+    }catch(e){out[sl]=null;}
+  }
+  return {slots,meta:out,where:db?'idb':'ls'};
+}
+
+/* ---------------- actions ---------------- */
+const SaveUI={busy:false,lastAuto:0,dirtyTick:0,confirm:null};
+function worldTitle(){
+  let best=null;for(const k of G.countries.values())if(k.alive&&(!best||k.pop>best.pop))best=k;
+  if(best)return 'Age of the '+best.name;
+  let c=null;for(const x of G.cultures.values())if(!c||x.pop>c.pop)c=x;
+  return c&&c.pop?'Dawn of the '+c.name:'Empty world';
+}
+async function saveToSlot(slot,quiet){
+  if(SaveUI.busy)return false;SaveUI.busy=true;
+  try{
+    const meta=saveMeta(worldTitle()),text=serializeWorld(meta.name);
+    await storePut(slot,meta,text);
+    if(slot==='auto')SaveUI.lastAuto=performance.now();
+    SaveUI.dirtyTick=G.tick;
+    if(!quiet){toast({msg:`World saved to ${slotLabel(slot)}`});sfx('click');}
+    return true;
+  }catch(e){if(!quiet)saveError(e);else console.warn('Autosave failed',e);return false;}
+  finally{SaveUI.busy=false;}
+}
+async function loadFromSlot(slot){
+  if(SaveUI.busy)return;SaveUI.busy=true;
+  try{
+    const text=await storeGet(slot);
+    const {s,meta}=deserializeWorld(text);
+    applyWorld(s);hideModal();SaveUI.lastAuto=performance.now();SaveUI.dirtyTick=G.tick;
+    toast({msg:`Loaded “${meta.name||'World'}” — year ${G.year}`});sfx('click');
+  }catch(e){saveError(e);}
+  finally{SaveUI.busy=false;}
+}
+function saveError(e){
+  console.warn(e);
+  const box=$('saveMsg');const msg=(e&&e.message)||'Something went wrong.';
+  if(box&&!$('modal').hidden){box.textContent=msg;box.hidden=false;}else toast({msg:'⚠ '+msg});
+}
+function slotLabel(s){return s==='auto'?'Autosave':'Slot '+s.replace('slot','');}
+async function exportWorld(){
+  const meta=saveMeta(worldTitle());
+  const fname=(meta.name.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'world')+`-Y${G.year}.json`;
+  const text=serializeWorld(meta.name);
+  try{
+    const cl=window.claude&&typeof window.claude.use==='function'?await window.claude.use('downloads'):null;
+    if(cl){await cl.save({filename:fname,data:new Blob([text],{type:'application/json'})});toast({msg:'World exported as '+fname});return;}
+  }catch(e){
+    const c=e&&e.code;if(c==='declined')return;
+    if(c==='rate_limited'){saveError(new Error('Another download is waiting for you — try again in a moment.'));return;}
+    if(c&&c!=='unavailable'&&c!=='not_granted'&&c!=='capability_disabled'&&c!=='capability_removed'){saveError(new Error('Export failed ('+c+').'));return;}
+  }
+  try{
+    const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);toast({msg:'World exported as '+fname});
+  }catch(e){saveError(new Error('Downloads are not available here.'));}
+}
+async function importWorld(file){
+  if(!file)return;
+  try{
+    const text=await blobText(file);
+    const {s,meta}=deserializeWorld(text);
+    applyWorld(s);hideModal();SaveUI.lastAuto=performance.now();SaveUI.dirtyTick=G.tick;
+    toast({msg:`Imported “${meta.name||'World'}” — year ${G.year}`});sfx('click');
+  }catch(e){saveError(e);}
+}
+/* autosave every few minutes of real play, only when time has actually passed in the world */
+function autosaveCheck(now){
+  if(SaveUI.busy||G.tick===SaveUI.dirtyTick||G.tick<60)return;
+  if(!SaveUI.lastAuto){SaveUI.lastAuto=now;return;}
+  if(now-SaveUI.lastAuto<AUTOSAVE_MS)return;
+  SaveUI.lastAuto=now;saveToSlot('auto',true);
+}
+
+/* ---------------- the Saves window ---------------- */
+function fmtDate(t){try{return new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}}
+async function savesModal(){
+  if($('modal').hidden||!$('modalBox').querySelector('.slots'))showModal(`<h2>WORLD SAVES</h2><p class="hint">Loading slots…</p>`);
+  SaveUI.list=await storeList();
+  if($('modal').hidden)return;
+  renderSaves();
+}
+function renderSaves(){
+  const {slots,meta,where}=SaveUI.list;
+  let h=`<h2>WORLD SAVES</h2>
+  <p class="hint">Current world: <b>${esc(worldTitle())}</b>, year ${G.year}. Saves are kept in this browser${where==='ls'?' (limited storage — export big worlds to a file)':''}. The game autosaves every 3 minutes of play.</p>
+  <div id="saveMsg" class="hint" style="color:#ff8a7a" hidden></div><div class="slots">`;
+  for(const sl of slots){
+    const m=meta[sl],c=SaveUI.confirm;
+    h+=`<div class="slot pbox">`+(m&&m.thumb?`<img src="${esc(m.thumb)}" alt="" class="sthumb">`:`<div class="sthumb empty"></div>`)+
+      `<div class="sinfo"><b>${slotLabel(sl)}</b>${m?`<span>${esc(m.name)}</span><span class="dim">Year ${m.year} · ${m.humans} ${m.humans===1?'person':'people'} · ${m.countries} ${m.countries===1?'country':'countries'} · ${fmtDate(m.date)}</span>`:`<span class="dim">Empty</span>`}</div><div class="sbtn">`;
+    if(c&&c.slot===sl){
+      h+=`<span class="dim">${c.act==='save'?'Overwrite?':c.act==='load'?'Load? Unsaved progress is lost.':'Delete?'}</span><button data-sv="yes" data-slot="${sl}">Yes</button><button data-sv="no">No</button>`;
+    }else{
+      if(sl!=='auto')h+=`<button data-sv="save" data-slot="${sl}">Save</button>`;
+      if(m)h+=`<button data-sv="load" data-slot="${sl}">Load</button><button data-sv="del" data-slot="${sl}" title="Delete this save">✕</button>`;
+    }
+    h+=`</div></div>`;
+  }
+  h+=`</div><div class="btns"><button data-sv="export">Export file</button><label class="filebtn"><input type="file" id="importFile" accept=".json,application/json,.gz">Import file</label><button data-sv="close">Close</button></div>`;
+  $('modalBox').innerHTML=h;
+  $('modalBox').onclick=async e=>{
+    const b=e.target.closest('[data-sv]');if(!b)return;
+    const act=b.dataset.sv,sl=b.dataset.slot;
+    if(act==='close'){SaveUI.confirm=null;hideModal();return;}
+    if(act==='export'){exportWorld();return;}
+    if(act==='no'){SaveUI.confirm=null;renderSaves();return;}
+    if(act==='yes'){const c=SaveUI.confirm;SaveUI.confirm=null;if(!c)return;
+      if(c.act==='save'){await saveToSlot(c.slot);savesModal();}
+      else if(c.act==='load'){renderSaves();loadFromSlot(c.slot);}
+      else{await storeDel(c.slot);savesModal();}
+      return;}
+    if(act==='save'&&!meta[sl]){await saveToSlot(sl);savesModal();return;}
+    SaveUI.confirm={slot:sl,act};renderSaves();
+  };
+  const f=$('importFile');if(f)f.onchange=()=>{importWorld(f.files&&f.files[0]);f.value='';};
+}
+
 /* =====================================================================
    MAIN: world setup & loop
    ===================================================================== */
@@ -4404,6 +4891,7 @@ function frame(now){
     G.alpha=UI.speed>0?clamp(acc,0,1):1;
     updateFx();
     ambientSounds();
+    autosaveCheck(now);
     render();
     if(now-lastUI>400){lastUI=now;updateStats();renderPanel(false);}
   }catch(e){acc=0;if(!frame.errs||frame.errs<5){frame.errs=(frame.errs||0)+1;console.error(e);}}
