@@ -80,6 +80,46 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 @media (max-width:480px){.slot{flex-wrap:wrap}.sbtn{width:100%}}
 .log{font-size:17px}
 .log .y{color:var(--gold);margin-right:6px}
+/* charts */
+.chart{margin:4px 0 8px}
+.chead{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:17px;color:var(--muted);margin-bottom:2px}
+.chead b{color:var(--text);font-weight:normal;font-size:18px}
+.cwrap{position:relative}
+.ccan{display:block;width:100%;border:2px solid #000;background:#120f1c;cursor:crosshair;touch-action:pan-y}
+.ccan:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.ctip{position:absolute;pointer-events:none;background:#0b0912;border:2px solid #000;box-shadow:inset 0 0 0 1px var(--hi),3px 3px 0 rgba(0,0,0,.5);padding:3px 6px;font-size:16px;line-height:1.05;z-index:2;min-width:70px;max-width:230px}
+.ctip .ty{color:var(--muted);font-size:15px}
+.ctip .tr{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.ctip .tr i{display:inline-block;width:10px;height:2px;flex:none}
+.ctip .tr b{font-weight:normal;color:#fff}
+.ctip .tr span{color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.clegend{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:16px;color:var(--text);margin-top:3px}
+.clegend span{display:inline-flex;align-items:center;gap:4px}
+.clegend i{display:inline-block;width:12px;height:2px}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.cgrid .chart{min-width:0}
+.cgrid .chead{font-size:16px}
+/* chips, chronicle & rankings */
+.chips{display:flex;flex-wrap:wrap;gap:3px;margin:0 0 6px}
+.chips button{font-size:16px;padding:0 6px}
+.chips button .dim{color:var(--muted)}
+.chips.small button{font-size:15px}
+.crow{display:flex;gap:4px;margin-bottom:6px}
+.crow input{flex:1;min-width:0;background:#120f1c;border:2px solid #000;padding:1px 6px;font-size:17px}
+.crow button{font-size:16px;white-space:nowrap}
+.ccent{font-family:var(--px);font-size:8px;color:var(--gold);margin:8px 0 2px;letter-spacing:1px}
+.centry{align-items:flex-start;border-left:4px solid #4a3f5e}
+.centry .y{flex:none}
+.centry .grow{white-space:normal;overflow:visible;text-overflow:clip}
+.k-war{border-left-color:#eb6263}.k-rulers{border-left-color:#d28e05}.k-nations{border-left-color:#338ced}
+.k-culture{border-left-color:#00a888}.k-economy{border-left-color:#0aac23}.k-disasters{border-left-color:#9887ef}
+.rrow{gap:6px}
+.rrow .rn{min-width:22px;text-align:right;color:var(--muted)}
+.rrow .grow{display:flex;flex-direction:column;gap:2px}
+.rrow .rname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rrow .rbar{display:block;height:3px;background:#338ced;border-radius:0 2px 2px 0}
+.rrow b{font-weight:normal;white-space:nowrap}
+.rrow b .dim{color:var(--muted);font-size:15px}
 /* family tree */
 .ftree{display:flex;flex-direction:column;align-items:stretch;gap:0}
 .fgen{position:relative;padding:4px 0 10px}
@@ -246,7 +286,17 @@ const TRAITS=['brave','kind','greedy','curious','lazy','strong','wise','charming
 
 /* ---------------- colors ---------------- */
 const PALETTE=['#d94848','#3f7fe0','#e8b430','#9b4fd9','#2fb5a0','#e8772e','#e0559e','#6cc23a','#5b5be0','#b85a30','#2ea3e0','#c8c83a','#c03ad0','#3ad97a','#8a5a3a','#e8e8e8','#5a5a6a','#8ad0ff','#ff9a8a','#4a8a4a','#a0306a','#30608a'];
-function pickColor(used){const free=PALETTE.filter(c=>!used.has(c));if(free.length)return pick(free);return rgbHex(randi(50,230),randi(50,230),randi(50,230));}
+/* new countries and cultures take a free colour far from those already in use, so maps and graphs keep them apart */
+function colDist(a,b){const p=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];const [r1,g1,b1]=p(a),[r2,g2,b2]=p(b),rm=(r1+r2)/2;
+  return Math.sqrt((2+rm/256)*(r1-r2)**2+4*(g1-g2)**2+(2+(255-rm)/256)*(b1-b2)**2);}
+function pickColor(used){
+  const free=PALETTE.filter(c=>!used.has(c));
+  if(!free.length)return rgbHex(randi(50,230),randi(50,230),randi(50,230));
+  if(!used.size)return pick(free);
+  const u=[...used].filter(c=>/^#[0-9a-f]{6}$/i.test(c));if(!u.length)return pick(free);
+  const ranked=free.map(c=>[c,Math.min(...u.map(o=>colDist(c,o)))]).sort((a,b)=>b[1]-a[1]);
+  return pick(ranked.slice(0,Math.min(3,ranked.length)))[0];
+}
 
 /* ---------------- species ---------------- */
 const SPECIES={
@@ -526,7 +576,7 @@ const G={};
 function resetState(){
   Object.assign(G,{tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
     countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1},
-    sc:{},alpha:1,rails:[],humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0});
+    sc:{},alpha:1,rails:[],chron:[],wst:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0});
 }
 resetState();
 
@@ -535,6 +585,7 @@ function log(msg,kind,x,y){
   const e={year:G.year,msg,kind:kind||'info',x,y};
   G.log.push(e);
   if(G.log.length>500)G.log.shift();
+  if(typeof chronicle==='function')chronicle(e);
   if(LOUD_KINDS.has(e.kind)&&typeof toast==='function')toast(e);
   if(typeof eventSound==='function')eventSound(e.kind);
 }
@@ -3105,6 +3156,7 @@ function yearly(){
   }
   G.hist.push({y:G.year,h:G.humans,a:G.animals});
   if(G.hist.length>600)G.hist.shift();
+  recordStats();
 }
 
 /* =====================================================================
@@ -3392,6 +3444,89 @@ function peaceTerms(a,b,war){
     const cap=G.villages.get(w.capital)||vs[0];vs.sort((x,y)=>dist(x.x,x.y,cap.x,cap.y)-dist(y.x,y.y,cap.x,cap.y));
     const v=vs[0];v.country=w.id;log(`The ${l.name} ceded ${v.name} to the ${w.name} in the peace treaty`,'capture',v.x,v.y);G.ovDirty=true;G.territoryDirty=true;
   }
+}
+
+/* ================= CHRONICLE & STATISTICS =================
+   The chronicle keeps every notable event for the whole life of the world (the event log only
+   keeps the latest 500). Countries, cultures and the world record a row of numbers every year
+   for the hoverable graphs; old years are thinned so long games stay small. */
+const CHRON_CAT={
+  war:'war',peace:'war',capture:'war',tribute:'war',alliance:'war',
+  royal:'rulers',royaldeath:'rulers',wedding:'rulers',
+  country:'nations',fall:'nations',found:'nations',join:'nations',abandon:'nations',grow:'nations',world:'nations',
+  culture:'culture','culture-shift':'culture',tech:'culture',
+  economy:'economy',trade:'economy',
+  disaster:'disasters'
+};
+const CHRON_MINOR=new Set(['tech','wedding','grow','join','abandon','culture-shift']);
+const CHRON_CATS=[['all','All'],['war','Wars'],['rulers','Rulers'],['nations','Nations'],['culture','Culture & science'],['economy','Economy'],['disasters','Disasters']];
+const CHRON_MAX=6000,STAT_MAX=360;
+
+function chronicle(e){
+  const cat=CHRON_CAT[e.kind];if(!cat)return;
+  if(!G.chron)G.chron=[];
+  const r={y:e.year,m:e.msg,c:cat};if(e.x!==undefined){r.x=Math.round(e.x);r.yy=Math.round(e.y);}if(CHRON_MINOR.has(e.kind))r.minor=1;
+  G.chron.push(r);
+  if(G.chron.length>CHRON_MAX){
+    /* forget minor happenings from the older half first, then the very oldest entries */
+    const half=G.chron.length>>1;G.chron=G.chron.filter((x,i)=>i>=half||!x.minor);
+    if(G.chron.length>CHRON_MAX)G.chron.splice(0,G.chron.length-CHRON_MAX);
+  }
+}
+/* the gods' own deeds go into the chronicle, at most once every few seconds per power */
+const GOD_ACT={};
+function godDeed(tool,tx,ty,text){
+  const now=performance.now();if(GOD_ACT[tool]&&now-GOD_ACT[tool]<4000)return;GOD_ACT[tool]=now;
+  const v=nearestVillage(tx,ty,14);
+  log(text(v?v.name:null),'disaster',tx,ty);
+}
+
+/* ---------------- yearly series ---------------- */
+function pushStats(o,row){
+  if(!o.st)o.st={y:[]};
+  const s=o.st,n=s.y.length;s.y.push(G.year);
+  for(const k in row){if(!s[k])s[k]=new Array(n).fill(null);s[k].push(row[k]);}
+  for(const k in s)if(s[k].length<n+1)s[k].push(null);
+  if(s.y.length>STAT_MAX){
+    /* keep every year of the recent third, every other year of the older part */
+    const len=s.y.length,cut=Math.floor(len*2/3),keep=[];
+    for(let i=0;i<cut;i+=2)keep.push(i);for(let i=cut;i<len;i++)keep.push(i);
+    for(const k in s){const a=s[k];s[k]=keep.map(i=>a[i]);}
+  }
+}
+const r1=v=>Math.round(v*10)/10;
+function recordStats(){
+  const ks=[...G.countries.values()].filter(k=>k.alive),byK=new Map();
+  for(const k of ks)byK.set(k.id,{pop:k.pop,gdp:Math.round(k.gdp||0),tre:Math.round(treasuryGold(k)),land:0,vil:0,army:0,tech:0,exp:Math.round(k.exp||0),imp:Math.round(k.imp||0),food:0,wood:0,stone:0,ore:0,gold:0,silver:0,wealth:0});
+  const vk=new Map();
+  for(const v of G.villages.values()){
+    if(!v.alive)continue;const r=byK.get(v.country);if(!r)continue;vk.set(v.id,r);r.vil++;
+    const s=v.stock;r.food+=s.food||0;r.wood+=s.wood||0;r.stone+=s.stone||0;r.ore+=s.ore||0;r.gold+=s.gold||0;r.silver+=s.silver||0;
+  }
+  for(let i=0;i<N;i++){const o=owner[i];if(o){const r=vk.get(o);if(r)r.land++;}}
+  const vills=[0],cs=new Map();
+  for(const c of G.cultures.values())if(c.alive)cs.set(c.id,{pop:c.pop,tech:c.techs.size,rate:Math.round((c.rate||0)*TPY),vil:0,ks:0});
+  for(const v of G.villages.values())if(v.alive){vills[0]++;const r=cs.get(v.culture);if(r)r.vil++;}
+  for(const k of ks){const r=cs.get(k.culture);if(r)r.ks++;}
+  for(const u of G.units){
+    if(u.dead||u.sp!=='human')continue;const kid=countryOf(u),r=kid&&byK.get(kid);if(!r)continue;
+    if(u.soldier)r.army++;syncMoney(u);r.wealth+=goldOf(u);
+  }
+  let gdp=0,trade=0,wars=0;
+  for(const k of ks){
+    const r=byK.get(k.id),c=G.cultures.get(k.culture);r.tech=c?c.techs.size:0;
+    for(const f of ['food','wood','stone','ore','gold','silver'])r[f]=Math.round(r[f]);
+    r.wealth=Math.round(r.wealth);
+    gdp+=r.gdp;trade+=r.exp;wars+=k.wars.size;
+    pushStats(k,r);
+  }
+  for(const c of G.cultures.values())if(c.alive)pushStats(c,cs.get(c.id));
+  pushStats(G.wst||(G.wst={}),{h:G.humans,a:G.animals,ks:ks.length,cs:cs.size,vil:vills[0],gdp,trade,wars:wars>>1});
+}
+/* older saves: start the chronicle from the event log and the world graph from the old census */
+function upgradeStats(){
+  if(!G.chron||!G.chron.length){G.chron=[];for(const e of G.log)chronicle(e);}
+  if(!G.wst||!G.wst.st){G.wst={};if(G.hist&&G.hist.length){const s={y:[],h:[],a:[]};for(const p of G.hist){s.y.push(p.y);s.h.push(p.h);s.a.push(p.a);}G.wst.st=s;}}
 }
 
 /* =====================================================================
@@ -3890,6 +4025,7 @@ function applyTool(tx,ty,isDown){
     case 'meteor':{
       if(!isDown)return;
       const R=Math.max(3,r+2);
+      godDeed('meteor',tx,ty,nm=>nm?`A meteor struck near ${nm}`:'A meteor struck the earth');
       brushTiles(tx,ty,R,(i,d)=>{const h=d<R*.45?.34:d<R*.75?.415:hgt[i]-.06;setHeight(i,Math.min(hgt[i],h));tree[i]=0;grass[i]=0;const b=G.buildings.get(bldAt[i]);if(b)destroyBuilding(b,true);});
       forNear(tx+.5,ty+.5,R+.5,u=>killUnit(u,'killed by a meteor'));
       rerenderArea(tx,ty,R);displaceUnits(tx,ty,R);
@@ -3907,11 +4043,13 @@ function applyTool(tx,ty,isDown){
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<120)return;UI.lastSpawn=now;
       brushTiles(tx,ty,r,i=>{if(tree[i]){tree[i]=0;grass[i]=0;}const b=G.buildings.get(bldAt[i]);if(b&&chance(.6))destroyBuilding(b);if(chance(.3))addFx('fire',i%W+.5,((i/W)|0)+.5);});
       forNear(tx+.5,ty+.5,r+.5,u=>{u.hp-=12;addFx('fire',u.x,u.y);if(u.hp<=0)killUnit(u,'burned');});
+      godDeed('fire',tx,ty,nm=>nm?`A great fire swept through ${nm}`:'A wildfire burned the land');
       rerenderArea(tx,ty,r);return;
     }
     case 'plague':{
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<150)return;UI.lastSpawn=now;
-      let n=0;forNear(tx+.5,ty+.5,r+1,u=>{if(infect(u))n++;});addFx('plague',tx+.5,ty+.5,{r:r+1});return;
+      let n=0;forNear(tx+.5,ty+.5,r+1,u=>{if(infect(u))n++;});addFx('plague',tx+.5,ty+.5,{r:r+1});
+      if(n)godDeed('plague',tx,ty,nm=>nm?`A plague broke out in ${nm}`:'A plague broke out in the wilds');return;
     }
   }
 }
@@ -3941,6 +4079,9 @@ function panelFocusLocked(){const a=document.activeElement;return UI.panelDown||
 function renderPanel(force){
   const P=UI.panel;if(!P)return;
   if(!force&&panelFocusLocked())return;
+  /* panels with graphs, rankings or the chronicle only change once a game year */
+  if(!force&&P.slow&&P.ry===G.year)return;
+  P.slow=false;P.ry=G.year;CHARTS.clear();
   const body=$('panelBody'),title=$('panelTitle'),fb=$('pFollow');
   const sc=body.scrollTop;
   let html='',ttl='',canFollow=false,after=null;
@@ -3955,6 +4096,7 @@ function renderPanel(force){
   }
   title.textContent=ttl;fb.hidden=!canFollow;fb.classList.toggle('on',!!G.follow&&G.follow===P.id);
   body.innerHTML=html;body.scrollTop=sc;
+  mountCharts(body);
   if(after)after();
 }
 const portraitCache=new WeakMap();
@@ -4114,6 +4256,7 @@ function villagePanel(v){
   else if(!k&&v.pop)h+=`<button data-act="vfound" title="Turn this tribe into a country right away">Found a country</button>`;
   return h+`</div>`;
 }
+function countryNames(k){if(!k)return [];const n=[k.name];for(const e of k.nameHist||[])if(e.name&&!n.includes(e.name))n.push(e.name);return n;}
 function sparkline(id,data,col){
   const c=$(id);if(!c||!data||data.length<2)return;const x=c.getContext('2d'),w=c.width,h=c.height;
   x.fillStyle='#120f1c';x.fillRect(0,0,w,h);
@@ -4130,11 +4273,15 @@ function rulersList(k){
     return `<button class="item" data-act="person" data-id="${e.id}"><span class="grow">${esc(reignLabel(k,e))}${e.terms>1?` <span class="dim">(${e.terms} terms)</span>`:''}</span><span class="dim">Y${e.from}–${e.to===undefined?'now':e.to}${e.end?' · '+esc(e.end):''}</span></button>`;}).join('')+`</div>`;
 }
 function countryPanel(k,P){
-  const tab=P.tab||'overview';
+  let tab=P.tab||'overview';
   const c=G.cultures.get(k.culture),cap=G.villages.get(k.capital),r=G.people.get(k.ruler);
-  let h=`<div class="tabs">${['overview','diplomacy','economy'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
+  const tabs=k.alive?['overview','diplomacy','economy','stats','history']:['history','stats'];
+  if(!tabs.includes(tab))tab=tabs[0];
+  let h=`<div class="tabs">${tabs.map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
   h+=`<div class="kv"><span>Name</span><span><input type="text" id="kName" value="${esc(k.name)}" maxlength="40" style="width:100%" aria-label="Country name"></span></div>`;
-  if(!k.alive){h+=`<div class="kv"><span>Status</span><span style="color:#ff6a5a">Fell in year ${k.fell}</span></div>`;return {html:h};}
+  if(!k.alive)h+=`<div class="kv"><span>Status</span><span style="color:#ff6a5a">Founded in year ${k.founded}, fell in year ${k.fell}</span></div>`;
+  if(tab==='stats'){P.slow=true;return {html:h+countryStatsView(k)};}
+  if(tab==='history'){P.slow=true;return {html:h+`<div class="sec">CHRONICLE OF THE ${esc(k.name.toUpperCase())}</div>`+chronView(P,countryNames(k))};}
   const ov=k.overlord?G.countries.get(k.overlord):null;
   const vassals=[...G.countries.values()].filter(o=>o.alive&&o.overlord===k.id);
   let after=null;
@@ -4188,13 +4335,12 @@ function countryPanel(k,P){
     if(ov)h+=`<span>Tribute paid</span><span>${Math.round(k.tribute||0)} gold/yr to ${lnk('country',ov.id,ov.name)}</span>`;
     if(vassals.length)h+=`<span>Tribute in</span><span>${Math.round(vassals.reduce((a,o)=>a+(o.tribute||0),0))} gold/yr</span>`;
     h+=`<span>Private wealth</span><span>avg ${cz.length?Math.round(tot/cz.length):0} gold per person</span></div>`;
-    if(k.cur)h+=`<div class="sec">${esc(k.cur.name.toUpperCase())} VALUE (GOLD)</div><canvas id="curGraph" width="360" height="60" style="width:100%;height:60px;image-rendering:pixelated;border:2px solid #000;display:block"></canvas>`;
+    if(k.cur)h+=`<div class="sec">CURRENCY</div>`+currencyChart(k);
     const others=[...G.countries.values()].filter(o=>o.alive&&o!==k&&o.cur);
     if(k.cur&&others.length)h+=`<div class="sec">EXCHANGE</div><div class="hint">${others.map(o=>`1 ${esc(k.cur.sym)} = ${fmtRate(k.cur.rate/o.cur.rate)} ${esc(o.cur.sym)}`).join(' · ')}</div>`;
     const parts=[...k.partners].filter(([id,p])=>(p.exp||p.imp)&&G.countries.get(id)&&G.countries.get(id).alive).sort((a,b)=>(b[1].exp+b[1].imp)-(a[1].exp+a[1].imp));
     if(parts.length)h+=`<div class="sec">TRADE PARTNERS</div><div class="list">`+parts.map(([id,p])=>{const o=G.countries.get(id);return `<button class="item" data-act="country" data-id="${id}"><i class="sw" style="background:${o.color}"></i><span class="grow">${esc(o.name)}</span><span class="dim">↑${Math.round(p.exp)} ↓${Math.round(p.imp)}</span></button>`;}).join('')+`</div>`;
     h+=`<div class="sec">RICHEST CITIZENS</div><div class="list">`+rich.map(u=>`<button class="item" data-act="person" data-id="${u.id}"><img src="${portraitURL(u)}" width="24" height="24" style="image-rendering:pixelated" alt=""><span class="grow">${esc(u.name)}</span><span class="dim">${fmtMoney(u.money,u.cur)}</span></button>`).join('')+`</div>`;
-    after=()=>{if(k.cur)sparkline('curGraph',k.cur.hist,k.color);};
   }
   return {html:h,after};
 }
@@ -4268,12 +4414,14 @@ function culturePanel(c,P){
     h+=`</div>`;
     const vs=[...G.villages.values()].filter(v=>v.alive&&v.culture===c.id);
     h+=`<div class="sec">SETTLEMENTS (${vs.length})</div><div class="list">`+vs.map(v=>`<button class="item" data-act="village" data-id="${v.id}"><span class="grow">${esc(v.name)}</span><span class="dim">${v.pop}</span></button>`).join('')+`</div>`;
+    h+=cultureStatsView(c);P.slow=true;
     h+=`<div class="sec">SAMPLE NAMES</div><div class="hint">${[0,1,0,1].map(s=>personName(c.lang,s)).join(', ')}</div>`;
   }
   return h;
 }
 function worldPanel(P){
-  const tab=P.tab||'countries';let h=`<div class="tabs">${['countries','economy','cultures','history','stats'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
+  let tab=P.tab||'countries';if(tab==='history')tab='chronicle';
+  let h=`<div class="tabs">${['countries','cultures','economy','rankings','chronicle','stats'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
   let after=null;
   if(tab==='countries'){
     const ks=[...G.countries.values()].sort((a,b)=>(b.alive-a.alive)||(b.pop-a.pop));
@@ -4295,28 +4443,14 @@ function worldPanel(P){
     if(tops.length)h+=`<div class="sec">LARGEST ECONOMIES</div><div class="list">`+tops.map(k=>`<button class="item" data-act="country" data-id="${k.id}" data-tab="economy"><i class="sw" style="background:${k.color}"></i><span class="grow">${esc(k.name)}</span><span class="dim">${Math.round(k.gdp)} gold/yr</span></button>`).join('')+`</div>`;
     let rich=null,rg=-1;for(const u of G.units)if(!u.dead&&u.sp==='human'){syncMoney(u);const g=goldOf(u);if(g>rg){rg=g;rich=u;}}
     if(rich)h+=`<div class="sec">RICHEST PERSON ALIVE</div><div class="list"><button class="item" data-act="person" data-id="${rich.id}"><img src="${portraitURL(rich)}" width="24" height="24" style="image-rendering:pixelated" alt=""><span class="grow">${esc(rich.name)}</span><span class="dim">${fmtMoney(rich.money,rich.cur)} (≈ ${Math.round(rg)} gold)</span></button></div>`;
-  }else if(tab==='history'){
-    const L=G.log.slice().reverse().slice(0,200);
-    if(!L.length)h+=`<p class="hint">History has not begun.</p>`;
-    h+=`<div class="list log">`+L.map((e,i)=>`<div class="item" ${e.x!==undefined?`data-act="goto" data-id="${e.x},${e.y}"`:''} style="${e.x===undefined?'cursor:default':''}"><span><span class="y">Y${e.year}</span>${esc(e.msg)}</span></div>`).join('')+`</div>`;
+  }else if(tab==='chronicle'){
+    P.slow=true;h+=chronView(P,null);
+  }else if(tab==='rankings'){
+    P.slow=true;h+=rankView(P);
   }else{
-    h+=`<div class="kv"><span>Year</span><span>${G.year}</span><span>Humans</span><span>${G.humans}</span><span>Animals</span><span>${G.animals}</span><span>Births</span><span>${fmt(G.births)}</span><span>Deaths</span><span>${fmt(G.deaths)}</span>`;
-    h+=`<span>Settlements</span><span>${[...G.villages.values()].filter(v=>v.alive).length}</span><span>Countries</span><span>${[...G.countries.values()].filter(k=>k.alive).length}</span></div>`;
-    h+=`<div class="sec">SPECIES</div><div>`+['human',...ANIMALS].map(s=>`<span class="tag">${SPECIES[s].name} ${G.sc[s]||0}</span>`).join(' ')+`</div>`;
-    h+=`<div class="sec">POPULATION</div><canvas id="graph" width="360" height="120"></canvas><div class="hint"><span style="color:#ffd23a">■</span> humans <span style="color:#6cc04a">■</span> animals</div>`;
-    after=drawGraph;
+    P.slow=true;h+=worldStatsView(P);
   }
   return{html:h,after};
-}
-function drawGraph(){
-  const c=$('graph');if(!c)return;const x=c.getContext('2d'),w=c.width,h=c.height;
-  x.fillStyle='#120f1c';x.fillRect(0,0,w,h);
-  const d=G.hist;if(d.length<2){x.fillStyle='#a99db9';x.font='16px VT323, monospace';x.fillText('Collecting data…',8,20);return;}
-  const mx=Math.max(10,...d.map(p=>Math.max(p.h,p.a)));
-  for(const [key,col] of [['a','#6cc04a'],['h','#ffd23a']]){
-    x.fillStyle=col;
-    for(let i=0;i<w;i++){const p=d[Math.floor(i/(w-1)*(d.length-1))];const y=h-2-Math.round(p[key]/mx*(h-6));x.fillRect(i,y,1,2);}
-  }
 }
 
 /* ---------------- toasts & modal ---------------- */
@@ -4334,7 +4468,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -4396,6 +4530,12 @@ function bindUI(){
       case 'country':{openPanel('country',+id,el.dataset.tab||null);const k=G.countries.get(+id);const v=k&&G.villages.get(k.capital);if(v&&v.alive)centerOn(v.x,v.y);break;}
       case 'culture':openPanel('culture',+id);break;
       case 'wars':setWorldWars(!WORLD_RULES.wars);renderPanel(true);break;
+      case 'cf':UI.panel.cf=id;UI.panel.lim=150;renderPanel(true);break;
+      case 'cord':UI.panel.ord=UI.panel.ord==='old'?'new':'old';UI.panel.lim=150;renderPanel(true);break;
+      case 'cmore':UI.panel.lim=(UI.panel.lim||150)+200;renderPanel(true);break;
+      case 'rk':UI.panel.rk=id;UI.panel.rm=null;renderPanel(true);break;
+      case 'rm':UI.panel.rm=id;renderPanel(true);break;
+      case 'cmp':UI.panel.cm=id;renderPanel(true);break;
       case 'vfree':case 'vrevolt':case 'vfound':{
         const v=G.villages.get(UI.panel.id);if(!v)break;
         const nk=act==='vfound'?foundCountryNow(v):secede(v,act==='vrevolt');
@@ -4415,6 +4555,7 @@ function bindUI(){
   });
   $('panelBody').addEventListener('input',e=>{
     const P=UI.panel;if(!P)return;
+    if(e.target.id==='chronQ'){P.q=e.target.value;P.lim=150;const box=$('chronList');if(box)box.innerHTML=chronList(P,P.kind==='country'?countryNames(G.countries.get(P.id)):null);return;}
     if(e.target.id==='kName'){const k=G.countries.get(P.id);const v=e.target.value.trim();if(k&&v){k.name=v;$('panelTitle').textContent=v;}}
     if(e.target.id==='curName'){const k=G.countries.get(P.id);const v=e.target.value.trim();if(k&&k.cur&&v){k.cur.name=v;k.cur.sym=v.slice(0,3);}}
     if(e.target.id==='vName'){const vv=G.villages.get(P.id);const v=e.target.value.trim();if(vv&&v){vv.name=v;$('panelTitle').textContent=v;}}
@@ -4430,7 +4571,7 @@ function bindUI(){
     if(o){(o.nameHist=o.nameHist||[]).push({name:orig,until:G.year,why:'renamed by the gods'});el.dataset.orig=now;}
   });
   $('panelBody').addEventListener('change',e=>{
-    const el=e.target,P=UI.panel;if(!P||el.tagName!=='SELECT')return;
+    const el=e.target,P=UI.panel;if(P&&el.dataset.act==='rdead'){P.rdead=el.checked;renderPanel(true);}if(!P||el.tagName!=='SELECT')return;
     const k=G.countries.get(P.id);if(!k||!k.alive)return;
     if(el.dataset.act==='stance'){k.stance=el.value;log(`The ${k.name} adopted a ${el.value==='auto'?'normal':el.value} war policy`,'info');}
     else if(el.dataset.act==='tax'){k.tax=+el.value;}
@@ -4624,6 +4765,7 @@ function applyWorld(s){
   G.fx=[];G.selected=null;G.follow=0;
   const tb=$('toasts');if(tb)tb.innerHTML='';
   if(!(G.rulers instanceof Set))G.rulers=new Set();
+  upgradeStats();
   if(s.lang)GENERIC_LANG=s.lang;
   if(s.rules)Object.assign(WORLD_RULES,s.rules);
   const bw=$('bWars');if(bw){bw.textContent=WORLD_RULES.wars?'Wars: On':'Wars: Off';bw.classList.toggle('on',WORLD_RULES.wars);}
@@ -4817,6 +4959,271 @@ function renderSaves(){
     SaveUI.confirm={slot:sl,act};renderSaves();
   };
   const f=$('importFile');if(f)f.onchange=()=>{importWorld(f.files&&f.files[0]);f.value='';};
+}
+
+/* ================= HOVERABLE LINE CHARTS =================
+   chartBox() returns the HTML for a chart and remembers its data; renderPanel() calls
+   mountCharts() after the panel is drawn. A crosshair snaps to the nearest year under the
+   pointer (or arrow keys when focused) and one tooltip lists every series at that year. */
+/* categorical order, validated for colour-blind separation on the dark panel surface */
+const VIZ=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
+const CH_BG='#120f1c',CH_GRID='#2a2340',CH_AXIS='#a99db9',CH_CROSS='#8a7aa8';
+const CHARTS=new Map();
+const CH_HOVER={id:'',x:null};
+
+function fmtNum(v){
+  if(v===null||v===undefined||!isFinite(v))return '—';
+  const a=Math.abs(v);
+  if(a>=1e9)return (v/1e9).toFixed(1)+'B';
+  if(a>=1e6)return (v/1e6).toFixed(a>=1e7?0:1)+'M';
+  if(a>=1e4)return Math.round(v/1e3)+'k';
+  if(a>=1e3)return (v/1e3).toFixed(1)+'k';
+  if(a<10&&Math.round(v)!==v)return v.toFixed(1);
+  return String(Math.round(v));
+}
+/* series from a recorded stats object: st.y are the years, st[key] the values */
+function stSeries(st,key,name,col){
+  const pts=[];if(!st||!st[key])return {name,col,pts};
+  for(let i=0;i<st.y.length;i++){const v=st[key][i];if(v!==null&&v!==undefined)pts.push([st.y[i],v]);}
+  return {name,col,pts};
+}
+function chartBox(id,title,spec){
+  spec.title=title;spec.h=spec.h||84;spec.fmt=spec.fmt||fmtNum;
+  CHARTS.set(id,spec);
+  const ser=spec.series,multi=ser.length>1;
+  const last=!multi&&ser[0]&&ser[0].pts.length?ser[0].pts[ser[0].pts.length-1][1]:null;
+  const legend=multi?`<div class="clegend">`+ser.map((s,i)=>`<span data-si="${i}" title="Highlight ${esc(s.name)}"><i style="background:${s.col}"></i>${esc(s.name)}</span>`).join('')+`</div>`:'';
+  return `<div class="chart"><div class="chead"><span>${esc(title)}</span>${last!==null?`<b>${esc(spec.fmt(last))}${spec.unit?' '+esc(spec.unit):''}</b>`:''}</div>`+
+    `<div class="cwrap"><canvas id="${id}" class="ccan" tabindex="0" role="img" aria-label="${esc(title)} over time. Hover or use the arrow keys to read values." style="height:${spec.h}px"></canvas><div class="ctip" hidden></div></div>${legend}</div>`;
+}
+function mountCharts(root){
+  for(const cv of root.querySelectorAll('canvas.ccan')){
+    const spec=CHARTS.get(cv.id);if(!spec)continue;
+    const xs=new Set();for(const s of spec.series)for(const p of s.pts)xs.add(p[0]);
+    spec.xs=[...xs].sort((a,b)=>a-b);
+    drawChart(cv,spec,CH_HOVER.id===cv.id?CH_HOVER.x:null);
+    const pick=x=>{const a=spec.xs;if(!a.length)return null;let lo=0,hi=a.length-1;while(lo<hi){const m=(lo+hi)>>1;if(a[m]<x)lo=m+1;else hi=m;}if(lo>0&&Math.abs(a[lo-1]-x)<Math.abs(a[lo]-x))lo--;return a[lo];};
+    const setX=x=>{CH_HOVER.id=cv.id;CH_HOVER.x=x;drawChart(cv,spec,x);};
+    const onPt=e=>{const L=spec.layout;if(!L)return;const r=cv.getBoundingClientRect();setX(pick(L.x0+(e.clientX-r.left-L.l)/L.w*(L.x1-L.x0)));};
+    cv.addEventListener('pointerdown',onPt);
+    cv.addEventListener('pointermove',e=>{const L=spec.layout;if(!L)return;const r=cv.getBoundingClientRect();const px=(e.clientX-r.left);setX(pick(L.x0+(px-L.l)/(L.w)*(L.x1-L.x0)));});
+    cv.addEventListener('pointerleave',e=>{if(e.pointerType==='touch')return; /* a tap keeps its reading on touch screens */
+      CH_HOVER.id='';CH_HOVER.x=null;drawChart(cv,spec,null);});
+    cv.addEventListener('focus',()=>{if(CH_HOVER.id!==cv.id&&spec.xs.length)setX(spec.xs[spec.xs.length-1]);});
+    cv.addEventListener('blur',()=>{CH_HOVER.id='';CH_HOVER.x=null;drawChart(cv,spec,null);});
+    /* hovering a legend name brings its line forward and fades the rest */
+    const box=cv.closest('.chart');
+    if(box)for(const sp of box.querySelectorAll('.clegend [data-si]')){
+      sp.addEventListener('pointerenter',()=>{spec.hl=+sp.dataset.si;drawChart(cv,spec,CH_HOVER.id===cv.id?CH_HOVER.x:null);});
+      sp.addEventListener('pointerleave',()=>{spec.hl=null;drawChart(cv,spec,CH_HOVER.id===cv.id?CH_HOVER.x:null);});
+    }
+    cv.addEventListener('keydown',e=>{
+      if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'&&e.key!=='Home'&&e.key!=='End')return;
+      e.preventDefault();e.stopPropagation();const a=spec.xs;if(!a.length)return;
+      let i=a.indexOf(CH_HOVER.id===cv.id?CH_HOVER.x:a[a.length-1]);if(i<0)i=a.length-1;
+      i=e.key==='Home'?0:e.key==='End'?a.length-1:clamp(i+(e.key==='ArrowLeft'?-1:1),0,a.length-1);setX(a[i]);
+    });
+  }
+}
+function niceMax(v){if(v<=0)return 1;const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e;}
+/* the value a series had at year x: the latest point at or before x, inside the series' own span */
+function valueAt(s,x){
+  const p=s.pts;if(!p.length||x<p[0][0]||x>p[p.length-1][0])return null;
+  let lo=0,hi=p.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(p[m][0]<=x)lo=m;else hi=m-1;}
+  return p[lo][1];
+}
+function drawChart(cv,spec,hx){
+  const dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1)),cw=Math.max(60,cv.clientWidth||300),ch=spec.h;
+  if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);}
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+  x.fillStyle=CH_BG;x.fillRect(0,0,cw,ch);
+  const tip=cv.parentNode.querySelector('.ctip');
+  const pts=spec.series.flatMap(s=>s.pts);
+  x.font='15px VT323, monospace';x.textBaseline='middle';
+  if(pts.length<2){x.fillStyle=CH_AXIS;x.fillText('Collecting data — check back in a few years',8,ch/2);spec.layout=null;if(tip)tip.hidden=true;return;}
+  let mn=Infinity,mx=-Infinity,x0=Infinity,x1=-Infinity;
+  for(const [px,py] of pts){if(py<mn)mn=py;if(py>mx)mx=py;if(px<x0)x0=px;if(px>x1)x1=px;}
+  if(x1===x0)x1=x0+1;
+  const ints=pts.every(p=>Number.isInteger(p[1]));
+  const lo=mn>=0?0:-niceMax(-mn);let hi=mx>0?niceMax(mx):(lo<0?0:1);
+  if(ints&&lo===0&&hi<=10)hi=Math.max(2,Math.ceil(mx/2)*2);
+  else if(ints&&lo===0&&hi%2)hi+=1; /* keep the middle gridline on a whole number */
+  const labs=[hi,(hi+lo)/2,lo].map(v=>spec.fmt(v));
+  const l=Math.ceil(Math.max(...labs.map(t=>x.measureText(t).width)))+8,r=8,t=7,b=17;
+  const w=cw-l-r,h=ch-t-b;
+  spec.layout={l,w,x0,x1};
+  const X=v=>l+(v-x0)/(x1-x0)*w,Y=v=>t+(hi-v)/(hi-lo)*h;
+  /* recessive grid and axis labels */
+  x.fillStyle=CH_GRID;
+  [hi,(hi+lo)/2,lo].forEach((v,i)=>{const yy=Math.round(Y(v))+.5;x.fillRect(l,yy-.5,w,1);x.fillStyle=CH_AXIS;x.textAlign='right';x.fillText(labs[i],l-5,yy);x.fillStyle=CH_GRID;});
+  x.fillStyle=CH_AXIS;x.textBaseline='alphabetic';
+  x.textAlign='left';x.fillText('Y'+x0,l,ch-3);x.textAlign='right';x.fillText('Y'+x1,l+w,ch-3);
+  if(x1-x0>=4){x.textAlign='center';const xm=Math.round((x0+x1)/2);x.fillText('Y'+xm,X(xm),ch-3);}
+  /* lines: 2px, joined round; a hovered legend name is not needed — the tooltip lists all */
+  x.lineWidth=2;x.lineJoin='round';x.lineCap='round';
+  const hl=spec.hl===null||spec.hl===undefined?-1:spec.hl;
+  const order=spec.series.map((s,i)=>i).filter(i=>i!==hl);if(hl>=0)order.push(hl);
+  for(const si of order){
+    const s=spec.series[si];if(!s.pts.length)continue;
+    x.globalAlpha=hl>=0&&si!==hl?.22:1;x.lineWidth=si===hl?3:2;
+    x.strokeStyle=s.col;x.beginPath();
+    s.pts.forEach(([px,py],i)=>{const a=X(px),bb=Y(py);if(i)x.lineTo(a,bb);else x.moveTo(a,bb);});
+    if(s.pts.length===1){x.arc(X(s.pts[0][0]),Y(s.pts[0][1]),2,0,7);}
+    x.stroke();
+  }
+  x.globalAlpha=1;x.lineWidth=2;
+  if(hx===null||hx===undefined||!tip){if(tip)tip.hidden=true;return;}
+  /* crosshair, markers with a surface ring, and one tooltip for every series */
+  const cx=Math.round(X(hx))+.5;
+  x.fillStyle=CH_CROSS;x.fillRect(cx-.5,t,1,h);
+  const rows=[];
+  for(const s of spec.series){const v=valueAt(s,hx);if(v===null)continue;rows.push([s,v]);
+    x.beginPath();x.arc(cx,Y(v),4.5,0,7);x.fillStyle=CH_BG;x.fill();x.beginPath();x.arc(cx,Y(v),3,0,7);x.fillStyle=s.col;x.fill();}
+  if(spec.series.length>2)rows.sort((a,b)=>b[1]-a[1]);
+  tip.textContent='';
+  const hd=document.createElement('div');hd.className='ty';hd.textContent='Year '+hx;tip.appendChild(hd);
+  for(const [s,v] of rows.slice(0,10)){
+    const row=document.createElement('div');row.className='tr';
+    const k=document.createElement('i');k.style.background=s.col;row.appendChild(k);
+    const bv=document.createElement('b');bv.textContent=spec.fmt(v)+(spec.unit?' '+spec.unit:'');row.appendChild(bv);
+    if(spec.series.length>1){const n=document.createElement('span');n.textContent=s.name;row.appendChild(n);}
+    tip.appendChild(row);
+  }
+  if(rows.length>10){const m=document.createElement('div');m.className='ty';m.textContent='+'+(rows.length-10)+' more';tip.appendChild(m);}
+  if(!rows.length){const m=document.createElement('div');m.className='ty';m.textContent='No data this year';tip.appendChild(m);}
+  tip.hidden=false;
+  const tw=tip.offsetWidth,th=tip.offsetHeight;
+  let left=cx+10;if(left+tw>cw-2)left=cx-10-tw;if(left<2)left=2;
+  tip.style.left=left+'px';tip.style.top=Math.max(0,Math.min(ch-th,t))+'px';
+}
+
+/* ================= CHRONICLE, RANKINGS & STATS VIEWS ================= */
+function lastStat(o,key){const s=o&&o.st;if(!s||!s[key])return 0;for(let i=s[key].length-1;i>=0;i--)if(s[key][i]!==null)return s[key][i];return 0;}
+
+/* ---------------- chronicle ---------------- */
+function chronFiltered(P,names){
+  const cat=P.cf||'all',q=(P.q||'').trim().toLowerCase();
+  let L=G.chron||[];
+  if(names){const ns=names.map(n=>n.toLowerCase());L=L.filter(e=>{const m=e.m.toLowerCase();return ns.some(n=>m.includes(n));});}
+  if(cat!=='all')L=L.filter(e=>e.c===cat);
+  if(q)L=L.filter(e=>e.m.toLowerCase().includes(q)||String(e.y)===q);
+  return L;
+}
+function chronList(P,names){
+  const L=chronFiltered(P,names),old=P.ord==='old',lim=P.lim||150;
+  if(!L.length)return `<p class="hint">${(G.chron||[]).length?'Nothing matches.':'The chronicle is still empty — history is about to begin.'}</p>`;
+  const show=old?L.slice(0,lim):L.slice(-lim).reverse();
+  let h='',cent=null;
+  for(const e of show){
+    const c=Math.floor(e.y/100);
+    if(c!==cent){cent=c;h+=`<div class="ccent">${c===0?'The first century':`Years ${c*100}–${c*100+99}`}</div>`;}
+    const go=e.x!==undefined?`data-act="goto" data-id="${e.x},${e.yy}"`:'';
+    h+=`<div class="item centry k-${e.c}" ${go} style="${go?'':'cursor:default'}"><span class="y">Y${e.y}</span><span class="grow">${esc(e.m)}</span></div>`;
+  }
+  if(L.length>show.length)h+=`<div class="btns"><button data-act="cmore">Show ${Math.min(200,L.length-show.length)} more (${L.length-show.length} left)</button></div>`;
+  return h;
+}
+function chronView(P,names){
+  const all=names?chronFiltered({cf:'all'},names):(G.chron||[]);
+  const cnt={all:all.length};for(const e of all)cnt[e.c]=(cnt[e.c]||0)+1;
+  let h=`<div class="chips">`+CHRON_CATS.filter(([id])=>id==='all'||cnt[id]).map(([id,l])=>`<button data-act="cf" data-id="${id}" class="${(P.cf||'all')===id?'on':''}">${l} <span class="dim">${cnt[id]||0}</span></button>`).join('')+`</div>`;
+  h+=`<div class="crow"><input type="search" id="chronQ" placeholder="Search names, places, years…" value="${esc(P.q||'')}" aria-label="Search the chronicle"><button data-act="cord">${P.ord==='old'?'Oldest first':'Newest first'}</button></div>`;
+  h+=`<div class="list log" id="chronList">${chronList(P,names)}</div>`;
+  return h;
+}
+
+/* ---------------- rankings ---------------- */
+function reignYears(){
+  const m=new Map();
+  for(const k of G.countries.values())for(const e of k.rulerHist||[])m.set(e.id,(m.get(e.id)||0)+((e.to===undefined?G.year:e.to)-e.from));
+  return m;
+}
+const RANKS={
+  countries:{label:'Countries',metrics:[
+    ['pop','Population',k=>k.pop,''],['gdp','Economy',k=>k.gdp||0,' gold/yr'],['tre','Treasury',k=>treasuryGold(k),' gold'],
+    ['wealth','Private wealth',k=>lastStat(k,'wealth'),' gold'],['land','Land',k=>lastStat(k,'land'),' tiles'],['vil','Settlements',k=>k.vcount||0,''],
+    ['army','Army',k=>lastStat(k,'army'),' soldiers'],['tech','Technology',k=>{const c=G.cultures.get(k.culture);return c?c.techs.size:0;},' techs'],
+    ['trade','Trade',k=>(k.exp||0)+(k.imp||0),' gold/yr'],['age','Age',k=>G.year-k.founded,' yrs']]},
+  cultures:{label:'Cultures',metrics:[
+    ['pop','Population',c=>c.pop,''],['tech','Technology',c=>c.techs.size,' techs'],['rate','Research',c=>(c.rate||0)*TPY,' pts/yr'],
+    ['vil','Settlements',c=>lastStat(c,'vil'),''],['ks','Countries',c=>lastStat(c,'ks'),''],['age','Age',c=>G.year-c.founded,' yrs']]},
+  people:{label:'People',metrics:[
+    ['wealth','Wealth',u=>{if(u.dead)return null;syncMoney(u);return goldOf(u);},' gold'],['age','Age',u=>u.dead?(u.deathAge||u.age):u.age,' yrs'],
+    ['kills','Kills',u=>u.kills||0,''],['kids','Children',u=>u.kids?u.kids.length:0,''],['reign','Reign',null,' yrs']]}
+};
+function rankView(P){
+  const kind=P.rk||'countries',def=RANKS[kind],mi=def.metrics.find(m=>m[0]===P.rm)||def.metrics[0];
+  let h=`<div class="chips">`+Object.entries(RANKS).map(([id,d])=>`<button data-act="rk" data-id="${id}" class="${kind===id?'on':''}">${d.label}</button>`).join('')+`</div>`;
+  h+=`<div class="chips small">`+def.metrics.map(m=>`<button data-act="rm" data-id="${m[0]}" class="${mi===m?'on':''}">${m[1]}</button>`).join('')+`</div>`;
+  let rows=[];
+  if(kind==='countries'){for(const k of G.countries.values())if(k.alive)rows.push({o:k,v:mi[2](k),act:'country',name:k.name,col:k.color});}
+  else if(kind==='cultures'){for(const c of G.cultures.values())if(c.alive)rows.push({o:c,v:mi[2](c),act:'culture',name:c.name,col:c.color});}
+  else{
+    const dead=!!P.rdead&&mi[0]!=='wealth',ry=mi[0]==='reign'?reignYears():null;
+    h+=`<label class="hint" style="display:block;margin:-2px 0 6px"><input type="checkbox" data-act="rdead" ${dead?'checked':''} ${mi[0]==='wealth'?'disabled':''}> Include the dead (all of history)</label>`;
+    const src=dead?G.people.values():G.units;
+    for(const u of src){if(u.sp!=='human'||(!dead&&u.dead))continue;const v=ry?(ry.get(u.id)||0):mi[2](u);if(v===null||!(v>0))continue;rows.push({o:u,v,act:'person',name:displayName(u),dead:u.dead});}
+  }
+  rows=rows.filter(r=>r.v!==null&&isFinite(r.v)).sort((a,b)=>b.v-a.v).slice(0,50);
+  if(!rows.length)return h+`<p class="hint">Nothing to rank yet.</p>`;
+  const top=Math.max(1e-9,rows[0].v);
+  h+=`<div class="list">`+rows.map((r,i)=>{
+    const sw=r.act==='person'?`<img src="${portraitURL(r.o)}" width="22" height="22" style="image-rendering:pixelated" alt="">`:`<i class="sw" style="background:${r.col}"></i>`;
+    return `<button class="item rrow${r.dead?' dead':''}" data-act="${r.act}" data-id="${r.o.id}"><span class="rn">${i+1}</span>${sw}<span class="grow"><span class="rname">${esc(r.name)}${r.dead?' †':''}</span><i class="rbar" style="width:${Math.max(2,r.v/top*100).toFixed(1)}%"></i></span><b>${esc(fmtNum(r.v))}<span class="dim">${mi[3]}</span></b></button>`;
+  }).join('')+`</div>`;
+  return h;
+}
+
+/* ---------------- stats & graphs ---------------- */
+const CMP_METRICS=[['pop','Population',''],['gdp','Economy',' gold/yr'],['tre','Treasury',' gold'],['wealth','Private wealth',' gold'],['land','Land',' tiles'],['army','Army',''],['tech','Technology',''],['vil','Settlements','']];
+function worldStatsView(P){
+  const s=G.wst&&G.wst.st;
+  let h=`<div class="kv"><span>Year</span><span>${G.year}</span><span>Humans</span><span>${G.humans}</span><span>Animals</span><span>${G.animals}</span><span>Births</span><span>${fmt(G.births)}</span><span>Deaths</span><span>${fmt(G.deaths)}</span>`;
+  h+=`<span>Settlements</span><span>${[...G.villages.values()].filter(v=>v.alive).length}</span><span>Countries</span><span>${[...G.countries.values()].filter(k=>k.alive).length}</span></div>`;
+  h+=`<div class="sec">SPECIES</div><div>`+['human',...ANIMALS].map(sp=>`<span class="tag">${SPECIES[sp].name} ${G.sc[sp]||0}</span>`).join(' ')+`</div>`;
+  h+=`<div class="sec">THE WORLD OVER TIME</div><p class="hint" style="margin:0 0 4px">Hover a graph (or focus it and use ← →) to read any year.</p>`;
+  h+=chartBox('gw-pop','Population',{series:[stSeries(s,'h','Humans',VIZ[0]),stSeries(s,'a','Animals',VIZ[1])],h:110});
+  h+=chartBox('gw-nat','Nations',{series:[stSeries(s,'vil','Settlements',VIZ[0]),stSeries(s,'cs','Cultures',VIZ[1]),stSeries(s,'ks','Countries',VIZ[2])],h:96});
+  h+=chartBox('gw-eco','World economy',{series:[stSeries(s,'gdp','Economy (GDP)',VIZ[0]),stSeries(s,'trade','Trade',VIZ[1])],unit:'gold/yr',h:96});
+  h+=chartBox('gw-war','Wars being fought',{series:[stSeries(s,'wars','Wars',VIZ[0])]});
+  const m=CMP_METRICS.find(x=>x[0]===P.cm)||CMP_METRICS[0];
+  h+=`<div class="sec">COMPARE COUNTRIES</div><div class="chips small">`+CMP_METRICS.map(x=>`<button data-act="cmp" data-id="${x[0]}" class="${x===m?'on':''}">${x[1]}</button>`).join('')+`</div>`;
+  const ks=[...G.countries.values()].filter(k=>k.alive&&k.st).sort((a,b)=>lastStat(b,m[0])-lastStat(a,m[0])).slice(0,8);
+  h+=chartBox('gw-cmp',m[1]+(ks.length===8?' — top 8 countries':''),{series:ks.map(k=>stSeries(k.st,m[0],k.name,k.color)),unit:m[2].trim(),h:150});
+  if(!ks.length)h+=`<p class="hint">No countries yet.</p>`;
+  return h;
+}
+function countryStatsView(k){
+  const s=k.st;
+  if(!s||s.y.length<2)return `<p class="hint">${k.alive?'Records start the year a country is founded — check back in a couple of years.':'No records were kept for this country.'}</p>`;
+  let h=`<p class="hint" style="margin:0 0 4px">Hover a graph (or focus it and use ← →) to read any year.</p>`;
+  h+=chartBox('gk-pop','Population',{series:[stSeries(s,'pop','Population',VIZ[0])],h:100});
+  h+=chartBox('gk-gdp','Economy (GDP)',{series:[stSeries(s,'gdp','GDP',VIZ[0])],unit:'gold/yr'});
+  h+=chartBox('gk-tre','Treasury',{series:[stSeries(s,'tre','Treasury',VIZ[0])],unit:'gold'});
+  h+=chartBox('gk-wl','Private wealth (all citizens)',{series:[stSeries(s,'wealth','Wealth',VIZ[0])],unit:'gold'});
+  h+=chartBox('gk-tr','Trade',{series:[stSeries(s,'exp','Exports',VIZ[0]),stSeries(s,'imp','Imports',VIZ[1])],unit:'gold/yr'});
+  h+=`<div class="sec">LAND & POWER</div><div class="cgrid">`;
+  h+=chartBox('gk-land','Land',{series:[stSeries(s,'land','Land',VIZ[0])],unit:'tiles',h:72});
+  h+=chartBox('gk-vil','Settlements',{series:[stSeries(s,'vil','Settlements',VIZ[0])],h:72});
+  h+=chartBox('gk-army','Army',{series:[stSeries(s,'army','Soldiers',VIZ[0])],h:72});
+  h+=chartBox('gk-tech','Technologies',{series:[stSeries(s,'tech','Techs',VIZ[0])],h:72});
+  h+=`</div><div class="sec">RESOURCES IN STORE</div><div class="cgrid">`;
+  for(const [key,name] of [['food','Food'],['wood','Wood'],['stone','Stone'],['ore','Iron'],['gold','Gold'],['silver','Silver']])
+    h+=chartBox('gk-'+key,name,{series:[stSeries(s,key,name,VIZ[0])],h:72});
+  h+=`</div>`;
+  return h;
+}
+function cultureStatsView(c){
+  const s=c.st;if(!s||s.y.length<2)return '';
+  let h=`<div class="sec">OVER TIME</div>`;
+  h+=chartBox('gc-pop','Population',{series:[stSeries(s,'pop','Population',VIZ[0])]});
+  h+=chartBox('gc-tech','Technologies known',{series:[stSeries(s,'tech','Techs',VIZ[0])]});
+  h+=`<div class="cgrid">`+chartBox('gc-vil','Settlements',{series:[stSeries(s,'vil','Settlements',VIZ[0])],h:72})+chartBox('gc-rate','Research',{series:[stSeries(s,'rate','Research',VIZ[0])],unit:'pts/yr',h:72})+`</div>`;
+  return h;
+}
+function currencyChart(k){
+  const H=k.cur.hist,pts=H.map((v,i)=>[G.year-H.length+1+i,v]);
+  return chartBox('gk-cur',k.cur.name+' value',{series:[{name:k.cur.name,col:VIZ[0],pts}],fmt:fmtRate,unit:'gold',h:72});
 }
 
 /* =====================================================================
