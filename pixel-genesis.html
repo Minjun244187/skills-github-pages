@@ -1458,12 +1458,12 @@ function findPath(s,g,budget,walkFn){
 const CELL=8;let gw=1,gh=1,cells=[],usedCells=[];
 function allocGrid(){gw=Math.ceil(W/CELL);gh=Math.ceil(H/CELL);cells=Array.from({length:gw*gh},()=>[]);usedCells=[];}
 /* only the cells filled last tick need emptying */
-function rebuildGrid(){
+function rebuildGrid(tick){
   for(let k=0;k<usedCells.length;k++)cells[usedCells[k]].length=0;
   usedCells.length=0;
   const us=G.units;
-  /* also remembers where every unit stood, for smooth drawing between ticks */
-  for(let k=0;k<us.length;k++){const u=us[k];u.ox=u.x;u.oy=u.y;if(u.dead)continue;const cx=clamp((u.x/CELL)|0,0,gw-1),cy=clamp((u.y/CELL)|0,0,gh-1),c=cy*gw+cx,a=cells[c];if(!a.length)usedCells.push(c);a.push(u);}
+  /* on a simulation tick it also remembers where every unit stood, for smooth drawing between ticks */
+  for(let k=0;k<us.length;k++){const u=us[k];if(tick){u.ox=u.x;u.oy=u.y;}if(u.dead)continue;const cx=clamp((u.x/CELL)|0,0,gw-1),cy=clamp((u.y/CELL)|0,0,gh-1),c=cy*gw+cx,a=cells[c];if(!a.length)usedCells.push(c);a.push(u);}
 }
 function nearest(x,y,r,pred){
   let best=null,bd=r*r;
@@ -5449,7 +5449,7 @@ function newWorld(o){
 }
 function simTick(){
   G.tick++;
-  rebuildGrid();
+  rebuildGrid(true);
   const us=G.units;
   for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)updateUnit(u);}
   let j=0;for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)us[j++]=u;}us.length=j;
