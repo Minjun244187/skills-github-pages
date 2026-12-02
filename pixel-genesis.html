@@ -67,6 +67,19 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .tag.war{background:#7a1f1a}.tag.truce{background:#2a5a7a}.tag.ally{background:#2a6a2a}
 .dead{opacity:.55}
 .btns{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+#hud{position:fixed;left:max(8px,var(--sal));bottom:calc(var(--tb,100px) + var(--sab) + 14px);z-index:4;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(640px,calc(100% - 200px));pointer-events:none}
+#hint{padding:3px 9px;font-size:17px}
+#hint b{font-weight:normal;color:var(--gold)}#hint .dim{color:var(--muted)}#hint .hv{color:#9ad8ff}
+#legend{padding:5px 8px;min-width:170px;max-width:240px;font-size:16px;pointer-events:auto}
+#legend .lgTitle{font-family:var(--px);font-size:8px;color:var(--gold);margin-bottom:4px;line-height:1.4}
+#legend .lgRow{display:flex;align-items:center;gap:6px;line-height:1.15}
+#legend .lgRow[data-lg]{cursor:pointer}#legend .lgRow[data-lg]:hover span{text-decoration:underline}
+#legend .lgRow i{width:10px;height:10px;border:1px solid #000;flex:none}
+#legend .lgRow span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#legend .lgRow b{font-weight:normal;color:var(--muted)}
+#legend .lgMore{color:var(--muted);font-size:15px}
+.nobrush #brushes,.nobrush .lbl{display:none}
+@media (max-width:700px){#hud{max-width:calc(100% - 16px)}#hint{font-size:15px}#legend{font-size:15px;min-width:0}}
 #bEras.alert{background:#7a5a10;box-shadow:inset 0 0 0 1px var(--gold),inset -2px -2px 0 rgba(0,0,0,.4);color:#fff6d8;animation:pulse 1.2s steps(2) infinite}
 @keyframes pulse{50%{background:#a07a18}}
 @media (prefers-reduced-motion:reduce){#bEras.alert{animation:none}}
@@ -209,7 +222,6 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
     <button id="bEras" title="Cultures waiting for your approval to enter a new era">Eras</button>
     <button id="bWars" class="on" title="Allow or forbid wars between countries">Wars: On</button>
     <button id="bSound" class="on" title="Turn sound effects on or off">Sound: On</button>
-    <button id="bBorders" class="on" title="Toggle territory borders">Borders</button>
     <button id="bNames" class="on" title="Toggle place names">Names</button>
     <button id="bSaves" title="Save, load, export or import worlds">Saves</button>
     <button id="bNew" title="Create a new world">New World</button>
@@ -232,6 +244,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
   </div>
   <div id="tools"></div>
 </footer>
+<div id="hud"><div id="legend" class="pbox" hidden></div><div id="hint" class="pbox" hidden></div></div>
 <div id="modal" hidden><div id="modalBox" class="pbox"></div></div>
 <script>
 'use strict';
@@ -1016,12 +1029,12 @@ function computeTerritory(){
 }
 function renderOverlay(){
   ovBuf.fill(0);
-  const info=new Map();
+  const info=new Map(),mode=typeof UI!=='undefined'?UI.viewMode:'countries',lg=new Map();
   for(const v of G.villages.values()){
     if(!v.alive)continue;
-    const k=v.country?G.countries.get(v.country):null;
-    const col=k&&k.alive?k.color:(G.cultures.get(v.culture)||{color:'#cccccc'}).color;
-    info.set(v.id,{key:k&&k.alive?'k'+k.id:'v'+v.id,fill:c32(col,k?52:30),edge:c32(col,235),rgb:hexRgb(col),tribe:!k});
+    const s=typeof regionStyle==='function'?regionStyle(v,mode==='none'?'countries':mode):null;if(!s)continue;
+    let L=lg.get(s.lg);if(!L){L={label:s.label,col:s.lgCol||s.col,n:0,act:s.act};lg.set(s.lg,L);}
+    info.set(v.id,{key:s.key,fill:c32(s.col,s.strong?52:30),edge:c32(s.col,235),rgb:hexRgb(s.col),tribe:!!s.dash,lg:L});
   }
   const stride=W*OT;
   const differs=(x,y,key)=>{if(x<0||y<0||x>=W||y>=H)return true;const o=owner[y*W+x];if(!o)return true;const f=info.get(o);return!f||f.key!==key;};
@@ -1029,6 +1042,7 @@ function renderOverlay(){
     const o=owner[i];
     if(!o){miniBuf[i]=miniBase[i];continue;}
     const f=info.get(o);if(!f){miniBuf[i]=miniBase[i];continue;}
+    f.lg.n++;
     const mb=miniBase[i],r=mb&255,g=(mb>>8)&255,b=(mb>>16)&255;
     miniBuf[i]=((255<<24)|(((b*.5+f.rgb[2]*.5)|0)<<16)|(((g*.5+f.rgb[1]*.5)|0)<<8)|((r*.5+f.rgb[0]*.5)|0))>>>0;
     const tx=i%W,ty=(i/W)|0,base=ty*OT*stride+tx*OT;
@@ -1041,6 +1055,7 @@ function renderOverlay(){
   }
   ovCtx.putImageData(ovImg,0,0);
   miniCtx.putImageData(miniImg,0,0);G.miniDirty=false;G.ovDirty=false;
+  if(typeof UI!=='undefined'){UI.legend=[...lg.values()].filter(r=>r.n).sort((a,b)=>b.n-a.n);if(typeof renderLegend==='function')renderLegend();}
 }
 
 /* ---------------- ambient world growth ---------------- */
@@ -3469,6 +3484,31 @@ function secede(v,revolt){
   G.ovDirty=true;G.territoryDirty=true;
   return nk;
 }
+/* a town changes hands peacefully */
+function cedeVillage(v,k){
+  if(!v||!v.alive||!k||!k.alive||v.country===k.id)return false;
+  const old=v.country?G.countries.get(v.country):null;
+  for(const m of v.members){m.soldier=false;m.job='idle';m.warTarget=0;if(m.task&&(m.task.type==='march'||m.task.type==='siege'||m.task.type==='fight'||m.task.type==='join'))endTask(m);}
+  v.country=k.id;v.captureT=0;v.unreach={};
+  log(old&&old.alive?`The ${old.name} ceded ${v.name} to the ${k.name}`:`${v.name} joined the ${k.name}`,'capture',v.x,v.y);
+  if(old&&old.alive){
+    const left=[...G.villages.values()].some(o=>o.alive&&o.country===old.id);
+    if(!left)fallCountry(old,k);else if(old.capital===v.id)relocateCapital(old);
+  }
+  G.ovDirty=true;G.territoryDirty=true;
+  return true;
+}
+function makeAlliance(a,b){
+  if(!a||!b||a===b||!a.alive||!b.alive||a.wars.has(b.id)||a.allies.has(b.id))return false;
+  a.allies.add(b.id);b.allies.add(a.id);
+  const r=Math.max(a.rel.get(b.id)||0,65);a.rel.set(b.id,r);b.rel.set(a.id,r);
+  log(`The ${a.name} and the ${b.name} formed an alliance`,'alliance');return true;
+}
+function setCapital(v){
+  const k=v&&v.alive&&v.country?G.countries.get(v.country):null;
+  if(!k||!k.alive||k.capital===v.id)return false;
+  k.capital=v.id;log(`The ${k.name} moved its capital to ${v.name}`,'country',v.x,v.y);G.ovDirty=true;return true;
+}
 function foundCountryNow(v){
   if(!v||!v.alive||v.country||!v.pop)return null;
   rebelLeader(v);
@@ -3557,6 +3597,7 @@ function yearly(){
   G.hist.push({y:G.year,h:G.humans,a:G.animals});
   if(G.hist.length>600)G.hist.shift();
   recordStats();
+  G.ovDirty=true; /* peoples and cultures shift slowly: refresh the map views once a year */
 }
 
 /* =====================================================================
@@ -3959,6 +4000,7 @@ const ZOOMS=[.5,1,2,3,4,5,6,8,10];
 /* z = current (animated) zoom in device pixels per world pixel, zi = target zoom level */
 const cam={x:0,y:0,z:1,zi:1,anchor:null,vx:0,vy:0};
 const viewOpts={borders:true,names:true};
+/* borders follow the map view chosen in the Map tools */
 let lastOv=0,lastMini=0;
 const hover={x:-1,y:-1,in:false};
 const K=T/8; // effect scale relative to the original 8 px art
@@ -4174,6 +4216,7 @@ function render(){
     else if(sel.kind==='village'){const v=G.villages.get(sel.id);if(v&&v.alive){ctx.strokeStyle='rgba(255,225,74,.9)';ctx.lineWidth=Math.max(1,DPR)/z;ctx.setLineDash([6,6]);ctx.beginPath();ctx.arc(v.x*T+T/2,v.y*T+T/2,(v.radius+.5)*T,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}}
   }
   drawFx(ctx);
+  drawPick(ctx);
   // brush outline
   if(hover.in&&UI.tool&&BRUSH_TOOLS.has(UI.tool)){
     const r=UI.tool==='meteor'?Math.max(3,UI.brush+2):UI.brush;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=Math.max(1,DPR)/z;
@@ -4384,7 +4427,8 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
    UI: toolbar, tools, inspector panels, input
    ===================================================================== */
 const $=id=>document.getElementById(id);
-const UI={tool:'inspect',cat:'powers',brush:2,speed:1,prevSpeed:1,panel:null,painting:false,lastSpawn:0,lastTile:-1,lastApply:0};
+const UI={tool:'inspect',cat:'powers',brush:2,speed:1,prevSpeed:1,panel:null,painting:false,lastSpawn:0,lastTile:-1,lastApply:0,viewMode:'countries',pick:null,hoverName:'',legend:[]};
+try{const m=localStorage.getItem('pixel-genesis-view');if(['countries','villages','heritage','cultures','none'].includes(m))UI.viewMode=m;}catch(e){}
 const SPEEDS=[0,.5,1,2,4,8,16];
 const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
 const TOOL_DEFS={
@@ -4411,6 +4455,7 @@ function buildToolbar(){
   for(let d=1;d<=4;d++)toolIcons['dep'+d]=depositIcon(d);
   for(const k of ['raise','lower','forest','axe','inspect','lightning','meteor','bless','rain','fire','plague'])toolIcons[k]=rowIcon(k);
   for(const a of ANIMALS)toolIcons[a]=animalIcon(a);
+  for(const id of [...Object.keys(NATION_TOOLS),...VIEW_TOOLS.map(v=>v[0])])toolIcons[id]=nationIcon(id);
   for(const h of HERITAGE_IDS){toolIcons['h_'+h]=humanIcon(h);TOOL_HINT['h_'+h]=`${HERITAGE[h].name} people — ${HERITAGE[h].perkText}. They join a culture or found their own.`;TOOL_SOUND['h_'+h]='pop';}
   const cats=$('cats');cats.innerHTML='';
   for(const c in TOOL_DEFS){const b=document.createElement('button');b.textContent=CAT_NAMES[c];b.dataset.cat=c;b.setAttribute('role','tab');b.onclick=()=>{UI.cat=c;renderTools();};cats.appendChild(b);}
@@ -4423,12 +4468,20 @@ function buildToolbar(){
 function renderTools(){
   for(const b of $('cats').children)b.classList.toggle('on',b.dataset.cat===UI.cat);
   for(const b of $('brushes').children)b.classList.toggle('on',+b.dataset.r===UI.brush);
+  /* brush sizes only matter to brush tools */
+  $('brushes').parentNode.classList.toggle('nobrush',!BRUSH_TOOLS.has(UI.tool));
   const tl=$('tools');tl.innerHTML='';
   for(const [id,name] of TOOL_DEFS[UI.cat]){
-    const b=document.createElement('button');b.className='tool'+(UI.tool===id?' on':'');b.title=TOOL_HINT[id]||name;
+    const on=id.startsWith('v_')?UI.viewMode===id.slice(2):UI.tool===id;
+    const b=document.createElement('button');b.className='tool'+(on?' on':'');b.title=TOOL_HINT[id]||name;
     const c=makeCanvas(16,16);c.getContext('2d').drawImage(toolIcons[id],0,0);
     b.appendChild(c);const s=document.createElement('span');s.textContent=name;b.appendChild(s);
-    b.onclick=()=>{UI.tool=id;renderTools();};
+    b.onclick=()=>{
+      UI.pick=null;UI.hoverName='';
+      if(id.startsWith('v_')){setViewMode(id.slice(2));if(!NATION_TOOLS[UI.tool])UI.tool='inspect';}
+      else UI.tool=id;
+      renderTools();updateHint();
+    };
     tl.appendChild(b);
   }
 }
@@ -4715,9 +4768,12 @@ function villagePanel(v){
   h+=`<div class="sec">ARMORY</div><div class="hint">${[...aw,...aa].join(', ')||'Empty'}</div>`;
   h+=`<div class="sec">RESIDENTS</div><div class="list">`+v.members.slice().sort((a,b)=>b.age-a.age).slice(0,40).map(m=>`<button class="item" data-act="person" data-id="${m.id}"><img src="${portraitURL(m)}" width="24" height="24" style="image-rendering:pixelated" alt=""><span class="grow">${esc(m.name)}</span><span class="dim">${esc(titleOf(m))}</span></button>`).join('')+(v.members.length>40?`<div class="hint">+${v.members.length-40} more</div>`:'')+`</div>`;
   h+=`<div class="btns"><button data-act="goto" data-id="${v.x},${v.y}">Go to</button>`;
-  if(canSecede(v))h+=`<button data-act="vfree" title="Peacefully release this settlement as its own country">Grant independence</button><button data-act="vrevolt" title="Start an uprising: it breaks away and goes to war with the ${esc(k.name)}; nearby towns may join">Start a revolt</button>`;
-  else if(!k&&v.pop)h+=`<button data-act="vfound" title="Turn this tribe into a country right away">Found a country</button>`;
-  return h+`</div>`;
+  h+=`</div>`;
+  /* hand the town to another country */
+  const others=[...G.countries.values()].filter(o=>o.alive&&o.id!==v.country).sort((a,b)=>a.name.localeCompare(b.name));
+  if(others.length&&v.pop)h+=`<div class="sec">CEDE TOWN</div><div class="crow"><select id="cedeTo" aria-label="Country to cede ${esc(v.name)} to"><option value="">Choose a country…</option>${others.map(o=>`<option value="${o.id}"${UI.panel&&UI.panel.cedeTo===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select><button data-act="vcede">Cede</button></div>`;
+  h+=`<p class="hint">Independence, revolts, founding a nation and more are in the <b>Nations</b> tools.</p>`;
+  return h;
 }
 function countryNames(k){if(!k)return [];const n=[k.name];for(const e of k.nameHist||[])if(e.name&&!n.includes(e.name))n.push(e.name);return n;}
 function sparkline(id,data,col){
@@ -4772,17 +4828,12 @@ function countryPanel(k,P){
       const rel=Math.round(k.rel.get(o.id)||0),war=k.wars.has(o.id),tr=(k.truce.get(o.id)||0)>G.year,al=k.allies.has(o.id);
       const st=war?`<span class="tag war">AT WAR</span>`:o.overlord===k.id?`<span class="tag truce">OUR TRIBUTARY</span>`:k.overlord===o.id?`<span class="tag truce">OVERLORD</span>`:tr?`<span class="tag truce">TRUCE ${k.truce.get(o.id)-G.year}y</span>`:al?`<span class="tag ally">ALLIED</span>`:`<span class="tag">${relLabel(rel)}</span>`;
       const col=rel>=20?'#6cc04a':rel>-20?'#c8c070':'#e0524a';
-      const opts=[['','Act…']];
-      if(war)opts.push(['peace','Make peace']);else opts.push(['war','Declare war']);
-      if(o.overlord===k.id)opts.push(['release','Release tributary'],['annex','Annex fully']);
-      else if(k.overlord===o.id)opts.push(['free','Break free'],['annexed','Be annexed by them']);
-      else opts.push(['vassal','Make them our tributary'],['serve','Become their tributary'],['annex','Conquer and annex']);
       const p=k.partners&&k.partners.get(o.id);
       h+=`<div class="item" style="cursor:default;flex-wrap:wrap"><i class="sw" style="background:${o.color}"></i><span class="grow">${lnk('country',o.id,o.name)}</span>${st}<span class="dim" style="min-width:34px;text-align:right;color:${col}">${rel>0?'+':''}${rel}</span>`+
-        `<select data-act="dipl" data-id="${o.id}" aria-label="Action toward ${esc(o.name)}" style="font-size:16px;padding:0 2px;width:84px">${opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>`+
+
         (p&&(p.exp||p.imp)?`<span class="dim" style="flex-basis:100%;font-size:15px;padding-left:20px">trade: exports ${Math.round(p.exp)} · imports ${Math.round(p.imp)} gold/yr</span>`:'')+`</div>`;
     }
-    h+=`</div><p class="hint">Relations drift with culture, borders, trade and temperament. A clear winner may take land or tribute when a war ends; losing the capital can end a country.</p>`;
+    h+=`</div><p class="hint">To declare war, make peace, ally, take tribute, annex or free a country, open the <b>Nations</b> tools and click countries on the map. Relations drift with culture, borders, trade and temperament.</p>`;
   }else{
     const cz=citizensOf(k);let tot=0;for(const u of cz){syncMoney(u);tot+=goldOf(u);}
     const rich=cz.slice().sort((a,b)=>goldOf(b)-goldOf(a)).slice(0,5);
@@ -4937,7 +4988,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -5001,7 +5052,8 @@ function bindUI(){
   addEventListener('pointerup',()=>{UI.panelDown=false;});addEventListener('pointercancel',()=>{UI.panelDown=false;});
   $('pFollow').onclick=()=>{const P=UI.panel;if(!P)return;G.follow=G.follow===P.id?0:P.id;renderPanel(true);};
   $('bWorld').onclick=()=>{if(UI.panel&&UI.panel.kind==='world')closePanel();else openPanel('world',0);};
-  $('bBorders').onclick=e=>{viewOpts.borders=!viewOpts.borders;e.currentTarget.classList.toggle('on',viewOpts.borders);};
+  viewOpts.borders=UI.viewMode!=='none';updateHint();
+  $('legend').addEventListener('click',e=>{const r=e.target.closest('[data-lg]');if(!r)return;openPanel(r.dataset.lg,+r.dataset.id);});
   $('bNames').onclick=e=>{viewOpts.names=!viewOpts.names;e.currentTarget.classList.toggle('on',viewOpts.names);};
   $('bWars').onclick=()=>setWorldWars(!WORLD_RULES.wars);
   $('bSound').onclick=()=>setSound(!AUDIO.on);setSound(AUDIO.on);
@@ -5027,6 +5079,12 @@ function bindUI(){
       case 'cmp':UI.panel.cm=id;renderPanel(true);break;
       case 'approveEra':approveEra(G.cultures.get(+id));updateStats();renderPanel(true);break;
       case 'wmore':UI.panel.wlim=(UI.panel.wlim||25)+25;renderPanel(true);break;
+      case 'vcede':{
+        const v=G.villages.get(UI.panel.id),sel=$('cedeTo'),k=G.countries.get(+(sel&&sel.value)||UI.panel.cedeTo||0);
+        if(!k){toast({msg:'Choose a country to cede the town to.'});break;}
+        if(v&&cedeVillage(v,k)){UI.panel.cedeTo=0;sfx('fanfare');renderPanel(true);}
+        break;
+      }
       case 'vfree':case 'vrevolt':case 'vfound':{
         const v=G.villages.get(UI.panel.id);if(!v)break;
         const nk=act==='vfound'?foundCountryNow(v):secede(v,act==='vrevolt');
@@ -5062,7 +5120,8 @@ function bindUI(){
     if(o){(o.nameHist=o.nameHist||[]).push({name:orig,until:G.year,why:'renamed by the gods'});el.dataset.orig=now;}
   });
   $('panelBody').addEventListener('change',e=>{
-    const el=e.target,P=UI.panel;if(P&&el.dataset.act==='rdead'){P.rdead=el.checked;renderPanel(true);}if(!P||el.tagName!=='SELECT')return;
+    const el=e.target,P=UI.panel;if(P&&el.dataset.act==='rdead'){P.rdead=el.checked;renderPanel(true);}
+    if(P&&el.id==='cedeTo')P.cedeTo=+el.value||0;if(!P||el.tagName!=='SELECT')return;
     const k=G.countries.get(P.id);if(!k||!k.alive)return;
     if(el.dataset.act==='stance'){k.stance=el.value;log(`The ${k.name} adopted a ${el.value==='auto'?'normal':el.value} war policy`,'info');}
     else if(el.dataset.act==='tax'){k.tax=+el.value;}
@@ -5097,13 +5156,15 @@ function bindUI(){
       const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2,z:cam.zi};pan=null;return;
     }
     cam.vx=cam.vy=0;
+    if(e.button===2)cancelPick();
     if(e.button===1||e.button===2){finishZoom();pan={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,lx:e.clientX,ly:e.clientY,lt:performance.now(),vx:0,vy:0};return;}
     const t=screenToTile(e.clientX,e.clientY);
-    if(UI.tool==='inspect'){downInfo={x:e.clientX,y:e.clientY,t};pan={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,soft:true,lx:e.clientX,ly:e.clientY,lt:performance.now(),vx:0,vy:0};return;}
+    if(UI.tool==='inspect'||NATION_TOOLS[UI.tool]){downInfo={x:e.clientX,y:e.clientY,t};pan={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,soft:true,lx:e.clientX,ly:e.clientY,lt:performance.now(),vx:0,vy:0};return;}
     UI.painting=true;UI.lastTile=t.y*W+t.x;applyTool(t.x,t.y,true);
   });
   view.addEventListener('pointermove',e=>{
     const t=screenToTile(e.clientX,e.clientY);hover.x=t.x;hover.y=t.y;hover.in=true;
+    if(NATION_TOOLS[UI.tool])hoverNation(t.x,t.y);
     if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch&&ptrs.size===2){
       const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
@@ -5122,6 +5183,7 @@ function bindUI(){
   const up=e=>{
     ptrs.delete(e.pointerId);
     if(downInfo&&UI.tool==='inspect'){const t=downInfo.t;inspectAt(t.fx,t.fy);}
+    else if(downInfo&&NATION_TOOLS[UI.tool]){const t=downInfo.t;nationClick(t.x,t.y);}
     if(pan&&pan.moved&&performance.now()-pan.lt<80){cam.vx=-pan.vx*16*DPR/cam.z;cam.vy=-pan.vy*16*DPR/cam.z;}
     downInfo=null;if(ptrs.size<2)pinch=null;if(!ptrs.size){pan=null;UI.painting=false;}
   };
@@ -5137,7 +5199,7 @@ function bindUI(){
     if(k>='1'&&k<='6'){setSpeed(SPEEDS[+k]);return;}
     if(k==='+'||k==='='){setZoom(cam.zi+1);return;}
     if(k==='-'||k==='_'){setZoom(cam.zi-1);return;}
-    if(k==='escape'){closePanel();return;}
+    if(k==='escape'){if(UI.pick)cancelPick();else closePanel();return;}
     if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);if(k.startsWith('arrow'))e.preventDefault();}
   });
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -5786,6 +5848,200 @@ function warsView(P,k){
   h+=past.length?past.slice(0,lim).map(w=>warCard(w,sol)).join(''):`<p class="hint">None yet.</p>`;
   if(past.length>lim)h+=`<div class="btns"><button data-act="wmore">Show older wars (${past.length-lim} more)</button></div>`;
   return h;
+}
+
+/* =====================================================================
+   NATIONS & MAP TOOLS
+   Map views colour every settlement's land by what dominates it (country, settlement,
+   heritage or culture). Nation tools replace the diplomacy menus: pick a tool, then click
+   the countries or towns on the map.
+   ===================================================================== */
+const HERITAGE_COL={european:'#338ced',persian:'#e76624',jewish:'#9887ef',japanese:'#eb6263',chinese:'#d28e05',
+  indian:'#e24d8b',arab:'#00a888',african:'#0aac23',mesoamerican:'#a8703a',polynesian:'#5ac8e8'};
+const VIEW_TITLE={countries:'Countries',villages:'Settlements',heritage:'Heritage — the largest people in each settlement',cultures:'Cultures',none:''};
+function hslHex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
+  return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');}
+function villageColor(v){return hslHex((v.id*137.508)%360,55,52);}
+function dominantHeritage(v){
+  const n={};let best=null,bn=0;
+  for(const m of v.members){if(m.dead||!m.eth)continue;n[m.eth]=(n[m.eth]||0)+1;if(n[m.eth]>bn){bn=n[m.eth];best=m.eth;}}
+  if(!best){const c=G.cultures.get(v.culture);best=c&&c.eth||null;}
+  return best;
+}
+/* how one settlement's land is drawn in the current view: its region key, colour and legend entry */
+function regionStyle(v,mode){
+  switch(mode){
+    case 'villages':return {key:'v'+v.id,col:villageColor(v),strong:true,lg:'v'+v.id,label:v.name,act:['village',v.id]};
+    case 'heritage':{const h=dominantHeritage(v);return h?{key:'h'+h,col:HERITAGE_COL[h],strong:true,lg:'h'+h,label:HERITAGE[h].name}:{key:'h?',col:'#9a9a9a',strong:true,lg:'h?',label:'Unknown heritage'};}
+    case 'cultures':{const c=G.cultures.get(v.culture);return c?{key:'c'+c.id,col:c.color,strong:true,lg:'c'+c.id,label:c.name,act:['culture',c.id]}:null;}
+    default:{
+      const k=v.country?G.countries.get(v.country):null;
+      if(k&&k.alive)return {key:'k'+k.id,col:k.color,strong:true,lg:'k'+k.id,label:k.name,act:['country',k.id]};
+      const c=G.cultures.get(v.culture);
+      return {key:'v'+v.id,col:c?c.color:'#cccccc',strong:false,dash:true,lg:'tribe',label:'Independent tribes',lgCol:'#9a9a9a'};
+    }
+  }
+}
+function setViewMode(m){
+  UI.viewMode=m;viewOpts.borders=m!=='none';
+  try{localStorage.setItem('pixel-genesis-view',m);}catch(e){}
+  if(G.villages)renderOverlay();
+  renderLegend();
+}
+function renderLegend(){
+  const el=$('legend');if(!el)return;
+  const m=UI.viewMode;
+  if(m==='none'||!UI.legend||!UI.legend.length){el.hidden=true;return;}
+  const rows=UI.legend,tot=rows.reduce((a,r)=>a+r.n,0)||1,max=window.innerWidth<700?5:9;
+  let h=`<div class="lgTitle">${esc(VIEW_TITLE[m]||'')}</div>`;
+  h+=rows.slice(0,max).map(r=>`<div class="lgRow"${r.act?` data-lg="${r.act[0]}" data-id="${r.act[1]}"`:''}><i style="background:${r.col}"></i><span>${esc(r.label)}</span><b>${Math.round(r.n/tot*100)}%</b></div>`).join('');
+  if(rows.length>max)h+=`<div class="lgMore">+${rows.length-max} more</div>`;
+  if(el.innerHTML!==h)el.innerHTML=h;el.hidden=false;
+}
+
+/* ---------------- nation tools ---------------- */
+/* two-step tools pick a first country or town, then the second */
+const NATION_TOOLS={
+  n_war:   {name:'Declare War',steps:['Click the country that declares war','Click the country it attacks'],pick:['k','k']},
+  n_peace: {name:'Make Peace',steps:['Click a country at war','Click its enemy to sign a truce'],pick:['k','k']},
+  n_ally:  {name:'Alliance',steps:['Click the first country','Click the country it allies with'],pick:['k','k']},
+  n_vassal:{name:'Tributary',steps:['Click the overlord','Click the country that becomes its tributary'],pick:['k','k']},
+  n_free:  {name:'Free',steps:['Click a tributary country to set it free'],pick:['k']},
+  n_annex: {name:'Annex',steps:['Click the country that annexes','Click the country it swallows'],pick:['k','k']},
+  n_cede:  {name:'Cede Town',steps:['Click the town to hand over','Click the country that receives it'],pick:['v','k']},
+  n_indep: {name:'Independence',steps:['Click a town to make it an independent country'],pick:['v']},
+  n_revolt:{name:'Revolt',steps:['Click a town to start an uprising'],pick:['v']},
+  n_found: {name:'Found Nation',steps:['Click a tribe to turn it into a country'],pick:['v']},
+  n_capital:{name:'Capital',steps:['Click a town to make it its country\'s capital'],pick:['v']},
+};
+const VIEW_TOOLS=[['v_countries','Countries'],['v_villages','Settlements'],['v_heritage','Heritage'],['v_cultures','Cultures'],['v_none','Plain']];
+/* the two new toolbar tabs */
+TOOL_DEFS.nations=Object.keys(NATION_TOOLS).map(id=>[id,NATION_TOOLS[id].name]);
+TOOL_DEFS.map=VIEW_TOOLS;
+CAT_NAMES.nations='Nations';CAT_NAMES.map='Map';
+for(const id in NATION_TOOLS)TOOL_HINT[id]=NATION_TOOLS[id].steps.join(', then ').toLowerCase().replace(/^./,c=>c.toUpperCase());
+Object.assign(TOOL_HINT,{v_countries:'Colour the map by country',v_villages:'Colour each settlement\'s land',v_heritage:'Colour the map by the largest people in each settlement',v_cultures:'Colour the map by culture',v_none:'Hide borders'});
+function townAt(tx,ty){
+  if(tx<0||ty<0||tx>=W||ty>=H)return null;
+  const i=ty*W+tx,b=G.buildings.get(bldAt[i]);
+  const v=G.villages.get(b?b.v:owner[i]);return v&&v.alive?v:null;
+}
+function countryAt(tx,ty){const v=townAt(tx,ty);const k=v&&v.country?G.countries.get(v.country):null;return k&&k.alive?k:null;}
+function toolHint(){
+  const t=UI.tool,N=NATION_TOOLS[t];
+  if(N){const s=UI.pick?1:0;let h=`<b>${N.name}</b> — ${N.steps[s]}`;
+    if(UI.pick){const o=UI.pick.kind==='k'?G.countries.get(UI.pick.id):G.villages.get(UI.pick.id);if(o)h+=` <span class="dim">(chosen: ${esc(o.name)} — Esc, right-click or tap the tool again to cancel)</span>`;}
+    if(UI.hoverName)h+=` <span class="hv">▸ ${esc(UI.hoverName)}</span>`;return h;}
+  if(t==='inspect')return `<b>Inspect</b> — click anyone or any town. Drag to move the map.`;
+  const name=(Object.values(TOOL_DEFS).flat().find(d=>d[0]===t)||[])[1];
+  return name?`<b>${esc(name)}</b> — ${esc(TOOL_HINT[t]||'Click or drag on the map')}`:'';
+}
+function updateHint(){const el=$('hint');if(!el)return;const h=toolHint();if(el.innerHTML!==h)el.innerHTML=h;el.hidden=!h;}
+function hoverNation(tx,ty){
+  const N=NATION_TOOLS[UI.tool];let name='';
+  if(N){const need=N.pick[UI.pick?1:0];const o=need==='k'?countryAt(tx,ty):townAt(tx,ty);name=o?o.name:'';}
+  if(name!==UI.hoverName){UI.hoverName=name;updateHint();}
+}
+function cancelPick(){if(UI.pick){UI.pick=null;updateHint();}}
+function nationNote(msg){toast({msg});sfx('bang');}
+function nationClick(tx,ty){
+  const t=UI.tool,N=NATION_TOOLS[t];if(!N)return;
+  const step=UI.pick?1:0,need=N.pick[step];
+  const o=need==='k'?countryAt(tx,ty):townAt(tx,ty);
+  if(!o){nationNote(need==='k'?'Click inside a country\'s land.':'Click on a town or its land.');return;}
+  if(step===0&&N.pick.length===2){
+    UI.pick={kind:need,id:o.id};sfx('click');updateHint();return;
+  }
+  const a=UI.pick?(UI.pick.kind==='k'?G.countries.get(UI.pick.id):G.villages.get(UI.pick.id)):null;
+  UI.pick=null;
+  if(N.pick.length===2&&(!a||!a.alive)){nationNote('The first choice no longer exists — start again.');updateHint();return;}
+  const ok=doNationAction(t,a,o);
+  if(ok)sfx(t==='n_war'||t==='n_revolt'?'war':t==='n_peace'||t==='n_ally'?'peace':'fanfare');
+  updateHint();
+  if(ok&&UI.panel)renderPanel(true);
+}
+function doNationAction(t,a,b){
+  const same=(x,y)=>x&&y&&x.id===y.id;
+  switch(t){
+    case 'n_war':
+      if(same(a,b))return nationNote('A country cannot fight itself.'),false;
+      if(a.wars.has(b.id))return nationNote(`They are already at war.`),false;
+      a.truce.delete(b.id);b.truce.delete(a.id);declareWar(a,b,'Declared by the will of the gods');return true;
+    case 'n_peace':
+      if(same(a,b)||!a.wars.has(b.id))return nationNote(`The ${a.name} and the ${b.name} are not at war.`),false;
+      makeTruce(a,b);return true;
+    case 'n_ally':
+      if(same(a,b))return nationNote('Pick two different countries.'),false;
+      if(a.wars.has(b.id))return nationNote('Make peace before they can ally.'),false;
+      if(a.allies.has(b.id))return nationNote('They are already allies.'),false;
+      return makeAlliance(a,b);
+    case 'n_vassal':
+      if(same(a,b))return nationNote('Pick two different countries.'),false;
+      if(b.overlord===a.id)return nationNote(`The ${b.name} is already their tributary.`),false;
+      makeTributary(b,a,'became');return true;
+    case 'n_free':
+      if(!b.overlord)return nationNote(`The ${b.name} is not a tributary.`),false;
+      releaseTributary(b);G.ovDirty=true;return true;
+    case 'n_annex':
+      if(same(a,b))return nationNote('Pick two different countries.'),false;
+      annexCountry(b,a,'annexed');return true;
+    case 'n_cede':
+      if(a.country===b.id)return nationNote(`${a.name} already belongs to the ${b.name}.`),false;
+      return cedeVillage(a,b);
+    case 'n_indep':
+      if(!b.country)return nationNote(`${b.name} is already free — use Found Nation to make it a country.`),false;
+      if(!canSecede(b))return nationNote(`${b.name} is its country's only town.`),false;
+      return !!secede(b,false);
+    case 'n_revolt':
+      if(!b.country)return nationNote(`${b.name} belongs to no country.`),false;
+      if(!canSecede(b))return nationNote(`${b.name} is its country's only town.`),false;
+      return !!secede(b,true);
+    case 'n_found':
+      if(b.country)return nationNote(`${b.name} already belongs to the ${G.countries.get(b.country).name}.`),false;
+      if(!b.pop)return nationNote(`Nobody lives in ${b.name}.`),false;
+      return !!foundCountryNow(b);
+    case 'n_capital':
+      if(!b.country)return nationNote(`${b.name} belongs to no country.`),false;
+      if(G.countries.get(b.country).capital===b.id)return nationNote(`${b.name} is already the capital.`),false;
+      return setCapital(b);
+  }
+  return false;
+}
+/* the country or town picked first is outlined until the second click */
+function drawPick(ctx){
+  const P=UI.pick;if(!P)return;
+  const vs=P.kind==='k'?[...G.villages.values()].filter(v=>v.alive&&v.country===P.id):[G.villages.get(P.id)].filter(Boolean);
+  const ph=(G.frame>>3)&1;
+  ctx.strokeStyle=ph?'rgba(255,225,74,.95)':'rgba(255,255,255,.9)';ctx.lineWidth=Math.max(2,2*DPR)/cam.z;ctx.setLineDash([8/cam.z,5/cam.z]);
+  for(const v of vs){ctx.beginPath();ctx.arc(v.x*T+T/2,v.y*T+T/2,(v.radius+.5)*T,0,Math.PI*2);ctx.stroke();}
+  ctx.setLineDash([]);
+}
+
+/* ---------------- icons for the new tools ---------------- */
+function nationIcon(id){
+  return iconCanvas(x=>{
+    const r=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(a,b,w,h);};
+    const flag=(px,py,c)=>{r(px,py,1,9,'#5a4a3a');r(px+1,py,5,4,c);r(px+1,py+3,5,1,sh(c,.7));};
+    switch(id){
+      case 'n_war':for(let k=0;k<10;k++){r(3+k,3+k,1,1,'#d8dce2');r(12-k,3+k,1,1,'#d8dce2');}r(2,12,3,1,'#c9a040');r(11,12,3,1,'#c9a040');r(3,13,1,2,'#6a4220');r(12,13,1,2,'#6a4220');break;
+      case 'n_peace':flag(4,3,'#f4f4f0');r(3,12,8,1,'#7a5a3a');break;
+      case 'n_ally':r(2,7,5,3,'#e6b48a');r(9,7,5,3,'#9c6642');r(6,7,4,3,'#c98d5e');r(1,6,2,5,'#3277b8');r(13,6,2,5,'#d94848');break;
+      case 'n_vassal':r(3,4,10,4,'#ffd23a');r(3,2,2,2,'#ffd23a');r(7,1,2,3,'#ffd23a');r(11,2,2,2,'#ffd23a');r(7,5,2,2,'#e03a4a');r(5,10,6,4,'#c9a040');r(6,11,4,2,'#ffe14a');break;
+      case 'n_free':r(2,5,5,5,'#9aa2ac');r(3,6,3,3,'#3a3a40');r(9,7,5,5,'#9aa2ac');r(10,8,3,3,'#3a3a40');r(7,4,1,2,'#ffe14a');r(8,11,1,2,'#ffe14a');break;
+      case 'n_annex':flag(5,2,'#d94848');r(2,11,12,3,'#5a8a3a');r(2,11,12,1,'#7ab04a');break;
+      case 'n_cede':flag(1,3,'#3277b8');flag(10,3,'#d94848');r(6,8,4,1,'#ffffff');r(8,7,1,3,'#ffffff');r(9,8,1,1,'#ffffff');break;
+      case 'n_indep':flag(5,2,'#4ab04a');r(11,2,1,1,'#ffe14a');r(12,4,1,1,'#ffe14a');r(3,12,10,1,'#7a5a3a');break;
+      case 'n_revolt':r(7,6,2,9,'#6a4220');r(6,3,4,4,'#ff7a1a');r(7,1,2,3,'#ffb02a');r(7,4,2,2,'#ffe86a');break;
+      case 'n_found':flag(5,2,'#9b4fd9');r(7,3,2,2,'#ffe14a');r(3,12,10,1,'#7a5a3a');break;
+      case 'n_capital':{const pts=[[7,1],[8,1],[7,2],[8,2],[6,3],[9,3],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5],[9,5],[10,5],[11,5],[12,5],[13,5],[14,5]];r(6,3,4,9,'#ffd23a');r(3,6,10,3,'#ffd23a');r(4,9,3,3,'#ffd23a');r(9,9,3,3,'#ffd23a');for(const [a,b] of pts)r(a,b,1,1,'#ffd23a');r(7,6,2,2,'#fff27a');break;}
+      case 'v_countries':r(1,1,7,7,'#3277b8');r(8,1,7,7,'#d94848');r(1,8,7,7,'#e8b430');r(8,8,7,7,'#4ab04a');r(7,1,1,14,'#111');r(1,7,14,1,'#111');break;
+      case 'v_villages':r(0,0,16,16,'#5a8a3a');for(const [a,b,c] of [[2,3,'#c8a070'],[9,2,'#a8482c'],[5,9,'#a8482c']]){r(a,b+2,5,4,'#e4d8bc');r(a,b,5,2,c);r(a+2,b+4,1,2,'#3a2614');}break;
+      case 'v_heritage':for(const [a,c,s] of [[1,'#3277b8','#f6d2ad'],[6,'#d94848','#c98d5e'],[11,'#4ab04a','#6c4429']]){r(a,3,4,4,s);r(a,1,4,2,'#2a1d14');r(a,8,4,6,c);}break;
+      case 'v_cultures':r(3,2,10,12,'#e8dcc0');r(3,2,10,1,'#b89a6a');r(3,13,10,1,'#b89a6a');for(let y=4;y<12;y+=2)r(5,y,6,1,'#7a5a3a');r(2,2,1,12,'#9a7a4a');break;
+      case 'v_none':r(0,0,16,16,'#3277b8');r(0,7,16,9,'#5a8a3a');r(4,4,8,4,'#8a8a8a');r(6,2,4,2,'#e8e8e8');r(0,13,16,3,'#3d8f35');break;
+    }
+    x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(.5,.5,15,15);
+  });
 }
 
 /* =====================================================================
