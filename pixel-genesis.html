@@ -67,6 +67,11 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .tag.war{background:#7a1f1a}.tag.truce{background:#2a5a7a}.tag.ally{background:#2a6a2a}
 .dead{opacity:.55}
 .btns{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+#bEras.alert{background:#7a5a10;box-shadow:inset 0 0 0 1px var(--gold),inset -2px -2px 0 rgba(0,0,0,.4);color:#fff6d8;animation:pulse 1.2s steps(2) infinite}
+@keyframes pulse{50%{background:#a07a18}}
+@media (prefers-reduced-motion:reduce){#bEras.alert{animation:none}}
+.eraBox{background:#3a2e12;border:2px solid #000;box-shadow:inset 0 0 0 1px var(--gold);padding:5px 8px;margin:0 0 8px}
+.toast.era{box-shadow:inset 0 0 0 2px #e0b840,4px 4px 0 rgba(0,0,0,.5)}
 .slots{display:flex;flex-direction:column;gap:5px;margin-top:8px}
 .slot{display:flex;align-items:center;gap:8px;padding:5px 7px;box-shadow:none}
 .sthumb{width:58px;height:40px;object-fit:cover;image-rendering:pixelated;border:2px solid #000;background:#120f1c;flex:none}
@@ -201,6 +206,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
   <div class="grp" id="speeds" role="group" aria-label="Simulation speed"></div>
   <div class="grp">
     <button id="bWorld" title="Countries, cultures, history and stats">World</button>
+    <button id="bEras" title="Cultures waiting for your approval to enter a new era">Eras</button>
     <button id="bWars" class="on" title="Allow or forbid wars between countries">Wars: On</button>
     <button id="bSound" class="on" title="Turn sound effects on or off">Sound: On</button>
     <button id="bBorders" class="on" title="Toggle territory borders">Borders</button>
@@ -284,8 +290,8 @@ function mutateLang(L){
 }
 function word(L,syl){let s='';for(let i=0;i<syl;i++){if(i>0||chance(.75))s+=pick(L.c);s+=pick(L.v);}if(L.fin&&chance(.5))s+=pick(L.f);return s;}
 function makeName(fn,maxLen){for(let k=0;k<20;k++){const s=fn();if(s.length>=3&&s.length<=maxLen)return cap1(s);}return cap1((fn()+'xxx').slice(0,maxLen));}
-function personName(L,sex){return makeName(()=>word(L,randi(1,2))+(chance(.6)?pick(sex?L.mal:L.fem):''),9);}
-function surname(L){return makeName(()=>word(L,2)+(chance(.3)?pick(L.f):''),10);}
+function personName(L,sex){const H=L.h&&HERITAGE[L.h];if(H&&chance(.6))return pick(sex?H.names.m:H.names.f);return makeName(()=>word(L,randi(1,2))+(chance(.6)?pick(sex?L.mal:L.fem):''),9);}
+function surname(L){const H=L.h&&HERITAGE[L.h];if(H&&H.names.last.length&&chance(.6))return pick(H.names.last);return makeName(()=>word(L,2)+(chance(.3)?pick(L.f):''),10);}
 function placeName(L){return makeName(()=>word(L,randi(1,2))+pick(L.place),12);}
 function cultureName(L){return makeName(()=>word(L,2)+pick(['i','an','ar','ese','ic','ari','en','u','ish','']),10);}
 let GENERIC_LANG=makeLang();
@@ -518,6 +524,7 @@ function techCost(t){
   const e=eraOf(t.depth);return t.cost*ERA_BUDGET[e]/ERA_BASE[e];
 }
 const ERAS=[[0,'Stone Age'],[2,'Neolithic'],[4,'Bronze Age'],[6,'Classical Era'],[8,'Medieval Era'],[10,'Renaissance'],[11,'Industrial Age'],[13,'Modern Age'],[15,'Atomic Age'],[17,'Information Age'],[20,'Space Age'],[24,'Future Age']];
+function eraIdx(depth){let n=0;for(let i=0;i<ERAS.length;i++)if(depth>=ERAS[i][0])n=i;return n;}
 function eraOf(depth){let n=ERAS[0][1];for(const [d,name] of ERAS)if(depth>=d)n=name;return n;}
 const FX_LABEL={food:'food',forage:'foraging',farm:'farm yield',fish:'fishing',wood:'wood',stone:'stone',ore:'ore',hide:'hides',research:'research',
   build:'build speed',craft:'crafting',speed:'walking speed',colony:'settling',stock:'storage',cap:'housing',birth:'births',social:'friendship',heal:'healing',
@@ -525,16 +532,24 @@ const FX_LABEL={food:'food',forage:'foraging',farm:'farm yield',fish:'fishing',w
 function fxText(fx){return Object.entries(fx).map(([k,v])=>{const sign=v<0?'−':'+';const a=Math.abs(v);
   if(k==='life')return `${sign}${a} yrs ${FX_LABEL[k]}`;if(k==='dmg'||k==='def'||k==='hp'||k==='tower'||k==='relations')return `${sign}${a} ${FX_LABEL[k]}`;
   return `${sign}${Math.round(a*100)}% ${FX_LABEL[k]}`;}).join(', ');}
-function recomputeBonus(c){const B={};for(const id of c.techs){const t=TECH[id];if(!t)continue;for(const k in t.fx)B[k]=(B[k]||0)+t.fx[k];}c.bonus=B;}
+function recomputeBonus(c){const B={};for(const id of c.techs){const t=TECH[id];if(!t)continue;for(const k in t.fx)B[k]=(B[k]||0)+t.fx[k];}
+  const H=c.eth&&HERITAGE[c.eth];if(H)for(const k in H.perk)B[k]=(B[k]||0)+H.perk[k];
+  c.bonus=B;}
 const NO_BONUS={};
 function bonusOf(cid){const c=cid?G.cultures.get(cid):null;return c&&c.bonus?c.bonus:NO_BONUS;}
 
-const WEAPONS=[{name:'Fists',dmg:0},{name:'Stone Spear',dmg:3},{name:'Bronze Sword',dmg:5},{name:'Iron Sword',dmg:7},{name:'Steel Sword',dmg:9},{name:'Musket',dmg:12,range:3.5},{name:'Rifle',dmg:15,range:4.5},{name:'Machine Gun',dmg:20,range:5},{name:'Laser Rifle',dmg:28,range:6},{name:'Plasma Rifle',dmg:36,range:6}];
+/* the order is the quality ladder: people always swap up to a later entry */
+const WEAPONS=[{name:'Fists',dmg:0,kind:'none'},{name:'Stone Spear',dmg:3,kind:'spear'},{name:'Bow',dmg:4,range:3.2,kind:'bow'},
+  {name:'Bronze Sword',dmg:5,kind:'blade',blade:'#d89a4a'},{name:'Iron Sword',dmg:7,kind:'blade',blade:'#b8c0c8'},{name:'Crossbow',dmg:8,range:3.6,kind:'crossbow'},
+  {name:'Steel Sword',dmg:9,kind:'blade',blade:'#eef4ff'},{name:'Musket',dmg:12,range:3.5,kind:'musket'},{name:'Rifle',dmg:15,range:4.5,kind:'rifle'},
+  {name:'Machine Gun',dmg:20,range:5,kind:'mg'},{name:'Laser Rifle',dmg:28,range:6,kind:'laser'},{name:'Plasma Rifle',dmg:36,range:6,kind:'plasma'}];
+/* saves made before the bow and crossbow existed: old weapon number -> new */
+const WEAPON_V1=[0,1,3,4,6,7,8,9,10,11];
 const rangeOf=u=>WEAPONS[u.weapon].range||.9;
 const ARMORS=[{name:'None',def:0},{name:'Leather',def:1},{name:'Bronze Mail',def:2.2},{name:'Iron Armor',def:3.4},{name:'Steel Plate',def:4.6},{name:'Kevlar Vest',def:6.5},{name:'Power Armor',def:9}];
-const W_COST=[null,{wood:1,stone:1},{wood:1,ore:2},{wood:1,ore:3},{ore:4},{wood:2,ore:4},{wood:2,ore:5},{ore:6},{ore:7},{ore:8}];
+const W_COST=[null,{wood:1,stone:1},{wood:2},{wood:1,ore:2},{wood:1,ore:3},{wood:2,ore:2},{ore:4},{wood:2,ore:4},{wood:2,ore:5},{ore:6},{ore:7},{ore:8}];
 const A_COST=[null,{hide:2},{ore:3},{ore:4},{ore:5},{ore:6},{ore:8}];
-const W_PRICE=[0,3,8,12,16,22,30,45,70,100],A_PRICE=[0,4,10,14,20,35,60];
+const W_PRICE=[0,3,5,8,12,14,16,22,30,45,70,100],A_PRICE=[0,4,10,14,20,35,60];
 
 /* ---------------- buildings ---------------- */
 const BUILD={
@@ -559,8 +574,17 @@ const BUILD={
   bank:    {name:'Bank',     cost:{wood:20,stone:40},  time:220,tech:'banking'},
   hospital:{name:'Hospital', cost:{wood:30,stone:50},  time:260,tech:'sanitation'},
   spaceport:{name:'Spaceport',cost:{stone:120,ore:60},time:500,tech:'spaceflight'},
+  townhouse:{name:'Townhouse',cost:{wood:10,stone:20},time:180,cap:12,tech:'construction'},
+  apartment:{name:'Apartment Block',cost:{wood:10,stone:40,ore:10},time:260,cap:24,tech:'industry'},
+  skyscraper:{name:'Skyscraper',cost:{stone:60,ore:40},time:400,cap:48,tech:'electricity'},
+  manor:   {name:'Manor',    cost:{wood:25,stone:35},  time:240,cap:10,tech:'feudalism'},
+  palace:  {name:'Palace',   cost:{wood:40,stone:120}, time:450,cap:14,tech:'monarchy'},
+  plantation:{name:'Plantation',cost:{wood:10},        time:80, tech:'trade'},
+  statue:  {name:'Statue',   cost:{stone:40,ore:10},   time:160,tech:'philosophy'},
 };
-const HOUSING=['house','hut','tent'];
+/* homes, best first: towns build the best one their technology allows and can afford */
+const HOUSING=['skyscraper','apartment','townhouse','house','hut','tent'];
+const HOUSE_RANK={tent:0,hut:1,house:2,townhouse:3,apartment:4,skyscraper:5};
 const LEVEL_NAMES=['Camp','Village','Town','City'];
 const GOV_TYPES=[
   {t:'Kingdom',m:'King',f:'Queen'},{t:'Empire',m:'Emperor',f:'Empress'},{t:'Chiefdom',m:'Chief',f:'Chieftess'},
@@ -586,13 +610,13 @@ function roman(n){const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],
 function freshState(){
   return {tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
     countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1},warLog:[],
-    sc:{},alpha:1,rails:[],chron:[],wst:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0};
+    sc:{},alpha:1,rails:[],chron:[],wst:{},herLang:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0};
 }
 const G=freshState();
 function resetState(){Object.assign(G,freshState());}
 resetState();
 
-const LOUD_KINDS=new Set(['war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath']);
+const LOUD_KINDS=new Set(['era','war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath']);
 function log(msg,kind,x,y){
   const e={year:G.year,msg,kind:kind||'info',x,y};
   G.log.push(e);
@@ -600,6 +624,101 @@ function log(msg,kind,x,y){
   if(typeof chronicle==='function')chronicle(e);
   if(LOUD_KINDS.has(e.kind)&&typeof toast==='function')toast(e);
   if(typeof eventSound==='function')eventSound(e.kind);
+}
+
+/* =====================================================================
+   HERITAGE: the peoples a god can place in the world. Each brings its own names,
+   clothing, architecture and two strengths drawn from celebrated achievements of
+   its history. Every heritage gets strengths of about the same total weight.
+   ===================================================================== */
+const HERITAGE={
+  european:{name:'European',skin:[0,1],hair:[0,1,2,3,4,5],
+    perk:{build:.15,stone:.1},perkText:'Cathedral and castle builders: faster building, more stone',
+    wear:'tunic',accent:'#e8e0c8',accent2:'#6a4a2a',
+    arch:{tentKind:'a',wall:'#e4d8bc',trim:'#5a3a22',roof:'#a8482c',roofKind:'gable',hut:'thatch',tent:'#d8c8a0'},
+    lang:{c:['b','d','f','g','h','k','l','m','n','r','s','t','v','w','br','st','th'],v:['a','e','i','o','u','ei','au'],f:['n','r','l','s','rt','nd'],fem:['a','ine','elle','ia'],mal:['o','ert','an','ric'],place:['burg','ford','ton','ville','heim','stad','mouth','dorf']},
+    names:{m:['Henry','William','Hugo','Lukas','Matteo','Pierre','Erik','Johann','Luca','Thomas','Arthur','Felix','Oskar','Leon','Marco'],
+      f:['Emma','Sophie','Clara','Isabel','Anna','Marie','Elena','Ingrid','Lucia','Greta','Alice','Charlotte','Freya','Rosa','Hanna'],
+      last:['Miller','Bauer','Rossi','Dubois','Larsen','Fischer','Moreau','Novak','Weber','Bianchi','Hansen','Martin','Schmidt','Costa','Walsh']}},
+  persian:{name:'Persian',skin:[1,2],hair:[0,1,5],
+    perk:{speed:.1,farm:.15},perkText:'Royal Road messengers and qanat-watered gardens: faster travel, richer farms',
+    wear:'coat',accent:'#c8a040',accent2:'#7a2a3a',
+    arch:{tentKind:'bedouin',wall:'#d8b884',trim:'#8a6038',roof:'#2a9aa0',roofKind:'dome',hut:'mud',tent:'#3a3430'},
+    lang:{c:['b','d','f','g','h','j','k','kh','m','n','p','r','s','sh','t','z','v'],v:['a','e','i','o','aa','ou'],f:['n','r','d','sh','z','b'],fem:['eh','in','a','ar'],mal:['an','ush','ad','ar'],place:['abad','shahr','stan','gerd','kand','dasht']},
+    names:{m:['Kourosh','Dariush','Arash','Babak','Farhad','Kaveh','Rostam','Bijan','Siavash','Kamran','Navid','Omid'],
+      f:['Shirin','Parisa','Laleh','Roya','Mina','Nasrin','Azadeh','Yasaman','Leila','Soraya','Golnar','Taraneh'],
+      last:['Ahmadi','Tehrani','Shirazi','Karimi','Rostami','Farahani','Kazemi','Mehrabi','Esfahani','Rahimi','Nouri','Sadeghi']}},
+  jewish:{name:'Jewish',skin:[0,2],hair:[0,1,5],
+    perk:{heal:.3,social:.25},perkText:'Strong community life: friendships form faster and the sick are well cared for',
+    wear:'robe',accent:'#f0ece0',accent2:'#2f5aa8',
+    arch:{tentKind:'bedouin',wall:'#e8dcbc',trim:'#a89468',roof:'#d6c8a0',roofKind:'flat',hut:'mud',tent:'#c8b48a'},
+    lang:{c:['b','d','g','h','k','l','m','n','r','s','sh','t','v','y','z','ts'],v:['a','e','i','o','ai'],f:['l','m','n','r','v','h'],fem:['a','ah','it','el'],mal:['el','on','ai','am'],place:['el','on','ot','im','ah','iya']},
+    names:{m:['David','Avraham','Yosef','Moshe','Eitan','Ariel','Noam','Yonatan','Shmuel','Ezra','Levi','Asher'],
+      f:['Sarah','Rivka','Leah','Rachel','Miriam','Esther','Hannah','Tamar','Naomi','Yael','Shira','Dina'],
+      last:['Cohen','Levi','Mizrahi','Peretz','Friedman','Katz','Shapiro','Ben-David','Rosen','Adler','Biton','Klein']}},
+  japanese:{name:'Japanese',skin:[0,1],hair:[5,0],
+    perk:{craft:.25,def:.5},perkText:'Master swordsmiths and steadfast defenders: faster smithing, tougher soldiers',
+    wear:'kimono',accent:'#d8b040',accent2:'#c83a3a',
+    arch:{tentKind:'a',post:'#3a2414',wall:'#5a3a24',trim:'#f0e8d8',roof:'#3a3e48',roofKind:'curved',hut:'thatchSteep',tent:'#d8ccb0'},
+    lang:{c:['k','s','t','n','h','m','y','r','w','g','z','d','b','sh','ch','ts'],v:['a','i','u','e','o'],f:['n'],fem:['ko','mi','ka','na','e'],mal:['ro','ta','to','shi','ki'],place:['mura','machi','yama','saki','kawa','shima','hama']},
+    names:{m:['Haruto','Takeshi','Kenji','Hiroshi','Daiki','Ren','Sora','Yuto','Kaito','Akira','Taro','Shin'],
+      f:['Yui','Sakura','Hana','Aiko','Yuki','Mei','Rin','Emi','Naomi','Akane','Kaori','Haruka'],
+      last:['Sato','Suzuki','Takahashi','Tanaka','Watanabe','Ito','Yamamoto','Nakamura','Kobayashi','Kato','Yoshida','Mori']}},
+  chinese:{name:'Chinese',skin:[0,1],hair:[5,0],
+    perk:{farm:.15,research:.06},perkText:'Rice terraces and the four great inventions: richer farms, faster research',
+    wear:'hanfu',accent:'#d8b040',accent2:'#2f7a5a',
+    arch:{tentKind:'a',post:'#b8322a',wall:'#8a8e94',trim:'#e8d8b0',roof:'#2f4a44',roofKind:'curved',hut:'thatch',tent:'#c8b890'},
+    lang:{c:['b','ch','d','f','g','h','j','l','m','n','q','s','sh','t','x','y','zh','w'],v:['a','ai','an','ang','ao','e','i','ian','ing','o','ong','u','uan'],f:[],fem:['mei','lan','xiu'],mal:['wei','jun','long'],place:['zhou','an','ling','shan','cheng','kou','jing']},
+    names:{m:['Wei','Ming','Jian','Hao','Lei','Jun','Tao','Bo','Chen','Long','Yong','Zhi'],
+      f:['Mei','Lan','Xiu','Hua','Li','Fang','Yan','Jing','Ying','Lian','Qing','Hui'],
+      last:['Wang','Li','Zhang','Liu','Chen','Yang','Huang','Zhao','Wu','Zhou','Xu','Sun']}},
+  indian:{name:'Indian',skin:[2,3],hair:[0,5],
+    perk:{research:.06,food:.1},perkText:'Mathematicians of zero and river-valley farmers: faster research, more food',
+    wear:'kurta',accent:'#e07a2a',accent2:'#f0ece0',
+    arch:{tentKind:'a',wall:'#d8906c',trim:'#f0e6d0',roof:'#f0ece0',roofKind:'domes',hut:'thatch',tent:'#d8b890'},
+    lang:{c:['b','bh','ch','d','dh','g','h','j','k','kh','l','m','n','p','r','s','sh','t','v','y'],v:['a','aa','i','ee','u','e','o'],f:['n','r','m','sh','l'],fem:['a','i','ika','ita'],mal:['an','esh','ar','it'],place:['pur','abad','nagar','garh','kot','ganj']},
+    names:{m:['Arjun','Rohan','Vikram','Rahul','Aditya','Ravi','Sanjay','Kiran','Anil','Dev','Nikhil','Raj'],
+      f:['Priya','Ananya','Lakshmi','Meera','Kavya','Sita','Divya','Anjali','Riya','Pooja','Nisha','Radha'],
+      last:['Sharma','Patel','Singh','Gupta','Reddy','Iyer','Nair','Kumar','Rao','Mehta','Das','Joshi']}},
+  arab:{name:'Arab',skin:[1,2],hair:[0,5],
+    perk:{speed:.1,research:.06},perkText:'Astronomers of the Golden Age and desert caravans: faster research and travel',
+    wear:'thobe',accent:'#f2efe6',accent2:'#b8323a',
+    arch:{tentKind:'bedouin',wall:'#ece6d8',trim:'#b89a6a',roof:'#e0c060',roofKind:'dome',hut:'mud',tent:'#3a3430'},
+    lang:{c:['b','d','f','h','j','k','kh','l','m','n','q','r','s','sh','t','z','gh'],v:['a','i','u','aa','ee','oo'],f:['m','n','r','d','l','b'],fem:['a','ah','iya','een'],mal:['id','ir','an','im'],place:['iya','ra','dar','qasr','abad','iyyah']},
+    names:{m:['Omar','Ali','Hassan','Khalid','Yusuf','Tariq','Karim','Samir','Ibrahim','Faisal','Zaid','Nabil'],
+      f:['Fatima','Layla','Aisha','Noor','Yasmin','Zainab','Amira','Hala','Salma','Rania','Mariam','Huda'],
+      last:['Al-Masri','Haddad','Mansour','Khalil','Nasser','Saleh','Hamdan','Aziz','Darwish','Qasim','Farouk','Rahman']}},
+  african:{name:'African',skin:[3,4],hair:[5,0],
+    perk:{ore:.2,wealth:.1},perkText:'Early iron smelters and the great trading empires of Mali: more iron, higher income',
+    wear:'kente',accent:'#e8b830',accent2:'#2f8a3a',
+    arch:{tentKind:'dome',wall:'#a8683a',trim:'#6a3a1a',roof:'#c8a050',roofKind:'sahel',hut:'round',tent:'#b8944a'},
+    lang:{c:['b','d','f','g','k','kw','l','m','mb','n','nd','ng','s','t','w','y','z','j'],v:['a','e','i','o','u'],f:[],fem:['a','e','ia','ka'],mal:['o','u','ade','ba'],place:['bo','kro','dougou','ni','wa','ga','ma']},
+    names:{m:['Kwame','Kofi','Chidi','Tunde','Amadou','Jabari','Sekou','Obi','Kayode','Mandla','Baraka','Juma'],
+      f:['Amara','Nia','Adaeze','Zuri','Ayo','Fatou','Imani','Ama','Folake','Thandi','Wanjiru','Abena'],
+      last:['Mensah','Okafor','Diallo','Adeyemi','Keita','Mwangi','Traore','Nkosi','Boateng','Abubakar','Kamara','Osei']}},
+  mesoamerican:{name:'Mesoamerican',skin:[2,3],hair:[5,0],
+    perk:{farm:.15,build:.1},perkText:'Chinampa farmers and pyramid builders: richer farms, faster building',
+    wear:'tilma',accent:'#2fa860',accent2:'#c83a2a',
+    arch:{tentKind:'a',wall:'#e6d6b4',trim:'#b03a2a',roof:'#c8b48a',roofKind:'stepped',hut:'thatchSteep',tent:'#c8a868'},
+    lang:{c:['ch','c','m','n','p','t','tl','tz','x','y','k','qu','hu','ts'],v:['a','e','i','o'],f:['tl','n','c','l'],fem:['li','tl','el'],mal:['tl','oc','ac','an'],place:['tlan','co','pan','tepec','apan']},
+    names:{m:['Cuauhtli','Ocelotl','Tenoch','Coatl','Yaotl','Mazatl','Chimalli','Tochtli','Balam','Kukul','Itzam','Ahau'],
+      f:['Citlali','Xochitl','Itzel','Nayeli','Yaretzi','Metztli','Quetzalli','Ameyali','Izel','Tonalli','Sacnite','Ixchel'],
+      last:[]}},
+  polynesian:{name:'Polynesian',skin:[2,3],hair:[5,0,1],
+    perk:{fish:.3,colony:.2},perkText:'Wayfinders who settled the far Pacific: more fish, faster settling',
+    wear:'wrap',accent:'#f05a7a',accent2:'#f0e06a',
+    arch:{tentKind:'dome',wall:'#7a5a3a',trim:'#5a3a22',roof:'#b8944a',roofKind:'fale',hut:'fale',tent:'#b8a070'},
+    lang:{c:['h','k','l','m','n','p','r','t','v','w','ng','f'],v:['a','e','i','o','u','ai','au'],f:[],fem:['a','ani','ia','ea'],mal:['u','a','oa','ai'],place:['nui','iti','moana','vai','roa']},
+    names:{m:['Kai','Tane','Manu','Keanu','Nikau','Rangi','Koa','Tama','Mana','Hemi','Ari','Tavita'],
+      f:['Leilani','Moana','Hina','Malia','Kalani','Aroha','Mere','Lani','Noelani','Tia','Kiri','Anuhea'],
+      last:['Kahale','Tuilagi','Ngata','Kealoha','Faleolo','Parata','Akana','Tupou']}},
+};
+const HERITAGE_IDS=Object.keys(HERITAGE);
+function heritageOf(id){return id&&HERITAGE[id]?HERITAGE[id]:null;}
+/* a language shaped by a heritage: its sounds, name endings and place endings */
+function heritageLang(h){
+  const H=HERITAGE[h],P=H.lang;
+  return {c:P.c.slice(),v:P.v.slice(),f:P.f.length?P.f.slice():['n'],fem:P.fem.slice(0,2),mal:P.mal.slice(0,2),place:shuffle(P.place.slice()).slice(0,4),fin:P.f.length>0&&chance(.5),h};
 }
 
 /* =====================================================================
@@ -983,20 +1102,60 @@ const SKINS=['#f6d2ad','#e6b48a','#c98d5e','#9c6642','#6c4429'];
 const HAIRS=['#2a1d14','#5a3a1e','#8a5a2a','#dcb452','#a83a1a','#151515'];
 const PANTS=['#3f4558','#5a4632','#384a6b','#5e5244','#40483a'];
 const ARMOR_COL=[null,'#8a5a30','#c88a3a','#9aa2ac','#dfe5ee','#5f6b45','#c9d2e3'];
-const BLADE_COL=[null,'#c8c8c8','#d89a4a','#b8c0c8','#eef4ff'];
 const humanCache=new Map();
 function clothOf(u){
+  if(u.iconCloth)return u.iconCloth;
   const v=u.village?G.villages.get(u.village):null;
   if(v&&v.alive&&v.country){const k=G.countries.get(v.country);if(k&&k.alive)return k.color;}
   if(u.culture){const c=G.cultures.get(u.culture);if(c)return c.color;}
   return '#9a8a70';
+}
+/* traditional dress of each heritage, drawn over the body; the main fabric keeps the country's colour */
+function dressBody(p,H,f,cloth,clD,skin,swing){
+  const A=H.accent,B=H.accent2,WH='#f0ece0';
+  switch(H.wear){
+    case 'tunic':if(f){p.rect(4,10,3,4,A);p.px(4,9,A);p.px(6,9,A);}else{p.px(4,8,A);p.px(5,8,A);p.px(6,8,A);}break;
+    case 'coat':p.rect(3,11,5,1,A);if(f){p.rect(3,12,5,3,cloth);p.rect(7,12,1,3,clD);}else{p.rect(3,12,5,2,cloth);p.rect(7,12,1,2,clD);p.rect(3,13,5,1,clD);}break;
+    case 'robe':p.rect(3,8,5,2,A);p.px(3,9,B);p.px(5,9,B);p.px(7,9,B);if(f){p.rect(3,12,5,3,cloth);p.rect(7,12,1,3,clD);}else{p.rect(3,12,5,2,cloth);p.rect(7,12,1,2,clD);}break;
+    case 'kimono':p.px(4,8,WH);p.px(5,8,WH);p.px(6,9,WH);p.rect(3,11,5,1,f?A:B);
+      if(f){p.rect(3,12,5,3,cloth);p.rect(7,12,1,3,clD);p.px(2,11,A);}else{p.rect(3,12,5,1,'#2a2a3a');p.rect(3-swing,13,2,2,'#2a2a3a');p.rect(6+swing,13,2,2,'#2a2a3a');}break;
+    case 'hanfu':p.px(4,8,WH);p.px(5,9,WH);p.px(6,8,WH);p.rect(3,11,5,1,B);p.rect(8,10,2,2,cloth);p.px(9,11,clD);
+      p.rect(3,12,5,f?3:2,cloth);p.rect(7,12,1,f?3:2,clD);break;
+    case 'kurta':if(f){for(let k=0;k<5;k++)p.px(3+k,8+k,A);p.rect(3,12,5,3,cloth);p.rect(3,14,5,1,A);}
+      else{p.rect(3,12,5,2,cloth);p.rect(7,12,1,2,clD);p.rect(3-swing,14,2,1,WH);p.rect(6+swing,14,2,1,WH);}break;
+    case 'thobe':if(f){const d=sh(cloth,.5);p.rect(3,8,5,7,d);p.rect(7,8,1,7,sh(d,.8));}
+      else{p.rect(3,8,5,7,'#f2efe6');p.rect(7,8,1,7,'#d8d4c8');p.rect(2,8,1,6,cloth);p.px(3,8,cloth);}break;
+    case 'kente':for(let y=8;y<12;y++)for(let x=3;x<8;x++){const q=(x+y*2)%4;if(q===0)p.px(x,y,A);else if(q===2)p.px(x,y,B);}
+      p.rect(3,12,5,f?3:2,cloth);p.rect(3,13,5,1,A);break;
+    case 'tilma':if(f){p.rect(3,8,5,4,WH);p.rect(3,9,5,1,B);p.rect(3,11,5,1,A);p.px(5,10,cloth);p.rect(3,12,5,3,cloth);}
+      else{p.rect(2,8,1,6,cloth);p.px(7,8,B);p.rect(3,10,5,1,A);p.rect(3,12,5,1,WH);}break;
+    case 'wrap':if(f){p.rect(3,8,5,7,cloth);p.rect(7,8,1,7,clD);p.rect(3,9,5,1,A);}
+      else{p.rect(3,8,5,4,skin);p.rect(7,8,1,4,sh(skin,.82));p.rect(2,8,1,4,sh(skin,.82));p.rect(3,8,5,1,A);p.px(4,9,B);p.px(6,9,B);p.rect(3,12,5,2,cloth);}break;
+  }
+}
+function dressHead(p,H,f,hair,cloth){
+  const A=H.accent,B=H.accent2;
+  switch(H.wear){
+    case 'tunic':if(f){const w='#ece6d8';p.rect(3,1,5,2,w);p.rect(2,3,1,4,w);p.rect(3,3,1,2,w);}break;
+    case 'coat':if(f){p.rect(3,1,5,2,B);p.rect(2,3,1,6,B);p.rect(3,3,1,3,B);}else{p.rect(4,0,3,2,'#3a2a20');p.rect(3,2,5,1,'#3a2a20');}break;
+    case 'robe':if(f){p.rect(3,1,5,2,B);p.rect(2,3,1,4,B);p.px(3,3,B);}else p.rect(4,1,3,1,'#2f3a6a');break;
+    case 'kimono':if(f){p.rect(2,1,2,2,hair);p.px(1,1,B);p.px(2,0,B);}else{p.px(5,0,hair);p.px(4,1,hair);p.px(6,1,hair);}break;
+    case 'hanfu':if(f){p.rect(4,0,3,1,hair);p.px(7,0,'#2f9a6a');}else{p.rect(4,0,3,1,'#1a1a1a');p.px(5,0,'#3a3a3a');}break;
+    case 'kurta':if(f)p.px(6,3,'#c8202a');else{p.rect(3,1,5,2,A);p.rect(4,0,3,1,A);p.px(5,1,sh(A,1.2));p.px(3,3,A);}break;
+    case 'thobe':if(f){const d=sh(cloth,.5);p.rect(3,1,5,2,d);p.rect(2,3,1,6,d);p.rect(3,3,1,4,d);}
+      else{const w='#f2efe6';p.rect(3,1,5,2,w);p.rect(2,3,1,6,w);p.rect(3,3,1,3,w);p.px(4,1,B);p.px(6,1,B);p.rect(3,2,5,1,'#1a1a1a');}break;
+    case 'kente':if(f){p.rect(3,0,5,2,A);p.px(2,1,B);p.px(8,1,B);p.px(5,0,B);}else{p.rect(4,1,3,1,A);p.px(5,1,B);}break;
+    case 'tilma':if(f){p.rect(2,7,1,3,hair);p.px(2,10,B);}else{p.rect(3,2,5,1,B);p.px(6,0,A);p.px(6,1,A);p.px(7,0,'#e8c030');}break;
+    case 'wrap':if(f){p.px(3,3,A);p.px(3,2,B);}break;
+  }
 }
 function humanSprite(u,frame){
   frame=frame||0;
   const child=u.age<12,elder=u.age>=58,crown=G.rulers.has(u.id)&&!child,merchant=u.job==='merchant'&&!child;
   const cloth=clothOf(u),hair=elder?'#d2d2d2':HAIRS[u.hair],skin=SKINS[u.skin];
   const ar=child?0:u.armor,wp=child?0:u.weapon,f=u.sex===0;
-  const key=[child?1:0,f?1:0,cloth,hair,u.skin,ar,wp,crown?1:0,merchant?1:0,frame,u.dir<0?1:0,u.id%5].join('|');
+  const H=child?null:heritageOf(u.eth);
+  const key=[child?1:0,f?1:0,cloth,hair,u.skin,ar,wp,crown?1:0,merchant?1:0,frame,u.dir<0?1:0,u.id%5,H?u.eth:''].join('|');
   let c=humanCache.get(key);if(c)return c;
   const p=painter(11,16),skS=sh(skin,.82),clD=sh(cloth,.68),clL=sh(cloth,1.18),hairL=sh(hair,1.25),pants=PANTS[u.id%5],boot='#33261b';
   const armC=ARMOR_COL[ar]||null,armL=armC&&sh(armC,1.2),armD=armC&&sh(armC,.7);
@@ -1028,6 +1187,7 @@ function humanSprite(u,frame){
     if(!f){p.rect(3,12,5,1,'#4a3220');p.px(5,12,'#e0b84a');}
     if(ar===1){p.rect(3,9,5,3,'#8a5a30');p.rect(7,9,1,3,'#6a4220');p.px(5,10,'#c09060');}
     else if(ar>=2){p.rect(3,9,5,3,armC);p.rect(4,9,1,3,armL);p.rect(7,9,1,3,armD);p.px(2,8,armC);p.px(8,8,armC);}
+    if(H&&ar<2)dressBody(p,H,f,cloth,clD,skin,swing);
     // neck & head
     p.px(5,7,skS);p.px(6,7,skS);
     p.rect(4,3,4,4,skin);p.rect(7,4,1,3,skS);p.px(8,5,skin);p.px(6,4,'#2a1a10');p.px(7,6,sh(skin,.7));p.rect(4,6,4,1,skS);
@@ -1035,18 +1195,22 @@ function humanSprite(u,frame){
     p.rect(3,2,5,1,hair);p.rect(4,1,3,1,hair);p.px(5,1,hairL);p.rect(3,3,2,1,hair);p.rect(3,3,1,3,hair);
     if(f){p.rect(2,3,1,5,hair);p.rect(3,6,1,3,hair);p.px(7,3,hair);}
     if(elder&&!f)p.px(4,6,sh(hair,.85));
+    if(H&&ar<2)dressHead(p,H,f,hair,cloth);
     if(ar>=2){const hc=ar>=6?armC:armC;p.rect(3,1,5,2,hc);p.rect(4,1,3,1,armL);p.rect(3,3,1,2,hc);if(ar>=5){p.px(7,4,ar===6?'#5ee8ff':hc);}}
     if(crown){p.rect(3,1,5,1,'#ffd23a');p.px(3,0,'#ffd23a');p.px(5,0,'#ffd23a');p.px(7,0,'#ffd23a');p.px(5,1,'#e03a4a');}
     // front arm & hand
     const hx=8+(swing>0?1:0),hy=swing<0?11:12;
-    p.rect(8,8,1,3,cloth);if(ar>=6)p.rect(8,8,1,3,armC);p.px(hx,hy,skin);
+    p.rect(8,8,1,3,H&&ar<2&&H.wear==='wrap'&&!f?skin:cloth);if(ar>=6)p.rect(8,8,1,3,armC);p.px(hx,hy,skin);
     // weapon held in the front hand
-    if(wp===1){p.rect(9,1,1,14,'#8a6234');p.px(9,0,'#d8dce2');p.px(9,1,'#aab0b8');}
-    else if(wp>=2&&wp<=4){const bl=BLADE_COL[wp];p.rect(9,5,1,6,bl);p.px(9,5,sh(bl,1.25));p.rect(8,11,3,1,'#c9a040');p.px(9,12,'#5a3a1a');}
-    else if(wp===5||wp===6){p.rect(9,3,1,9,wp===5?'#3a2a1a':'#26262c');p.rect(8,11,2,2,'#7a5230');p.px(9,3,'#c8c8c8');}
-    else if(wp===7){p.rect(9,6,2,5,'#1e1e22');p.rect(10,3,1,3,'#2e2e34');p.px(10,2,'#909090');p.rect(8,11,2,1,'#3a3a40');}
-    else if(wp===8){p.rect(9,4,1,8,'#e4e8f0');p.px(9,3,'#ff3a3a');p.px(10,5,'#ff7070');p.px(8,11,'#9aa0aa');}
-    else if(wp===9){p.rect(9,4,1,8,'#d0d6e0');p.px(9,3,'#3af0ff');p.px(10,4,'#9af8ff');p.px(10,6,'#3af0ff');}
+    const wk=WEAPONS[wp].kind;
+    if(wk==='spear'){p.rect(9,1,1,14,'#8a6234');p.px(9,0,'#d8dce2');p.px(9,1,'#aab0b8');}
+    else if(wk==='bow'){p.px(9,4,'#7a4a22');p.px(10,5,'#8a5a2a');p.rect(10,6,1,5,'#8a5a2a');p.px(10,11,'#8a5a2a');p.px(9,12,'#7a4a22');p.rect(9,5,1,7,'#e8e0c8');}
+    else if(wk==='blade'){const bl=WEAPONS[wp].blade;p.rect(9,5,1,6,bl);p.px(9,5,sh(bl,1.25));p.rect(8,11,3,1,'#c9a040');p.px(9,12,'#5a3a1a');}
+    else if(wk==='crossbow'){p.rect(8,10,3,1,'#6a4424');p.px(10,9,'#9aa0a8');p.px(10,11,'#9aa0a8');p.px(11,8,'#9aa0a8');p.px(11,12,'#9aa0a8');p.px(8,11,'#4a2e16');}
+    else if(wk==='musket'||wk==='rifle'){p.rect(9,3,1,9,wk==='musket'?'#3a2a1a':'#26262c');p.rect(8,11,2,2,'#7a5230');p.px(9,3,'#c8c8c8');}
+    else if(wk==='mg'){p.rect(9,6,2,5,'#1e1e22');p.rect(10,3,1,3,'#2e2e34');p.px(10,2,'#909090');p.rect(8,11,2,1,'#3a3a40');}
+    else if(wk==='laser'){p.rect(9,4,1,8,'#e4e8f0');p.px(9,3,'#ff3a3a');p.px(10,5,'#ff7070');p.px(8,11,'#9aa0aa');}
+    else if(wk==='plasma'){p.rect(9,4,1,8,'#d0d6e0');p.px(9,3,'#3af0ff');p.px(10,4,'#9af8ff');p.px(10,6,'#3af0ff');}
   }
   c=p.c;if(u.dir<0)c=flipped(c);
   if(humanCache.size>4000)humanCache.clear();
@@ -1145,11 +1309,126 @@ function roofThatch(p,x,y,w,h){
 function windowLit(p,x,y){p.rect(x,y,2,2,'#ffd86a');p.px(x,y,'#fff0b0');p.rect(x,y+2,2,1,'#5a4030');}
 function door(p,x,y,h){p.rect(x,y,2,h||3,'#3a2614');p.px(x+1,y+1,'#c9a040');}
 const bldCache=new Map();
-function buildingSprite(type,roof,flag,frame){
-  const key=type+'|'+roof+'|'+flag+'|'+(frame||0);
-  let c=bldCache.get(key);if(c)return c;
+/* ---------- architecture of each heritage ---------- */
+function wallPlain(p,x,y,w,h,col){
+  const d=sh(col,.8),l=sh(col,1.08);p.rect(x,y,w,h,col);
+  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const r=hash2(x+xx,y+yy,11);if(r<.1)p.px(x+xx,y+yy,d);else if(r>.93)p.px(x+xx,y+yy,l);}
+  p.rect(x+w-1,y,1,h,d);p.rect(x,y+h-1,w,1,sh(col,.7));
+}
+function roofCurved(p,x,y,w,h,col){
+  const L=sh(col,1.15),D=sh(col,.75),E=sh(col,.5),cx=x+w/2;
+  for(let yy=0;yy<h;yy++){const t=(yy+1)/h,half=Math.max(1,Math.round(w/2*(.35+.65*Math.pow(t,1.6))));
+    for(let xx=Math.floor(cx-half);xx<Math.ceil(cx+half);xx++)p.px(xx,y+yy,xx<cx?L:D);}
+  p.rect(x-1,y+h-1,w+2,1,E);p.px(x-1,y+h-2,E);p.px(x+w,y+h-2,E);
+  const rw=Math.max(2,Math.round(w*.36)),rx=Math.round(cx-rw/2);p.rect(rx,y,rw,1,E);p.px(rx-1,y-1,E);p.px(rx+rw,y-1,E);
+}
+function roofFlat(p,x,y,w,col){p.rect(x,y,w,2,col);p.rect(x,y+1,w,1,sh(col,.75));for(let xx=x;xx<x+w;xx+=3)p.px(xx,y-1,col);}
+function dome(p,cx,by,r,col){
+  const L=sh(col,1.2),D=sh(col,.75);
+  for(let dy=0;dy<=r;dy++){const half=Math.max(1,Math.round(Math.sqrt(r*r-dy*dy+.3)));for(let xx=cx-half;xx<cx+half;xx++)p.px(xx,by-dy,xx<cx-half/3?L:xx>=cx+half/3?D:col);}
+  p.px(cx-1,by-r-1,'#e0b840');p.px(cx-1,by-r-2,'#e0b840');
+}
+function archWindow(p,x,y){p.rect(x,y+1,2,2,'#3a2c22');p.px(x,y+1,'#ffd86a');p.px(x+1,y,'#3a2c22');p.px(x,y,'#3a2c22');}
+const DOMED=new Set(['dome','domes','flat','sahel']);
+/* walls of one building block: framing, windows on every floor and a door in the middle */
+function styledBlock(p,x,y,w,h,A,floors){
+  const k=A.roofKind;
+  if(k==='fale'){
+    p.rect(x,y,w,h,'#3a2a1a');for(const px2 of [x,x+w-1,x+(w>>1)])p.rect(px2,y,1,h,A.wall);
+    const fh=Math.floor(h/floors);for(let f=1;f<floors;f++){p.rect(x,y+f*fh,w,1,A.trim);p.rect(x,y+f*fh+1,w,1,sh(A.trim,.7));}
+    p.rect(x-1,y+h-1,w+2,1,A.trim);p.rect(x+2,y+h-3,w-4,1,'#c8a870');return;
+  }
+  wallPlain(p,x,y,w,h,A.wall);
+  if(k==='gable'){for(const xx of [x,x+w-1])p.rect(xx,y,1,h,A.trim);p.rect(x,y,w,1,A.trim);}
+  else if(k==='curved'){const po=A.post||sh(A.wall,.7);for(const xx of [x,x+w-1])p.rect(xx,y,1,h,po);}
+  else if(k==='stepped'){p.rect(x,y,w,1,A.trim);p.rect(x,y+2,w,1,A.trim);}
+  else p.rect(x,y,w,1,A.trim);
+  const fh=Math.floor((h-1)/floors),mid=x+(w>>1)-1;
+  for(let f=0;f<floors;f++){
+    const wy=y+2+f*fh;
+    if(k==='gable'&&f>0)p.rect(x,y+f*fh,w,1,A.trim);
+    for(let xx=x+2;xx<=x+w-4;xx+=4){
+      if(f===floors-1&&Math.abs(xx-mid)<3)continue;
+      if(k==='curved'){p.rect(xx,wy,3,3,A.trim);p.px(xx+1,wy,sh(A.trim,.75));p.px(xx+1,wy+2,sh(A.trim,.75));p.rect(xx,wy+1,3,1,sh(A.trim,.75));}
+      else if(DOMED.has(k)||k==='stepped')archWindow(p,xx,wy);
+      else windowLit(p,xx,wy);
+    }
+    if(k==='sahel')for(let xx=x+1;xx<x+w;xx+=3)p.px(xx,y+1+f*fh,A.trim);
+  }
+  if(DOMED.has(k)||k==='stepped'){p.rect(mid,y+h-5,3,5,'#3a2614');p.px(mid+1,y+h-6,'#3a2614');}
+  else door(p,mid,y+h-4,4);
+}
+function styledRoof(p,x,y,w,A,big){
+  const k=A.roofKind;
+  switch(k){
+    case 'gable':{const h=Math.min(y,Math.round(w/2)+(big?1:0));roofGable(p,x-1,y-h,w+2,h,A.roof);break;}
+    case 'curved':{const h=Math.min(y-1,Math.round(w*.45));roofCurved(p,x,y-h,w,h,A.roof);if(big&&h>5)p.rect(x+(w>>1)-1,y-h-1,2,1,'#e0b840');break;}
+    case 'dome':roofFlat(p,x,y-2,w,A.trim);dome(p,x+(w>>1),y-3,Math.min(Math.floor(w/3),big?7:4),A.roof);break;
+    case 'domes':roofFlat(p,x,y-2,w,A.trim);dome(p,x+2,y-3,2,A.roof);dome(p,x+w-2,y-3,2,A.roof);if(w>=12)dome(p,x+(w>>1),y-3,big?5:3,A.roof);break;
+    case 'flat':roofFlat(p,x,y-2,w,A.roof);p.rect(x+w-6,y-5,4,3,A.wall);p.rect(x+w-6,y-5,4,1,A.trim);break;
+    case 'sahel':for(let xx=x;xx<x+w;xx+=2)p.rect(xx,y-2,1,2,A.wall);p.rect(x,y-5,2,5,A.wall);p.rect(x+w-2,y-5,2,5,A.wall);p.px(x,y-6,A.wall);p.px(x+w-1,y-6,A.wall);p.px(x+1,y-4,A.trim);p.px(x+w-2,y-4,A.trim);
+      if(big){p.rect(x+(w>>1)-2,y-8,4,8,A.wall);p.px(x+(w>>1)-1,y-9,A.wall);for(let yy=y-7;yy<y;yy+=3)p.px(x+(w>>1)-2,yy,A.trim);}break;
+    case 'stepped':{if(w-4>0){p.rect(x+2,y-2,w-4,2,A.wall);p.rect(x+2,y-2,w-4,1,A.trim);}if(w-8>0){p.rect(x+4,y-4,w-8,2,A.wall);p.rect(x+4,y-4,w-8,1,A.trim);}if(big&&w-12>0){p.rect(x+6,y-6,w-12,2,A.wall);p.rect(x+6,y-6,w-12,1,A.trim);}break;}
+    case 'fale':{const h=Math.min(y,Math.round(w*.6));roofThatch(p,x-1,y-h,w+2,h);break;}
+  }
+}
+const DEFAULT_ARCH=roof=>({wall:'#a8a39a',trim:'#5a3a22',roof,roofKind:'gable',hut:'thatch',tent:'#c8a070',tentKind:'a'});
+/* a heritage's tents, huts and houses, the larger homes and palaces of everyone, and the new monuments */
+function styledBuilding(type,roof,flag,st){
   let p;
   switch(type){
+    case 'apartment':{p=painter(16,30);
+      wallPlain(p,1,4,14,26,'#b8b4ac');p.rect(1,3,14,1,'#8a8680');p.rect(1,4,14,1,flag);
+      for(let y=7;y<26;y+=4)for(const x of [3,7,11]){if(hash2(x,y,4)<.6)windowLit(p,x,y);else{p.rect(x,y,2,2,'#4a5a6a');p.rect(x,y+2,2,1,'#6a6a6a');}}
+      p.rect(7,26,2,4,'#3a3a40');return p;}
+    case 'skyscraper':{p=painter(16,48);
+      p.rect(3,6,10,42,'#4a6a8a');p.rect(3,6,2,42,'#6a8aaa');p.rect(12,6,1,42,'#34506a');
+      for(let y=8;y<46;y+=3)for(let x=5;x<12;x+=2)p.px(x,y,hash2(x,y,6)<.55?'#ffe08a':'#2a3a4a');
+      p.rect(5,3,6,3,'#8a9aaa');p.rect(7,0,1,3,'#c8ccd4');p.px(7,0,'#ff3a3a');p.rect(3,46,10,2,flag);return p;}
+    case 'plantation':case 'plantY':case 'plantR':{p=painter(16,16);
+      p.rect(0,0,16,16,'#6e4c2c');
+      for(let y=0;y<16;y+=4){p.rect(0,y+3,16,1,'#5a3a20');
+        for(let x=1;x<16;x+=3){if(type==='plantY'){p.px(x,y+2,'#6cc04a');p.px(x+1,y+2,'#4aa03a');}
+          else{p.rect(x,y,2,3,'#2f7a32');p.px(x,y,'#4aa84a');if(type==='plantR'){p.px(x+1,y,'#f4f0e4');p.px(x,y+1,'#f4f0e4');}}}}
+      return p;}
+    case 'statue':{p=painter(14,24);
+      wallStone(p,3,16,8,8,'#a8a39a');p.rect(2,15,10,2,'#c8c3ba');p.rect(5,21,4,1,'#e0b840');
+      const bz='#b08040',bl=sh(bz,1.25),bd=sh(bz,.7);
+      p.rect(5,7,4,8,bz);p.rect(8,7,1,8,bd);p.rect(5,7,1,8,bl);p.rect(6,3,2,4,bz);p.px(6,3,bl);
+      p.rect(9,1,1,7,bz);p.px(9,0,'#e0b840');p.rect(4,8,1,4,bd);p.rect(5,13,1,2,bd);p.rect(8,13,1,2,bd);return p;}
+  }
+  const H=st&&HERITAGE[st];
+  if(!H&&type!=='townhouse'&&type!=='manor'&&type!=='palace')return null;
+  const A=H?H.arch:DEFAULT_ARCH(roof);
+  switch(type){
+    case 'tent':{p=painter(16,14);const col=A.tent;
+      if(A.tentKind==='bedouin'){p.rect(1,8,14,5,col);p.rect(3,6,3,2,col);p.rect(10,6,3,2,col);p.rect(1,10,14,1,sh(col,1.35));p.rect(6,9,4,4,'#1a1410');p.rect(0,13,16,1,'#7a5a3a');}
+      else if(A.tentKind==='dome'){dome(p,8,13,6,col);p.rect(7,10,2,4,'#3a2614');p.rect(0,13,16,1,'#7a5a3a');}
+      else{for(let y=0;y<12;y++){const half=Math.round((y+1)*7.5/12);for(let x=8-half;x<8+half;x++)p.px(x,y+1,x<8?sh(col,1.05):sh(col,.8));}p.rect(7,7,2,6,'#3a2614');p.rect(0,13,16,1,'#7a5a3a');}
+      return p;}
+    case 'hut':{p=painter(16,16);
+      if(A.hut==='mud'){wallPlain(p,2,7,12,9,'#b88a5a');roofFlat(p,1,5,14,'#9a7048');p.px(2,7,'#6a4a2a');p.px(13,7,'#6a4a2a');p.rect(7,12,2,4,'#3a2614');p.rect(4,9,2,2,'#3a2c22');}
+      else if(A.hut==='thatchSteep'){wallPlain(p,3,10,10,6,A.roofKind==='curved'?'#8a6a48':A.wall);roofThatch(p,0,0,16,11);p.rect(7,12,2,4,'#3a2614');}
+      else if(A.hut==='round'){p.rect(2,9,12,7,A.wall);p.clear(2,9);p.clear(13,9);p.rect(12,9,1,7,sh(A.wall,.8));roofThatch(p,1,1,14,9);p.rect(7,12,2,4,'#2a1a0e');p.px(7,11,'#2a1a0e');}
+      else if(A.hut==='fale'){p.rect(2,9,12,6,'#3a2a1a');for(const x of [2,7,13])p.rect(x,9,1,6,A.wall);p.rect(1,14,14,2,A.trim);roofThatch(p,0,1,16,9);}
+      else{wallPlain(p,2,8,12,8,A.wall);p.rect(7,12,2,4,'#3a2614');windowLit(p,10,10);roofThatch(p,0,1,16,8);}
+      return p;}
+    case 'house':{p=painter(16,20);styledBlock(p,1,10,14,10,A,1);styledRoof(p,1,10,14,A,false);return p;}
+    case 'townhouse':{p=painter(16,28);styledBlock(p,1,12,14,16,A,2);styledRoof(p,1,12,14,A,false);return p;}
+    case 'manor':{p=painter(26,24);styledBlock(p,1,12,24,12,A,1);styledRoof(p,1,12,24,A,false);
+      p.rect(2,22,22,2,'#3f7a32');for(let x=3;x<24;x+=3)p.px(x,22,'#5aa04a');return p;}
+    case 'palace':{p=painter(34,34);
+      styledBlock(p,1,20,9,14,A,2);styledRoof(p,1,20,9,A,false);styledBlock(p,24,20,9,14,A,2);styledRoof(p,24,20,9,A,false);
+      styledBlock(p,8,14,18,20,A,2);styledRoof(p,8,14,18,A,true);
+      p.rect(8,14,18,1,'#e0b840');p.rect(30,1,1,8,'#5a4a3a');p.rect(31,1,3,2,flag);return p;}
+  }
+  return null;
+}
+function buildingSprite(type,roof,flag,frame,st){
+  const key=type+'|'+roof+'|'+flag+'|'+(frame||0)+'|'+(st||'');
+  let c=bldCache.get(key);if(c)return c;
+  let p=styledBuilding(type,roof,flag,st);
+  if(!p)switch(type){
     case 'campfire':{p=painter(16,13);
       for(let k=0;k<8;k++){const a=k/8*Math.PI*2;p.rect(7+Math.cos(a)*5.5,9+Math.sin(a)*2.6,2,2,k%2?'#8a857c':'#a8a39a');}
       p.rect(4,10,8,2,'#6b4423');p.rect(5,9,6,1,'#8a5a30');
@@ -1400,8 +1679,9 @@ function rowIcon(name){return iconCanvas(x=>drawRows(x,ICON_ROWS[name],ICON_PAL)
 function animalIcon(sp){
   return iconCanvas(x=>{const s=animalSprite(sp,0,1,true);let sc=Math.min(16/s.width,16/s.height);sc=sc>=1?Math.floor(sc):sc;const w=Math.round(s.width*sc),h=Math.round(s.height*sc);x.drawImage(s,Math.floor((16-w)/2),Math.floor((16-h)/2),w,h);});
 }
-function humanIcon(){
-  return iconCanvas(x=>{const fake={age:25,sex:1,village:0,culture:0,hair:1,skin:1,armor:0,weapon:1,id:-1,dir:1};const s=humanSprite(fake,0);x.drawImage(s,Math.floor((16-s.width)/2),0);});
+function humanIcon(h){
+  const H=HERITAGE[h];
+  return iconCanvas(x=>{const fake={age:25,sex:1,village:0,culture:0,hair:H.hair[0],skin:H.skin[0],armor:0,weapon:0,id:-1,dir:1,eth:h,iconCloth:H.iconCloth||H.accent2};const s=humanSprite(fake,0);x.drawImage(s,Math.floor((16-s.width)/2),0);});
 }
 
 /* =====================================================================
@@ -1515,11 +1795,16 @@ function newUnit(sp,x,y,o){
   G.units.push(u);G.byId.set(u.id,u);
   return u;
 }
+/* people without a culture yet still speak their heritage's tongue */
+function herLang(h){if(!G.herLang)G.herLang={};return G.herLang[h]||(G.herLang[h]=heritageLang(h));}
 function initHuman(u,o){
   u.culture=o.culture||0;u.village=o.village||0;
-  const c=u.culture?G.cultures.get(u.culture):null,L=c?c.lang:GENERIC_LANG;
+  const c=u.culture?G.cultures.get(u.culture):null;
+  u.eth=o.eth||(c&&c.eth)||undefined;
+  const H=heritageOf(u.eth),L=c?c.lang:H?herLang(u.eth):GENERIC_LANG;
   u.first=personName(L,u.sex);u.last=o.last||surname(L);u.name=u.first+' '+u.last;
-  u.skin=o.skin!==undefined?o.skin:randi(0,SKINS.length-1);u.hair=o.hair!==undefined?o.hair:randi(0,HAIRS.length-1);
+  u.skin=o.skin!==undefined?o.skin:H?randi(H.skin[0],H.skin[1]):randi(0,SKINS.length-1);
+  u.hair=o.hair!==undefined?o.hair:H?pick(H.hair):randi(0,HAIRS.length-1);
   u.job='idle';u.carry=null;u.weapon=0;u.armor=0;u.spouse=0;u.spouses=[];u.friends={};u.trait=pick(TRAITS);
   u.lonely=randi(0,250);u.kills=0;u.childCd=0;u.spawnT=G.tick;u.migr=null;u.joined=G.year;u.soldier=false;
   u.warTarget=0;u.badV=[];u.homeFail=0;u.birthPlace=o.birthPlace||'';
@@ -1620,6 +1905,7 @@ function giveBirth(m){
       const v=G.villages.get(m.village);
       o.culture=m.culture;o.village=m.village;o.last=dad?dad.last:m.last;
       o.skin=chance(.5)||!dad?m.skin:dad.skin;o.hair=chance(.5)||!dad?m.hair:dad.hair;
+      o.eth=dad&&dad.eth&&chance(.5)?dad.eth:(m.eth||(dad&&dad.eth)||undefined);
       o.birthPlace=v?v.name:'the wilds';
     }
     const b=newUnit(m.sp,m.x+rand(-.15,.15),m.y+rand(-.15,.15),o);
@@ -1657,8 +1943,10 @@ function attack(a,b){
   if(b.sp==='human')dmg=Math.max(.6,dmg-ARMORS[b.armor].def-(b.bDef||0));
   dmg*=rand(.75,1.25);
   b.hp-=dmg;b.lastHit=a.id;b.hitT=G.tick;
-  addFx('hit',b.x,b.y-.4,{melee:a.sp==='human'&&a.weapon>=2&&a.weapon<=4});
-  if(a.sp==='human'&&a.weapon>=5)addFx('shot',a.x,a.y-.5,{tx:b.x,ty:b.y-.5,col:a.weapon===8?'#ff4040':a.weapon===9?'#40f0ff':'#ffe14a',w:a.weapon});
+  const wk=a.sp==='human'?WEAPONS[a.weapon].kind:'';
+  addFx('hit',b.x,b.y-.4,{melee:wk==='blade'});
+  if(wk==='bow'||wk==='crossbow')addFx('arrow',a.x,a.y-.5,{tx:b.x,ty:b.y-.4,bolt:wk==='crossbow'});
+  else if(wk==='musket'||wk==='rifle'||wk==='mg'||wk==='laser'||wk==='plasma')addFx('shot',a.x,a.y-.5,{tx:b.x,ty:b.y-.5,col:wk==='laser'?'#ff4040':wk==='plasma'?'#40f0ff':'#ffe14a',k:wk});
   if(b.hp<=0){
     killUnit(b,a.sp==='human'?'slain by '+a.name:'killed by a '+SPECIES[a.sp].name.toLowerCase(),a);
     if(a.sp==='human')a.kills++;
@@ -1883,7 +2171,7 @@ function wanderAround(u,cx,cy,r){
   const gi=findTile(cx+rand(-r,r),cy+rand(-r,r),3,walkable);
   if(gi>=0)u.task={type:'walk',gi,t:200};else u.task={type:'idle',t:randi(20,50)};
 }
-const HOMES=new Set(['tent','hut','house','castle']);
+const HOMES=new Set(['tent','hut','house','castle','townhouse','apartment','skyscraper','manor','palace']);
 function idleWander(u,v){
   if(chance(.45)){
     const homes=v.bids.filter(id=>{const b=G.buildings.get(id);return b&&b.done&&HOMES.has(b.type);});
@@ -1937,14 +2225,14 @@ function foodJob(u,v){
   const c=cult(u);
   if(has(c,'agriculture')){
     let best=null,bd=1e9;
-    for(const id of v.bids){const b=G.buildings.get(id);if(!b||!b.done||b.type!=='farm'||b.busy>G.tick)continue;const d=Math.abs(b.x-u.x)+Math.abs(b.y-u.y);if(d<bd){bd=d;best=b;}}
+    for(const id of v.bids){const b=G.buildings.get(id);if(!b||!b.done||(b.type!=='farm'&&b.type!=='plantation')||b.busy>G.tick)continue;const d=Math.abs(b.x-u.x)+Math.abs(b.y-u.y);if(d<bd){bd=d;best=b;}}
     if(best){best.busy=G.tick+260;u.task={type:'farm',bid:best.id,work:60};return true;}
   }
   if(has(c,'fishing')&&chance(.4)){
     const st=findTile(u.x,u.y,Math.min(18,v.radius+6),i=>walkable(i)&&adjWater(i)&&!bldAt[i]&&resvFree(i));
     if(st>=0){reserve(st,300);u.task={type:'gather',res:'fish',tile:st,stand:st,work:60};return true;}
   }
-  const farms=has(c,'agriculture')&&v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='farm';});
+  const farms=has(c,'agriculture')&&v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&(b.type==='farm'||b.type==='plantation');});
   if(chance(farms?.12:has(c,'hunting')?.5:.3)){
     const p=nearest(u.x,u.y,20,o=>{const S=SPECIES[o.sp];return !!S.prey&&o.age>=S.adult*.5&&(G.sc[o.sp]||0)>25&&!avoided(u,o);});
     if(p){u.task={type:'hunt',target:p.id,t:0};return true;}
@@ -2146,7 +2434,10 @@ function runHumanTask(u){
       const b=G.buildings.get(t.bid);if(!b||!b.done){endTask(u);return;}
       if(!t.arrived){const r=goTo(u,b.y*W+b.x,0);if(r==='fail'){b.busy=0;endTask(u);return;}if(r==='moving')return;t.arrived=true;}
       u.working=true;if(--t.work>0)return;
-      const c=cult(u),B=bonusOf(u.culture);u.carry={t:'food',n:6*toolMult(c)*(1+(B.farm||0)+(B.food||0))};b.busy=0;b.harvest=G.tick;endTask(u);return;
+      const c=cult(u),B=bonusOf(u.culture),plant=b.type==='plantation';
+      u.carry={t:'food',n:(plant?9:6)*toolMult(c)*(1+(B.farm||0)+(B.food||0))};b.busy=0;b.harvest=G.tick;
+      if(plant)earn(u,villageOf(u),4); /* the cash crop is sold */
+      endTask(u);return;
     }
     case 'mine':{
       const b=G.buildings.get(t.bid);if(!b||!b.done){endTask(u);return;}
@@ -2431,31 +2722,54 @@ function buildRailways(){
    ===================================================================== */
 function usedColors(map){const s=new Set();for(const x of map.values())if(x.alive)s.add(x.color);return s;}
 function createCulture(founder,parent){
-  const L=parent?mutateLang(parent.lang):makeLang();
+  const eth=parent?parent.eth:(founder&&founder.eth)||undefined;
+  const L=parent?mutateLang(parent.lang):eth?heritageLang(eth):makeLang();
   let name=cultureName(L);for(let k=0;k<10&&[...G.cultures.values()].some(c=>c.name===name);k++)name=cultureName(L);
   const c={id:G.ids.c++,name,color:pickColor(usedColors(G.cultures)),lang:L,techs:new Set(parent?parent.techs:[]),
     research:null,progress:0,founded:G.year,founder:founder?founder.id:0,parent:parent?parent.id:0,alive:true,pop:0,
-    aggr:parent?clamp(parent.aggr+rand(-.2,.2),0,1):rand(0,1),sci:rand(.85,1.2),extinct:0,rate:0};
+    aggr:parent?clamp(parent.aggr+rand(-.2,.2),0,1):rand(0,1),sci:rand(.85,1.2),extinct:0,rate:0,eth,eraOk:parent?(parent.eraOk||0):0};
   G.cultures.set(c.id,c);recomputeBonus(c);chooseResearch(c);
   return c;
 }
+/* a culture moves into a new era only once the gods approve (or approval is automatic) */
 function chooseResearch(c){
-  const avail=TECHS.filter(t=>!c.techs.has(t.id)&&t.req.every(r=>c.techs.has(r)));
-  if(!avail.length){c.research=null;return;}
+  const all=TECHS.filter(t=>!c.techs.has(t.id)&&t.req.every(r=>c.techs.has(r)));
+  if(!all.length){c.research=null;c.eraWait=0;return;}
+  const ok=c.eraOk||0,avail=WORLD_RULES.autoEra?all:all.filter(t=>eraIdx(t.depth)<=ok);
+  if(!avail.length){
+    const next=Math.min(...all.map(t=>eraIdx(t.depth)));
+    c.research=null;
+    if(c.eraWait!==next){c.eraWait=next;log(`The ${c.name} are ready to enter the ${ERAS[next][1]} and await your approval`,'era');}
+    return;
+  }
+  c.eraWait=0;
   const w=avail.map(t=>(t.kind==='mil'?.6+c.aggr:t.kind==='sci'?1.6-c.aggr:t.kind==='gov'?.9:1.1)/Math.sqrt(t.cost/40));
   let s=w.reduce((a,b)=>a+b,0),r=rnd()*s;
-  for(let k=0;k<avail.length;k++){r-=w[k];if(r<=0){c.research=avail[k].id;return;}}
   c.research=avail[avail.length-1].id;
+  for(let k=0;k<avail.length;k++){r-=w[k];if(r<=0){c.research=avail[k].id;break;}}
+  c.eraOk=Math.max(ok,eraIdx(TECH[c.research].depth));
 }
+function approveEra(c){
+  if(!c||!c.alive||!c.eraWait)return;
+  const e=c.eraWait;c.eraOk=Math.max(c.eraOk||0,e);c.eraWait=0;
+  log(`By the will of the gods, the ${c.name} entered the ${ERAS[e][1]}`,'culture');
+  chooseResearch(c);
+}
+function erasPending(){let n=0;for(const c of G.cultures.values())if(c.alive&&c.eraWait)n++;return n;}
 function researchTick(c,ticks){
   if(!c.alive||!c.research)return;
   let rate=.05;
   for(const v of G.villages.values()){
     if(!v.alive||v.culture!==c.id)continue;
-    rate+=v.adults*.012+(v.hasLibrary?.1:0)+(v.hasTemple?.04:0)+(v.hasMarket?.03:0)+(v.hasUniversity?.25:0)+(v.hasSpaceport?.5:0);
+    rate+=v.adults*.012+(v.hasLibrary?.1:0)+(v.hasTemple?.04:0)+(v.hasMarket?.03:0)+(v.hasUniversity?.25:0)+(v.hasSpaceport?.5:0)+(v.hasStatue?.03:0);
   }
   rate*=c.sci*(1+(c.bonus.research||0));
-  c.rawRate=rate;rate=Math.min(rate,RESEARCH_CAP/TPY);
+  c.rawRate=rate;rate=Math.min(rate,RESEARCH_CAP/TPY);c.capRate=rate;
+  /* war drains a culture: research slows by up to half, by the share of its adults whose country is at war */
+  let all=0,war=0;
+  for(const v of G.villages.values()){if(!v.alive||v.culture!==c.id)continue;all+=v.adults;const k=v.country?G.countries.get(v.country):null;if(k&&k.alive&&k.wars.size)war+=v.adults;}
+  c.warSlow=all?war/all:0;
+  rate*=1-.5*c.warSlow;
   c.rate=rate;
   c.progress+=rate*ticks;
   const t=TECH[c.research];
@@ -2498,7 +2812,7 @@ function createVillage(x,y,cid,countryId,founder){
   for(let k=0;k<10&&[...G.villages.values()].some(v=>v.name===name);k++)name=placeName(c?c.lang:GENERIC_LANG);
   const v={id:G.ids.v++,name,x,y,c:y*W+x,culture:cid,country:countryId||0,stock:{food:15,wood:8,stone:0,ore:0,hide:0,gold:0,silver:0},
     bids:[],members:[],pop:0,adults:0,level:0,radius:5,cap:4,leader:founder?founder.id:0,founded:G.year,alive:true,
-    arm:{w:[0,0,0,0,0,0],a:[0,0,0,0,0]},emptyT:0,colonyCd:TPY*3,captureT:0,captureBy:0,unreach:{},want:null,craftNeed:null,
+    arm:{w:new Array(WEAPONS.length).fill(0),a:new Array(ARMORS.length).fill(0)},emptyT:0,colonyCd:TPY*3,captureT:0,captureBy:0,unreach:{},want:null,craftNeed:null,
     stockCap:80,foodCap:120,centerB:0,noSrc:{},srcFail:{},hasLibrary:false,hasTemple:false,hasMarket:false,hasBarracks:false,jobs:{},mgrT:randi(0,59)};
   G.villages.set(v.id,v);
   if(tree[v.c]){tree[v.c]=0;}
@@ -2520,6 +2834,13 @@ function completeBuilding(b){
   const v=G.villages.get(b.v);if(!v)return;
   refreshVillageFlags(v);
   if(b.type==='castle'||b.type==='temple'||b.type==='library')log(`${v.name} completed a ${BUILD[b.type].name}`,'build',b.x,b.y);
+  if(b.type==='statue'){
+    /* the statue honours whoever leads at its unveiling */
+    const k=v.country?G.countries.get(v.country):null,r=k&&k.ruler?G.people.get(k.ruler):G.people.get(v.leader);
+    b.label=r?'Statue of '+displayName(r):'Statue of the Founders';
+    log(`${v.name} unveiled the ${b.label}`,'monument',b.x,b.y);
+  }
+  if(b.type==='palace'){const k=v.country?G.countries.get(v.country):null;log(`${k?'The '+k.name:v.name} completed a grand palace in ${v.name}`,'monument',b.x,b.y);}
   addFx('star',b.x+.5,b.y-.5);
 }
 function destroyBuilding(b,silent){
@@ -2541,6 +2862,7 @@ function refreshVillageFlags(v){
   v.hasLibrary=done('library');v.hasTemple=done('temple');v.hasMarket=done('market');v.hasBarracks=done('barracks');
   v.hasUniversity=done('university');v.hasAqueduct=done('aqueduct');v.hasFactory=done('factory');
   v.hasBank=done('bank');v.hasHospital=done('hospital');v.hasSpaceport=done('spaceport');
+  v.hasPalace=done('palace');v.hasStatue=done('statue');v.hasManor=done('manor');
 }
 function abandonVillage(v,how){
   if(!v.alive)return;
@@ -2637,6 +2959,10 @@ function planBuilding(v,c){
       ['factory',()=>v.level>=2&&!countB(v,'factory')],
       ['bank',()=>v.level>=2&&!countB(v,'bank')],
       ['hospital',()=>v.level>=2&&!countB(v,'hospital')],
+      ['plantation',()=>v.level>=1&&countB(v,'plantation')<Math.floor(v.pop/25)],
+      ['statue',()=>v.level>=2&&!countB(v,'statue')],
+      ['manor',()=>v.level>=2&&!countB(v,'manor')],
+      ['palace',()=>{if(v.level<2||countB(v,'palace'))return false;const k=G.countries.get(v.country);return !!(k&&k.capital===v.id);}],
       ['spaceport',()=>{if(v.level<3||countB(v,'spaceport'))return false;const k=G.countries.get(v.country);return !!(k&&k.capital===v.id);}],
       ['castle',()=>{if(v.level<2||countB(v,'castle'))return false;const k=G.countries.get(v.country);return !!(k&&k.capital===v.id);}],
     ];
@@ -2650,9 +2976,10 @@ function planBuilding(v,c){
   if(!v.want&&chance(.5))upgradeHousing(v,c);
 }
 function upgradeHousing(v,c){
-  const best=has(c,'masonry')?'house':has(c,'carpentry')?'hut':null;
-  if(!best||!afford(v.stock,BUILD[best].cost))return;
-  const rank={tent:0,hut:1,house:2};
+  /* the best home the culture can build that the town can pay for */
+  const best=HOUSING.find(t=>t!=='tent'&&has(c,BUILD[t].tech)&&afford(v.stock,BUILD[t].cost));
+  if(!best)return;
+  const rank=HOUSE_RANK;
   let old=null;
   for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.done&&rank[b.type]!==undefined&&rank[b.type]<rank[best]&&(!old||rank[b.type]<rank[old.type]))old=b;}
   if(!old)return;
@@ -2662,15 +2989,16 @@ function upgradeHousing(v,c){
   v.cap=capacity(v);
 }
 function placeBuilding(v,type){
-  const r=type==='farm'||type==='dock'?v.radius:Math.max(3,Math.floor(v.radius*.75));
-  const minD=type==='farm'?Math.max(3,v.radius*.45):0;
+  const field=type==='farm'||type==='plantation';
+  const r=field||type==='dock'?v.radius:Math.max(3,Math.floor(v.radius*.75));
+  const minD=field?Math.max(3,v.radius*.45):0;
   const ok=(i,x,y)=>{
     if(!walkable(i)||bldAt[i]||road[i]||dep[i])return false;
     if(owner[i]&&owner[i]!==v.id)return false;
     const dx=x-v.x,dy=y-v.y;
     if(Math.abs(dx)<=1&&Math.abs(dy)<=1)return false;
     if(type==='dock')return adjWater(i);
-    if(type==='farm')return ter[i]===GRASS&&dx*dx+dy*dy>=minD*minD;
+    if(field)return ter[i]===GRASS&&dx*dx+dy*dy>=minD*minD;
     if(ter[i]===HILLS&&type!=='tower')return false;
     if(adjWater(i))return false;
     return true;
@@ -2682,8 +3010,9 @@ function placeBuilding(v,type){
   return true;
 }
 function bestWeapon(v,c){const sm=v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='smithy';});
-  if(sm){if(has(c,'plasma'))return 9;if(has(c,'lasers'))return 8;if(has(c,'automatics'))return 7;if(has(c,'rifling'))return 6;if(has(c,'gunpowder'))return 5;if(has(c,'steel'))return 4;if(has(c,'iron'))return 3;if(has(c,'bronze'))return 2;}
-  return has(c,'tools')?1:0;}
+  if(sm){if(has(c,'plasma'))return 11;if(has(c,'lasers'))return 10;if(has(c,'automatics'))return 9;if(has(c,'rifling'))return 8;if(has(c,'gunpowder'))return 7;if(has(c,'steel'))return 6;if(has(c,'crossbows'))return 5;if(has(c,'iron'))return 4;if(has(c,'bronze'))return 3;}
+  /* bows need no smithy */
+  return has(c,'archery')?2:has(c,'tools')?1:0;}
 function bestArmor(v,c){const sm=v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='smithy';});
   if(sm&&has(c,'warfare')){if(has(c,'powerArmor'))return 6;if(has(c,'kevlar'))return 5;if(has(c,'steel'))return 4;if(has(c,'iron'))return 3;return 2;}
   return has(c,'hunting')?1:0;}
@@ -2901,7 +3230,7 @@ function captureCheck(v){
   let enemies=0,defense=0;const by=new Map();
   forNear(v.x+.5,v.y+.5,v.radius,o=>{
     if(o.sp!=='human'||o.age<16||o.age>=65)return;
-    const oc=countryOf(o),pw=1+o.weapon*.3+o.armor*.2;
+    const oc=countryOf(o),pw=1+WEAPONS[o.weapon].dmg*.075+o.armor*.2;
     if(oc===v.country)defense+=o.soldier?pw:pw*.35;
     else if(oc&&k.wars.has(oc)&&o.soldier){enemies+=pw;by.set(oc,(by.get(oc)||0)+pw);}
   });
@@ -3092,7 +3421,8 @@ function independenceChecks(){
     for(const v of G.villages.values()){
       if(!v.alive||v.country!==k.id||v.id===k.capital||v.pop<18)continue;
       if(dist(v.x,v.y,cap.x,cap.y)<40||isRuler({id:v.leader}))continue;
-      if(!chance((v.culture!==k.culture?.06:.02)+(k.wars.size?.03:0)))continue;
+      const loyal=(cap.hasPalace?.6:1)*(v.hasStatue?.7:1)*(v.hasManor?.8:1);
+      if(!chance(((v.culture!==k.culture?.06:.02)+(k.wars.size?.03:0))*loyal))continue;
       const nk=createCountry(v,true);
       for(const o of G.villages.values())if(o.alive&&o.country===k.id&&o.id!==k.capital&&dist(o.x,o.y,v.x,v.y)<22&&dist(o.x,o.y,v.x,v.y)<dist(o.x,o.y,cap.x,cap.y))o.country=nk.id;
       nk.rel.set(k.id,-55);k.rel.set(nk.id,-55);
@@ -3238,7 +3568,7 @@ function yearly(){
    ===================================================================== */
 const PRICE={food:1,wood:1.2,stone:1.5,ore:3,hide:2,gold:12,silver:6};
 const TRADE_RES=['food','wood','stone','ore'];
-const WORLD_RULES={wars:true};
+const WORLD_RULES={wars:true,autoEra:false};
 
 function currencyName(L){return makeName(()=>word(L,randi(1,2))+pick(['','o','an','a','i','ar','um','el','ix']),9);}
 function rateOf(kid){if(!kid)return 1;const k=G.countries.get(kid);return k&&k.cur?k.cur.rate:1;}
@@ -3273,7 +3603,7 @@ function earn(u,v,gold){
   const B=bonusOf(u.culture);gold*=1+(B.wealth||0)+(v&&v.hasBank?.2:0);
   const kid=countryOf(u),k=kid?G.countries.get(kid):null,tax=k?k.tax:0;
   payPerson(u,gold*(1-tax));
-  if(k){treasuryAdd(k,gold*tax);k.gdpAcc+=gold;}
+  if(k){const cap=G.villages.get(k.capital);treasuryAdd(k,gold*tax*(cap&&cap.hasPalace?1.15:1));k.gdpAcc+=gold;}
   if(v)v.gdpAcc=(v.gdpAcc||0)+gold;
 }
 /* eating from the communal stores costs a little; the poor are fed for free */
@@ -3528,7 +3858,7 @@ const CHRON_CAT={
   country:'nations',fall:'nations',found:'nations',join:'nations',abandon:'nations',grow:'nations',world:'nations',
   culture:'culture','culture-shift':'culture',tech:'culture',
   economy:'economy',trade:'economy',
-  disaster:'disasters'
+  disaster:'disasters',monument:'culture'
 };
 const CHRON_MINOR=new Set(['tech','wedding','grow','join','abandon','culture-shift']);
 const CHRON_CATS=[['all','All'],['war','Wars'],['rulers','Rulers'],['nations','Nations'],['culture','Culture & science'],['economy','Economy'],['disasters','Disasters']];
@@ -3597,6 +3927,12 @@ function recordStats(){
 }
 /* older saves: start the chronicle from the event log and the world graph from the old census */
 function upgradeStats(){
+  /* cultures from older saves may keep the eras they already reached */
+  for(const c of G.cultures.values())if(c.eraOk===undefined){
+    let m=0;for(const id of c.techs)if(TECH[id])m=Math.max(m,eraIdx(TECH[id].depth));
+    if(c.research&&TECH[c.research])m=Math.max(m,eraIdx(TECH[c.research].depth));
+    c.eraOk=m;c.eraWait=0;
+  }
   if(!G.warLog)G.warLog=[];
   if(!G.ids.w)G.ids.w=1;
   const seen=new Set(G.warLog);
@@ -3701,7 +4037,7 @@ function drawFx(ctx){
         break;}
       case 'arrow':case 'shot':{
         const tx=f.tx*T,ty=f.ty*T,cx=X+(tx-X)*p,cy=Y+(ty-Y)*p-Math.sin(p*Math.PI)*(f.type==='arrow'?12:0);
-        ctx.globalAlpha=1;ctx.fillStyle=f.type==='arrow'?'#e8d8b0':(f.col||'#ffe14a');ctx.fillRect(R(cx),R(cy),f.type==='arrow'?4:2,f.type==='arrow'?1:2);
+        ctx.globalAlpha=1;ctx.fillStyle=f.type==='arrow'?(f.bolt?'#c8ccd4':'#e8d8b0'):(f.col||'#ffe14a');ctx.fillRect(R(cx),R(cy),f.type==='arrow'?(f.bolt?3:4):2,f.type==='arrow'?1:2);
         if(f.type==='shot'&&f.t<3){ctx.fillStyle='#ffffff';ctx.fillRect(R(X),R(Y),3,3);}
         break;}
       case 'bless':{ctx.globalAlpha=1-p;ctx.fillStyle=f.t%4<2?'#fff27a':'#ffffff';for(let k=0;k<9;k++){const a=k*1.7+f.x;ctx.fillRect(R(X+Math.cos(a)*(f.r||2)*T*.7*((k+1)/9)),R(Y+Math.sin(a)*(f.r||2)*T*.5-p*20),2,2);}break;}
@@ -3718,10 +4054,11 @@ const CARRY_COL={food:'#e0503a',wood:'#8a5a30',stone:'#a8a39a',ore:'#8a6a5a',hid
 function bldFrame(b){return b.type==='campfire'?((G.frame>>3)%2):0;}
 function drawBuilding(ctx,b){
   const v=G.villages.get(b.v),c=v?G.cultures.get(v.culture):null,k=v&&v.country?G.countries.get(v.country):null;
-  const roof=c?c.color:'#a05030',flag=k&&k.alive?k.color:roof;
+  const roof=c?c.color:'#a05030',flag=k&&k.alive?k.color:roof,st=c&&c.eth||'';
   let type=b.type==='mine'?'mine'+(b.dep||1):b.type;
   if(type==='farm'&&b.done){const age=G.tick-b.harvest;type=age<90?'farmY':age>220?'farmR':'farm';}
-  const spr=buildingSprite(type,roof,flag,bldFrame(b));
+  if(type==='plantation'&&b.done){const age=G.tick-b.harvest;type=age<90?'plantY':age>220?'plantR':'plantation';}
+  const spr=buildingSprite(type,roof,flag,bldFrame(b),st);
   const px=b.x*T+Math.floor((T-spr.width)/2),py=(b.y+1)*T-spr.height;
   if(!b.done){
     ctx.globalAlpha=.25+.55*(b.prog/b.need);ctx.drawImage(spr,px,py);ctx.globalAlpha=1;
@@ -3972,6 +4309,7 @@ const SOUNDS={
   coin:(t,o)=>{sTone(t,1976,.06,'square',.05,null,o);sTone(t+.07,2637,.16,'square',.05,null,o);},
   hit:(t,o)=>{sNoise(t,.05,.2,'bandpass',3200,null,o,4);sTone(t,900,.07,'square',.04,420,o);},
   bite:(t,o)=>sNoise(t,.09,.2,'lowpass',800,300,o),
+  bow:(t,o)=>{sTone(t,520,.09,'triangle',.06,180,o);sNoise(t,.08,.12,'highpass',2600,null,o);},
   shot:(t,o)=>{sNoise(t,.18,.4,'lowpass',1800,250,o);sTone(t,160,.12,'square',.12,55,o);},
   mg:(t,o)=>{for(let k=0;k<4;k++){sNoise(t+k*.07,.06,.3,'lowpass',2000,400,o);}},
   laser:(t,o)=>sTone(t,1900,.18,'sawtooth',.06,280,o),
@@ -4022,10 +4360,11 @@ function fxSound(f){
   if(!AUDIO.on)return;
   if(f.type==='chat'){if(chance(.3))sfx('chat',f.x,f.y);return;}
   if(f.type==='hit'){sfx(f.melee?'hit':'bite',f.x,f.y,.8);return;}
-  if(f.type==='shot'){sfx(f.w===7?'mg':f.w===8?'laser':f.w===9?'plasma':'shot',f.x,f.y);return;}
+  if(f.type==='shot'){sfx(f.k==='mg'?'mg':f.k==='laser'?'laser':f.k==='plasma'?'plasma':'shot',f.x,f.y);return;}
+  if(f.type==='arrow'){sfx('bow',f.x,f.y,.8);return;}
   const n=FX_SOUND[f.type];if(n)sfx(n,f.x,f.y);
 }
-const EVENT_SOUND={war:'war',peace:'peace',country:'fanfare',culture:'fanfare',capture:'capture',fall:'fall',alliance:'peace',tribute:'capture',economy:'economy',royal:'crown',royaldeath:'toll'};
+const EVENT_SOUND={war:'war',peace:'peace',country:'fanfare',culture:'fanfare',capture:'capture',fall:'fall',alliance:'peace',tribute:'capture',economy:'economy',royal:'crown',royaldeath:'toll',era:'tech'};
 function eventSound(kind){const n=EVENT_SOUND[kind];if(n)sfx(n,undefined,undefined,.8);}
 const TOOL_SOUND={dep1:'dig',dep2:'dig',dep3:'coin',dep4:'coin',raise:'rumble',lower:'rumble',t0:'splash',t1:'splash',t2:'dig',t3:'dig',t4:'dig',t5:'rumble',t6:'rumble',forest:'rustle',axe:'chop',human:'pop',sheep:'baa',cow:'moo',deer:'bleat',rabbit:'squeak',chicken:'cluck',wolf:'howl',bear:'growl'};
 function toolSound(tool,x,y){const n=TOOL_SOUND[tool];if(n)sfx(n,x+.5,y+.5,tool==='wolf'?.6:1);}
@@ -4050,14 +4389,14 @@ const SPEEDS=[0,.5,1,2,4,8,16];
 const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
 const TOOL_DEFS={
   terrain:[['raise','Raise'],['lower','Lower'],['t0','Ocean'],['t1','Water'],['t2','Sand'],['t3','Grass'],['forest','Forest'],['t4','Hills'],['t5','Mountain'],['t6','Snow'],['axe','Cut Trees'],['dep1','Stone'],['dep2','Iron'],['dep3','Gold'],['dep4','Silver']],
-  life:[['human','Human'],['sheep','Sheep'],['cow','Cow'],['deer','Deer'],['rabbit','Rabbit'],['chicken','Chicken'],['wolf','Wolf'],['bear','Bear']],
+  life:[...HERITAGE_IDS.map(h=>['h_'+h,HERITAGE[h].name]),['sheep','Sheep'],['cow','Cow'],['deer','Deer'],['rabbit','Rabbit'],['chicken','Chicken'],['wolf','Wolf'],['bear','Bear']],
   powers:[['inspect','Inspect'],['lightning','Lightning'],['meteor','Meteor'],['bless','Bless'],['rain','Rain'],['fire','Fire'],['plague','Plague']],
 };
 const CAT_NAMES={terrain:'Terrain',life:'Life',powers:'Powers'};
 const BRUSH_TOOLS=new Set(['raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','meteor','dep1','dep2','dep3','dep4']);
 const TOOL_HINT={
   inspect:'Click anyone or any village to inspect it. Drag to pan.',raise:'Hold to raise land',lower:'Hold to lower land',forest:'Plant trees',axe:'Remove trees',
-  human:'Click land to spawn people. They will join a culture or found their own.',lightning:'Strike the land',meteor:'Blast a crater',bless:'Heal, feed and bless creatures',
+lightning:'Strike the land',meteor:'Blast a crater',bless:'Heal, feed and bless creatures',
   rain:'Regrow grass and forests',dep1:'Place stone deposits for quarries',dep2:'Place iron deposits for mines',dep3:'Place gold deposits for mines',dep4:'Place silver deposits for mines',fire:'Burn trees and buildings',plague:'Sicken creatures',
 };
 let toolIcons={};
@@ -4072,7 +4411,7 @@ function buildToolbar(){
   for(let d=1;d<=4;d++)toolIcons['dep'+d]=depositIcon(d);
   for(const k of ['raise','lower','forest','axe','inspect','lightning','meteor','bless','rain','fire','plague'])toolIcons[k]=rowIcon(k);
   for(const a of ANIMALS)toolIcons[a]=animalIcon(a);
-  toolIcons.human=humanIcon();
+  for(const h of HERITAGE_IDS){toolIcons['h_'+h]=humanIcon(h);TOOL_HINT['h_'+h]=`${HERITAGE[h].name} people — ${HERITAGE[h].perkText}. They join a culture or found their own.`;TOOL_SOUND['h_'+h]='pop';}
   const cats=$('cats');cats.innerHTML='';
   for(const c in TOOL_DEFS){const b=document.createElement('button');b.textContent=CAT_NAMES[c];b.dataset.cat=c;b.setAttribute('role','tab');b.onclick=()=>{UI.cat=c;renderTools();};cats.appendChild(b);}
   const br=$('brushes');br.innerHTML='';
@@ -4102,8 +4441,10 @@ function brushTiles(cx,cy,r,fn){for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx+
 function rerenderArea(cx,cy,r){for(let y=cy-r-1;y<=cy+r+1;y++)for(let x=cx-r-1;x<=cx+r+1;x++)renderTile(x,y);}
 function applyTool(tx,ty,isDown){
   if(tx<0||ty<0||tx>=W||ty>=H)return;
-  const tool=UI.tool,r=UI.brush;
+  let tool=UI.tool;const r=UI.brush;
   toolSound(tool,tx,ty);
+  /* the heritage buttons all spawn people, each of their own heritage */
+  if(tool.startsWith('h_')){UI.spawnEth=tool.slice(2);tool='human';}
   if(tool[0]==='t'&&tool.length===2){
     const tt=+tool[1];
     brushTiles(tx,ty,r,i=>{setHeight(i,PAINT_H[tt]+rand(-.012,.012));if(tt===GRASS&&tree[i])tree[i]=0;if(tt<=SAND)grass[i]=0;else grass[i]=1;});
@@ -4117,12 +4458,12 @@ function applyTool(tx,ty,isDown){
     }
     case 'forest':brushTiles(tx,ty,r,i=>{if(treeOk(i)&&chance(.55))tree[i]=1;});rerenderArea(tx,ty,r);return;
     case 'axe':brushTiles(tx,ty,r,i=>{tree[i]=0;});rerenderArea(tx,ty,r);return;
-    case 'human':case 'sheep':case 'cow':case 'deer':case 'rabbit':case 'chicken':case 'wolf':case 'bear':{
+    case 'sheep':case 'cow':case 'deer':case 'rabbit':case 'chicken':case 'wolf':case 'bear':case 'human':{
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<90)return;UI.lastSpawn=now;
       const i=ty*W+tx;if(!walkable(i)){addFx('bang',tx+.5,ty+.5);return;}
       if(tool==='human'){
         UI.sexFlip=!UI.sexFlip;
-        if(!spawnHuman(tx,ty,{sex:UI.sexFlip?1:0})){if(now-(UI.fullToast||0)>10000){UI.fullToast=now;toast({msg:`The world is at its limit of ${HUMAN_CAP} people.`,kind:'info'});}return;}
+        if(!spawnHuman(tx,ty,{sex:UI.sexFlip?1:0,eth:UI.spawnEth})){if(now-(UI.fullToast||0)>10000){UI.fullToast=now;toast({msg:`The world is at its limit of ${HUMAN_CAP} people.`,kind:'info'});}return;}
       }
       else{
         UI.sexFlip=!UI.sexFlip;
@@ -4287,6 +4628,7 @@ function humanPanel(u,P){
     if(!u.dead){h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,u.sick?'#7ad04a':'#6cc04a')}`;h+=sickRow(u);}
     h+=`<span>Doing</span><span>${esc(activityOf(u))}</span>`;
     h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'None (wanderer)'}</span>`;
+    if(heritageOf(u.eth))h+=`<span>Heritage</span><span>${esc(HERITAGE[u.eth].name)}</span>`;
     h+=`<span>Home</span><span>${v&&v.alive?lnk('village',v.id,v.name):(u.migr?'On the move':'—')}</span>`;
     h+=`<span>Country</span><span>${k?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'—'}</span>`;
     h+=`<span>Trait</span><span>${cap1(u.trait)}</span>`;
@@ -4364,7 +4706,7 @@ function villagePanel(v){
   h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing</span><span>Economy</span><span>${Math.round(v.gdp||0)} gold/yr</span><span>Founded</span><span>Year ${v.founded}</span>`;
   if(v.captureT>0)h+=`<span>Status</span><span style="color:#ff6a5a">Under siege!</span>`;
   h+=`</div><div class="sec">STOCKPILE</div><div>${stockLine(v)}</div>`;
-  const bname=b=>b.type==='mine'?(b.dep===1?'Stone quarry':DEP_NAMES[b.dep||2]+' mine'):BUILD[b.type].name;
+  const bname=b=>b.type==='mine'?(b.dep===1?'Stone quarry':DEP_NAMES[b.dep||2]+' mine'):b.type==='statue'&&b.label?b.label:BUILD[b.type].name;
   const cnt={},pend={};for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;const n=bname(b);(b.done?cnt:pend)[n]=((b.done?cnt:pend)[n]||0)+1;}
   h+=`<div class="sec">BUILDINGS</div><div>`+Object.entries(cnt).map(([t,n])=>`<span class="tag">${esc(t)}${n>1?' ×'+n:''}</span>`).join(' ')+Object.entries(pend).map(([t])=>` <span class="tag" style="background:#3a3050">building ${esc(t)}…</span>`).join('')+`</div>`;
   const J=v.jobs||{};const jn={merchant:'Merchants',food:'Gatherers',wood:'Woodcutters',stone:'Quarrymen',ore:'Miners',build:'Builders',craft:'Smiths',soldier:'Soldiers',idle:'Idle'};
@@ -4518,7 +4860,8 @@ function culturePanel(c,P){
     const cur=c.research?TECH[c.research]:null;
     let maxD=-1;for(const id of c.techs)maxD=Math.max(maxD,TECH[id].depth);
     h+=`<p style="margin:0 0 6px">${c.techs.size}/${TECHS.length} discovered · <b style="color:var(--gold);font-weight:normal">${maxD<0?'Stone Age':eraOf(maxD)}</b>${cur&&c.alive?` · researching ${esc(cur.name)} (${Math.floor(c.progress/(techCost(cur))*100)}%, about ${(n=>n+(n===1?' yr':' yrs'))(Math.max(1,Math.ceil((techCost(cur)-c.progress)/Math.max(1e-6,c.rate*TPY))))} left)`:''}</p>
-    <p class="hint" style="margin:0 0 6px">Research speed: ${fmt(c.rate*TPY)} pts/yr${(c.rawRate||0)>c.rate+1e-9?` — held at the yearly cap of ${fmt(RESEARCH_CAP)}`:` (yearly cap ${fmt(RESEARCH_CAP)})`}</p>`;
+    <p class="hint" style="margin:0 0 6px">Research speed: ${fmt(c.rate*TPY)} pts/yr${(c.rawRate||0)>(c.capRate??c.rate)+1e-9?` — held at the yearly cap of ${fmt(RESEARCH_CAP)}`:` (yearly cap ${fmt(RESEARCH_CAP)})`}${c.warSlow>0?` · <span style="color:#ff8a7a">war slows research by ${Math.round(c.warSlow*50)}%</span>`:''}</p>`;
+    if(c.alive&&c.eraWait)h+=`<div class="eraBox">The ${esc(c.name)} have learned all the ${esc(ERAS[c.eraOk||0][1])} has to teach and wait for your approval to enter the <b style="color:var(--gold);font-weight:normal">${esc(ERAS[c.eraWait][1])}</b>. <button data-act="approveEra" data-id="${c.id}">Approve</button></div>`;
     const sel=TECH[P.sel]?P.sel:c.research;
     if(sel)h+=techDetail(c,sel);
     h+=techTree(c,P);
@@ -4529,6 +4872,7 @@ function culturePanel(c,P){
     h+=`<span>Color</span><span><i class="sw" style="background:${c.color};width:28px;height:16px"></i></span><span>Founded</span><span>Year ${c.founded}</span>`;
     h+=`<span>Founder</span><span>${fd?personLink(fd.id):'—'}</span>`;
     if(par)h+=`<span>Split from</span><span>${lnk('culture',par.id,par.name)}</span>`;
+    if(heritageOf(c.eth))h+=`<span>Heritage</span><span>${esc(HERITAGE[c.eth].name)} — ${esc(HERITAGE[c.eth].perkText)}</span>`;
     h+=`<span>People</span><span>${c.pop}</span><span>Temperament</span><span>${c.aggr>.66?'Warlike':c.aggr>.33?'Proud':'Peaceful'}</span><span>Scholarship</span><span>${c.sci>1.08?'Studious':c.sci>.95?'Steady':'Practical'}</span>`;
     const fx=c.bonus&&Object.keys(c.bonus).length?fxText(c.bonus):'';
     if(fx)h+=`<span>Bonuses</span><span>${esc(fx)}</span>`;
@@ -4582,7 +4926,8 @@ function toast(e){
   const box=$('toasts');if(!box)return;
   const d=document.createElement('div');d.className='toast pbox '+(e.kind||'');
   d.textContent=(e.year!==undefined?`Year ${e.year}: `:'')+e.msg;
-  if(e.x!==undefined)d.onclick=()=>{centerOn(e.x,e.y);d.remove();};else d.onclick=()=>d.remove();
+  if(e.kind==='era')d.onclick=()=>{erasModal();d.remove();};
+  else if(e.x!==undefined)d.onclick=()=>{centerOn(e.x,e.y);d.remove();};else d.onclick=()=>d.remove();
   box.appendChild(d);while(box.children.length>3)box.firstChild.remove();
   setTimeout(()=>d.remove(),5000);
 }
@@ -4592,7 +4937,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -4617,6 +4962,25 @@ function newWorldModal(){
 }
 
 /* ---------------- events ---------------- */
+/* cultures waiting to enter a new era */
+function erasModal(){
+  const list=[...G.cultures.values()].filter(c=>c.alive&&c.eraWait).sort((a,b)=>b.pop-a.pop);
+  let h=`<h2>NEW ERAS</h2><p class="hint">A culture pauses its research when it has learned everything its current era offers. Approve to let it move on.</p>`;
+  if(!list.length)h+=`<p>No culture is waiting right now.</p>`;
+  else h+=`<div class="list">`+list.map(c=>{
+    const next=TECHS.filter(t=>!c.techs.has(t.id)&&t.req.every(r=>c.techs.has(r))&&eraIdx(t.depth)===c.eraWait).slice(0,4).map(t=>t.name);
+    return `<div class="item" style="cursor:default;flex-wrap:wrap"><i class="sw" style="background:${c.color}"></i><span class="grow">${esc(c.name)} <span class="dim">· ${c.pop} people · ${esc(ERAS[c.eraOk||0][1])} → <b style="color:var(--gold);font-weight:normal">${esc(ERAS[c.eraWait][1])}</b></span></span><button data-era="${c.id}">Approve</button>`+
+      (next.length?`<span class="dim" style="flex-basis:100%;font-size:15px;padding-left:20px">Unlocks research of ${esc(next.join(', '))}${next.length===4?'…':''}</span>`:'')+`</div>`;}).join('')+`</div>`;
+  h+=`<div class="btns">${list.length>1?'<button data-era="all">Approve all</button>':''}<label class="hint" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="autoEra" ${WORLD_RULES.autoEra?'checked':''}> Approve new eras automatically</label><button data-era="close">Close</button></div>`;
+  showModal(h);
+  $('modalBox').onclick=e=>{
+    const b=e.target.closest('[data-era]');if(!b)return;const id=b.dataset.era;
+    if(id==='close'){hideModal();return;}
+    if(id==='all')for(const c of list)approveEra(c);else approveEra(G.cultures.get(+id));
+    updateStats();renderPanel(true);if(erasPending())erasModal();else hideModal();
+  };
+  const cb=$('autoEra');if(cb)cb.onchange=()=>{WORLD_RULES.autoEra=cb.checked;if(cb.checked){for(const c of G.cultures.values())if(c.alive&&c.eraWait&&!c.research){c.eraWait=0;chooseResearch(c);}updateStats();renderPanel(true);erasModal();}};
+}
 function setWorldWars(on){
   WORLD_RULES.wars=on;
   const b=$('bWars');if(b){b.textContent=on?'Wars: On':'Wars: Off';b.classList.toggle('on',on);}
@@ -4641,6 +5005,7 @@ function bindUI(){
   $('bNames').onclick=e=>{viewOpts.names=!viewOpts.names;e.currentTarget.classList.toggle('on',viewOpts.names);};
   $('bWars').onclick=()=>setWorldWars(!WORLD_RULES.wars);
   $('bSound').onclick=()=>setSound(!AUDIO.on);setSound(AUDIO.on);
+  $('bEras').onclick=erasModal;
   $('bNew').onclick=newWorldModal;$('bSaves').onclick=()=>{SaveUI.confirm=null;savesModal();};$('bHelp').onclick=helpModal;
   $('modal').addEventListener('click',e=>{if(e.target.id==='modal')hideModal();});
   $('panelBody').addEventListener('click',e=>{
@@ -4660,6 +5025,7 @@ function bindUI(){
       case 'rk':UI.panel.rk=id;UI.panel.rm=null;renderPanel(true);break;
       case 'rm':UI.panel.rm=id;renderPanel(true);break;
       case 'cmp':UI.panel.cm=id;renderPanel(true);break;
+      case 'approveEra':approveEra(G.cultures.get(+id));updateStats();renderPanel(true);break;
       case 'wmore':UI.panel.wlim=(UI.panel.wlim||25)+25;renderPanel(true);break;
       case 'vfree':case 'vrevolt':case 'vfound':{
         const v=G.villages.get(UI.panel.id);if(!v)break;
@@ -4751,7 +5117,7 @@ function bindUI(){
       const now=performance.now(),dt=Math.max(1,now-pan.lt);pan.vx=pan.vx*.5+(e.clientX-pan.lx)/dt*.5;pan.vy=pan.vy*.5+(e.clientY-pan.ly)/dt*.5;pan.lx=e.clientX;pan.ly=e.clientY;pan.lt=now;
       cam.x=pan.cx-(e.clientX-pan.x)*DPR/cam.z;cam.y=pan.cy-(e.clientY-pan.y)*DPR/cam.z;clampCam();G.follow=0;return;
     }
-    if(UI.painting){const i=t.y*W+t.x;if(i!==UI.lastTile||UI.tool==='human'||ANIMALS.includes(UI.tool)){UI.lastTile=i;if(UI.tool!=='raise'&&UI.tool!=='lower')applyTool(t.x,t.y,false);}}
+    if(UI.painting){const i=t.y*W+t.x;if(i!==UI.lastTile||UI.tool.startsWith('h_')||ANIMALS.includes(UI.tool)){UI.lastTile=i;if(UI.tool!=='raise'&&UI.tool!=='lower')applyTool(t.x,t.y,false);}}
   });
   const up=e=>{
     ptrs.delete(e.pointerId);
@@ -4790,6 +5156,8 @@ function updateStats(){
   const ks=[...G.countries.values()].filter(k=>k.alive),wars=new Set();for(const k of ks)for(const o of k.wars.keys())wars.add(Math.min(k.id,o)+'-'+Math.max(k.id,o));
   const html=`Year <b>${G.year}</b> · People <b>${G.humans}</b> · Animals <b>${G.animals}</b> · Countries <b>${ks.length}</b>${wars.size?` · <span style="color:#ff6a5a">Wars ${wars.size}</span>`:''}`;
   if(html!==UI.statsHtml){UI.statsHtml=html;$('stats').innerHTML=html;}
+  const n=erasPending(),be=$('bEras');
+  if(be&&be.dataset.n!==String(n)){be.dataset.n=n;be.textContent=n?`Eras (${n})`:'Eras';be.classList.toggle('alert',n>0);}
 }
 
 /* ================= SAVING & LOADING =================
@@ -4797,7 +5165,7 @@ function updateStats(){
    into JSON that keeps shared references, Maps, Sets and typed arrays intact.
    Slots live in this browser (IndexedDB, falling back to localStorage); a world can also be
    exported to a .json file and imported again. */
-const SAVE_VER=1,SAVE_SLOTS=6,AUTOSAVE_MS=180000;
+const SAVE_VER=2,SAVE_SLOTS=6,AUTOSAVE_MS=180000;
 const TYPED={Float32Array,Float64Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,Int16Array,Int32Array,Uint8ClampedArray};
 
 function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
@@ -4880,6 +5248,22 @@ function deserializeWorld(text){
   if(!s||!s.G||!s.world||!(s.W>0)||!(s.H>0))throw new Error('The save is damaged.');
   return {s,meta:file.meta||{}};
 }
+/* bring an older save up to date (version 1 had no bow or crossbow) */
+function migrateSave(ver){
+  if(ver<2){
+    for(const u of G.people.values())if(typeof u.weapon==='number')u.weapon=WEAPON_V1[u.weapon]??0;
+    for(const v of G.villages.values()){
+      if(v.arm&&v.arm.w){const w=new Array(WEAPONS.length).fill(0);v.arm.w.forEach((n,t)=>{const nt=WEAPON_V1[t];if(nt!==undefined&&Number.isFinite(n))w[nt]=n;});v.arm.w=w;}
+      if(v.craftNeed&&v.craftNeed.kind==='w')v.craftNeed.tier=WEAPON_V1[v.craftNeed.tier]??0;
+    }
+  }
+  /* armouries always hold one count per weapon and armour type */
+  for(const v of G.villages.values()){
+    if(!v.arm)v.arm={w:[],a:[]};
+    const fit=(a,n)=>{const o=new Array(n).fill(0);(a||[]).forEach((x,i)=>{if(i<n&&Number.isFinite(x))o[i]=x;});return o;};
+    v.arm.w=fit(v.arm.w,WEAPONS.length);v.arm.a=fit(v.arm.a,ARMORS.length);
+  }
+}
 function applyWorld(s){
   rnd=mulberry32((Math.random()*2e9)|0);
   resetState();
@@ -4891,9 +5275,11 @@ function applyWorld(s){
   G.fx=[];G.selected=null;G.follow=0;
   const tb=$('toasts');if(tb)tb.innerHTML='';
   if(!(G.rulers instanceof Set))G.rulers=new Set();
+  migrateSave(s.ver||1);
   upgradeStats();
   if(s.lang)GENERIC_LANG=s.lang;
   if(s.rules)Object.assign(WORLD_RULES,s.rules);
+  WORLD_RULES.autoEra=!!(s.rules&&s.rules.autoEra);
   const bw=$('bWars');if(bw){bw.textContent=WORLD_RULES.wars?'Wars: On':'Wars: Off';bw.classList.toggle('on',WORLD_RULES.wars);}
   renderAllTiles();flushTerrain();
   G.territoryDirty=true;G.ovDirty=true;G.miniDirty=true;
@@ -5431,8 +5817,8 @@ function spawnBands(){
     for(let t=0;t<60;t++){const i=randomLand(i=>ter[i]===GRASS);if(i<0)break;const x=i%W,y=(i/W)|0;if(centers.every(([cx,cy])=>dist(x,y,cx,cy)>35)){c=i;break;}}
     if(c<0)continue;
     centers.push([c%W,(c/W)|0]);
-    const size=randi(4,6);
-    for(let k=0;k<size;k++){const i=findTile(c%W+randi(-2,2),((c/W)|0)+randi(-2,2),3,walkable);if(i>=0)spawnHuman(i%W,(i/W)|0,{sex:k%2});}
+    const size=randi(4,6),eth=pick(HERITAGE_IDS);
+    for(let k=0;k<size;k++){const i=findTile(c%W+randi(-2,2),((c/W)|0)+randi(-2,2),3,walkable);if(i>=0)spawnHuman(i%W,(i/W)|0,{sex:k%2,eth});}
   }
 }
 function newWorld(o){
