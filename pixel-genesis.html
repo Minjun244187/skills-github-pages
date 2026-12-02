@@ -113,6 +113,15 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .centry .grow{white-space:normal;overflow:visible;text-overflow:clip}
 .k-war{border-left-color:#eb6263}.k-rulers{border-left-color:#d28e05}.k-nations{border-left-color:#338ced}
 .k-culture{border-left-color:#00a888}.k-economy{border-left-color:#0aac23}.k-disasters{border-left-color:#9887ef}
+.war{background:var(--panel2);border:2px solid #000;border-left:4px solid #6a5a84;padding:5px 8px;margin:0 0 6px}
+.war.on{border-left-color:#eb6263}
+.whead{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.whead b{font-weight:normal;color:var(--gold)}
+.wyrs{color:var(--muted);font-size:16px;margin:1px 0 3px}
+.wsides{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:4px}
+.wside{display:inline-flex;align-items:center;gap:4px}
+.wvs{color:var(--muted);font-size:16px}
+.wkv{grid-template-columns:92px 1fr;font-size:17px}
 .rrow{gap:6px}
 .rrow .rn{min-width:22px;text-align:right;color:var(--muted)}
 .rrow .grow{display:flex;flex-direction:column;gap:2px}
@@ -572,12 +581,15 @@ function setPersonName(u,first,last,why){
 function roman(n){const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const [v,r] of m)while(n>=v){s+=r;n-=v;}return s;}
 
 /* ---------------- global state ---------------- */
-const G={};
-function resetState(){
-  Object.assign(G,{tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
-    countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1},
-    sc:{},alpha:1,rails:[],chron:[],wst:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0});
+/* G gets every field up front: an object grown one property at a time slips into V8's slow
+   dictionary mode, and G is read millions of times a game year */
+function freshState(){
+  return {tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
+    countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1},warLog:[],
+    sc:{},alpha:1,rails:[],chron:[],wst:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0};
 }
+const G=freshState();
+function resetState(){Object.assign(G,freshState());}
 resetState();
 
 const LOUD_KINDS=new Set(['war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath']);
@@ -603,6 +615,7 @@ let hgt,moist,ter,tree,grass,traffic,road,rail,owner,bldAt,resv,dirtyMark,dep,de
 const DEP_NAMES=['','Stone','Iron','Gold','Silver'],DEP_RES=['','stone','ore','gold','silver'],DEP_AMT=[0,420,260,90,140];
 const DEP_HEX={1:['#aba69c','#d2cdc3','#77726b'],2:['#6e5a4e','#8c7464','#4a3a32','#c8662e'],3:['#7a6a52','#968468','#5a4a38','#ffd23a','#fff4b0'],4:['#77777f','#9a9aa4','#55555c','#dfe9fa','#ffffff']};
 const OT=8; // overlay pixels per tile (borders are drawn at half resolution and scaled up)
+let halfCan=null,halfCtx=null,halfAll=true;const halfTiles=[];
 let terrCan,terrCtx,terrImg,terrBuf,ovCan,ovCtx,ovImg,ovBuf,miniCan,miniCtx,miniImg,miniBuf,miniBase;
 const dirtyTiles=[];let fullDirty=true;
 
@@ -615,6 +628,7 @@ function allocWorld(w,h){
   grass=new Float32Array(N);traffic=new Uint16Array(N);road=new Uint8Array(N);rail=new Uint8Array(N);dep=new Uint8Array(N);depAmt=new Uint16Array(N);owner=new Int32Array(N);
   bldAt=new Int32Array(N);resv=new Uint32Array(N);dirtyMark=new Uint8Array(N);dirtyTiles.length=0;
   terrCan=makeCanvas(W*T,H*T);terrCtx=terrCan.getContext('2d');terrImg=terrCtx.createImageData(W*T,H*T);terrBuf=new Uint32Array(terrImg.data.buffer);
+  halfCan=makeCanvas(W*T/2,H*T/2);halfCtx=halfCan.getContext('2d');halfAll=true;halfTiles.length=0;
   ovCan=makeCanvas(W*OT,H*OT);ovCtx=ovCan.getContext('2d');ovImg=ovCtx.createImageData(W*OT,H*OT);ovBuf=new Uint32Array(ovImg.data.buffer);
   miniCan=makeCanvas(W,H);miniCtx=miniCan.getContext('2d');miniImg=miniCtx.createImageData(W,H);miniBuf=new Uint32Array(miniImg.data.buffer);miniBase=new Uint32Array(N);
   allocPath();allocGrid();
@@ -780,10 +794,26 @@ function renderTile(tx,ty){
 function renderTileN(i){const x=i%W,y=(i/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)renderTile(x+dx,y+dy);}
 function renderAllTiles(){for(let y=0;y<H;y++)for(let x=0;x<W;x++)renderTile(x,y);fullDirty=true;}
 function flushTerrain(){
-  if(fullDirty||dirtyTiles.length>250){terrCtx.putImageData(terrImg,0,0);}
-  else for(const i of dirtyTiles){const x=i%W,y=(i/W)|0;terrCtx.putImageData(terrImg,0,0,x*T,y*T,T,T);}
+  if(fullDirty||dirtyTiles.length>250){
+    /* upload only the rectangle that changed, not the whole world */
+    if(fullDirty)terrCtx.putImageData(terrImg,0,0);
+    else{let x0=W,y0=H,x1=-1,y1=-1;for(const i of dirtyTiles){const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+      terrCtx.putImageData(terrImg,0,0,x0*T,y0*T,(x1-x0+1)*T,(y1-y0+1)*T);}
+    halfAll=true;halfTiles.length=0;
+  }
+  else for(const i of dirtyTiles){const x=i%W,y=(i/W)|0;terrCtx.putImageData(terrImg,0,0,x*T,y*T,T,T);if(!halfAll){if(halfTiles.length>400)halfAll=true;else halfTiles.push(i);}}
   for(const i of dirtyTiles)dirtyMark[i]=0;
   dirtyTiles.length=0;fullDirty=false;
+}
+
+/* the farthest zoom draws a pre-shrunk copy: smoothing the full-size terrain down every frame was costly.
+   Each half-size pixel averages the same 2x2 block that drawing at half scale would. */
+function freshHalf(){
+  if(!halfCan)return null;
+  halfCtx.imageSmoothingEnabled=true;
+  if(halfAll){halfCtx.clearRect(0,0,halfCan.width,halfCan.height);halfCtx.drawImage(terrCan,0,0,W*T,H*T,0,0,W*T/2,H*T/2);halfAll=false;halfTiles.length=0;}
+  else if(halfTiles.length){for(const i of halfTiles){const x=i%W,y=(i/W)|0;halfCtx.clearRect(x*T/2,y*T/2,T/2,T/2);halfCtx.drawImage(terrCan,x*T,y*T,T,T,x*T/2,y*T/2,T/2,T/2);}halfTiles.length=0;}
+  return halfCan;
 }
 
 /* ---------------- noise & generation ---------------- */
@@ -1387,7 +1417,7 @@ function tileCost(i){return road[i]?.6:ter[i]===HILLS?1.6:tree[i]?1.2:1;}
 let pathCalls=0;
 /* returns array of tile indices (next step first) to goal, or to the closest reachable tile; null if no progress possible */
 function findPath(s,g,budget,walkFn){
-  const wf=walkFn||walkable;
+  const wf=walkFn||walkable,land=wf===walkable;
   pathCalls++;
   if(++pfStamp>=0xFFFFFFF0){pfSeen.fill(0);pfClosed.fill(0);pfStamp=1;}
   const st=pfStamp;hl=0;
@@ -1406,8 +1436,14 @@ function findPath(s,g,budget,walkFn){
       const nx=cx+DX[k],ny=cy+DY[k];
       if(nx<0||ny<0||nx>=W||ny>=H)continue;
       const n=ny*W+nx;
-      if(pfClosed[n]===st||!wf(n))continue;
-      if(k>=4&&(!wf(cy*W+nx)||!wf(ny*W+cx)))continue;
+      if(pfClosed[n]===st)continue;
+      if(land){ /* walkable() written out: sand, grass or hills */
+        const t=ter[n];if(t!==SAND&&t!==GRASS&&t!==HILLS)continue;
+        if(k>=4){const a=ter[cy*W+nx],b=ter[ny*W+cx];if(a!==SAND&&a!==GRASS&&a!==HILLS||b!==SAND&&b!==GRASS&&b!==HILLS)continue;}
+      }else{
+        if(!wf(n))continue;
+        if(k>=4&&(!wf(cy*W+nx)||!wf(ny*W+cx)))continue;
+      }
       const ng=pfG[cur]+tileCost(n)*(k>=4?1.4142:1);
       if(pfSeen[n]!==st||ng<pfG[n]){pfSeen[n]=st;pfG[n]=ng;pfFrom[n]=cur;hpush(n,ng+hf(n));}
     }
@@ -1419,11 +1455,15 @@ function findPath(s,g,budget,walkFn){
 }
 
 /* ---------------- spatial hash ---------------- */
-const CELL=8;let gw=1,gh=1,cells=[];
-function allocGrid(){gw=Math.ceil(W/CELL);gh=Math.ceil(H/CELL);cells=Array.from({length:gw*gh},()=>[]);}
+const CELL=8;let gw=1,gh=1,cells=[],usedCells=[];
+function allocGrid(){gw=Math.ceil(W/CELL);gh=Math.ceil(H/CELL);cells=Array.from({length:gw*gh},()=>[]);usedCells=[];}
+/* only the cells filled last tick need emptying */
 function rebuildGrid(){
-  for(let k=0;k<cells.length;k++)cells[k].length=0;
-  for(const u of G.units){if(u.dead)continue;const cx=clamp((u.x/CELL)|0,0,gw-1),cy=clamp((u.y/CELL)|0,0,gh-1);cells[cy*gw+cx].push(u);}
+  for(let k=0;k<usedCells.length;k++)cells[usedCells[k]].length=0;
+  usedCells.length=0;
+  const us=G.units;
+  /* also remembers where every unit stood, for smooth drawing between ticks */
+  for(let k=0;k<us.length;k++){const u=us[k];u.ox=u.x;u.oy=u.y;if(u.dead)continue;const cx=clamp((u.x/CELL)|0,0,gw-1),cy=clamp((u.y/CELL)|0,0,gh-1),c=cy*gw+cx,a=cells[c];if(!a.length)usedCells.push(c);a.push(u);}
 }
 function nearest(x,y,r,pred){
   let best=null,bd=r*r;
@@ -1491,7 +1531,7 @@ function initHuman(u,o){
 /* ---------------- movement ---------------- */
 function stepMove(u,boost){
   const ti=u.path[u.pi];
-  if(!(WATER_VEH.has(u.veh)?canSail(ti,u.veh):walkable(ti))){u.path=null;return true;}
+  if(!(u.veh&&WATER_VEH.has(u.veh)?canSail(ti,u.veh):walkable(ti))){u.path=null;return true;}
   const tx=(ti%W)+.5,ty=((ti/W)|0)+.5;
   const dx=tx-u.x,dy=ty-u.y,d=Math.hypot(dx,dy);
   const cur=idxOf(u);
@@ -2892,7 +2932,7 @@ function captureVillage(v,nk){
       const oldPop=left.reduce((a,o)=>a+o.pop,0);
       if(oldPop<nk.pop*.6&&old.stance!=='peaceful'||oldPop<nk.pop*.4){
         if(chance(.5))annexCountry(old,nk,'conquered and annexed');
-        else{relocateCapital(old);makeTruceRaw(old,nk);makeTributary(old,nk,'surrendered and became');}
+        else{relocateCapital(old);makeTruceRaw(old,nk,`The ${old.name} lost its capital and surrendered`,nk.id);makeTributary(old,nk,'surrendered and became');}
       }else relocateCapital(old);
     }
   }
@@ -2904,6 +2944,11 @@ function relocateCapital(k){
 function fallCountry(k,by,quiet){
   if(!k.alive)return;
   k.alive=false;k.fell=G.year;k.overlord=0;
+  for(const [oid,w] of k.wars){
+    if(by&&oid===by.id)endWar(w,`The ${k.name} fell to the ${by.name}`,oid);
+    else if(by)endWar(w,`Ended when the ${k.name} fell to the ${by.name}`,0);
+    else endWar(w,`The ${k.name} collapsed`,oid);
+  }
   for(const o of G.countries.values()){o.rel.delete(k.id);o.wars.delete(k.id);o.truce.delete(k.id);o.allies.delete(k.id);if(o.overlord===k.id)o.overlord=0;}
   k.wars.clear();k.allies.clear();
   endReign(k,'the country fell');
@@ -2952,31 +2997,56 @@ function countryContact(a,b){
     for(const vb of G.villages.values()){if(!vb.alive||vb.country!==b.id)continue;const d=dist(va.x,va.y,vb.x,vb.y)-va.radius-vb.radius;if(d<md)md=d;}}
   return md;
 }
-function declareWar(a,b){
+/* ---------------- war records ----------------
+   Each war (one per pair of countries) is kept in G.warLog for good, with its cause, both sides'
+   names as they were, casualties, captured towns and how it ended. Recording never rolls dice. */
+function newWar(a,b,cause){
+  const id=G.ids.w||1;G.ids.w=id+1;
+  const p=k=>k.place||k.name;
+  const w={start:G.year,cas:0,att:a.id,kills:{},caps:{},id,def:b.id,cause:cause||'Unknown',name:`${p(a)}–${p(b)} War`,an:a.name,dn:b.name,ac:a.color,dc:b.color,end:null,outcome:'',win:0};
+  (G.warLog||(G.warLog=[])).push(w);
+  return w;
+}
+function endWar(w,outcome,win){
+  if(!w||(w.end!==null&&w.end!==undefined))return;
+  w.end=G.year;w.outcome=outcome||'Ended';
+  if(win!==undefined)w.win=win;
+  else{const sa=warScore(w,w.att),sd=warScore(w,w.def);w.win=sa>=3&&sa>=sd*1.5?w.att:sd>=3&&sd>=sa*1.5?w.def:0;}
+}
+function warCause(att,def,rel,md){
+  const why=[],cu=G.cultures.get(att.culture)||{aggr:.5};
+  if(md<8)why.push('border disputes');else if(md<30)why.push('competition for land');
+  if(att.culture!==def.culture)why.push('rival cultures');
+  if(att.stance==='aggressive')why.push(`the ${att.name}'s aggressive war policy`);else if(cu.aggr>.6)why.push('a warlike temperament');
+  why.push(`${relLabel(rel).toLowerCase()} relations (${Math.round(rel)})`);
+  const s=why.join(', ');return s.charAt(0).toUpperCase()+s.slice(1);
+}
+function declareWar(a,b,cause){
   if(a===b||!a.alive||!b.alive||a.wars.has(b.id))return;
   if(a.overlord===b.id)a.overlord=0;
   if(b.overlord===a.id)b.overlord=0;
-  const war={start:G.year,cas:0,att:a.id,kills:{},caps:{}};
+  const war=newWar(a,b,cause);
   a.wars.set(b.id,war);b.wars.set(a.id,war);
   a.allies.delete(b.id);b.allies.delete(a.id);
   a.rel.set(b.id,Math.min(a.rel.get(b.id)||0,-60));b.rel.set(a.id,a.rel.get(b.id));
   log(`⚔ The ${a.name} declared war on the ${b.name}!`,'war');
   for(const id of b.allies){const x=G.countries.get(id);if(!x||!x.alive||x===a||x.wars.has(a.id)||x.allies.has(a.id)||(x.truce.get(a.id)||0)>G.year)continue;
-    if(chance(.55)){const w2={start:G.year,cas:0,att:x.id,kills:{},caps:{}};x.wars.set(a.id,w2);a.wars.set(x.id,w2);log(`The ${x.name} joined the war to defend its ally, the ${b.name}`,'war');}}
+    if(chance(.55)){const w2=newWar(x,a,`Came to the defence of its ally, the ${b.name}`);x.wars.set(a.id,w2);a.wars.set(x.id,w2);log(`The ${x.name} joined the war to defend its ally, the ${b.name}`,'war');}}
   /* tributary states fight alongside their overlords */
   for(const [side,foe] of [[a,b],[b,a]])for(const x of G.countries.values()){
     if(!x.alive||x.overlord!==side.id||x===foe||x.wars.has(foe.id))continue;
-    const w3={start:G.year,cas:0,att:x.id,kills:{},caps:{}};x.wars.set(foe.id,w3);foe.wars.set(x.id,w3);
+    const w3=newWar(x,foe,`Called to arms by its overlord, the ${side.name}`);x.wars.set(foe.id,w3);foe.wars.set(x.id,w3);
   }
 }
-function makeTruceRaw(a,b){a.wars.delete(b.id);b.wars.delete(a.id);}
+function makeTruceRaw(a,b,outcome,win){const w=a.wars.get(b.id);a.wars.delete(b.id);b.wars.delete(a.id);if(w)endWar(w,outcome,win);}
 function makeTruce(a,b,terms){
   const war=a.wars.get(b.id);
   a.wars.delete(b.id);b.wars.delete(a.id);
   const until=G.year+randi(8,15);a.truce.set(b.id,until);b.truce.set(a.id,until);
   a.rel.set(b.id,-10);b.rel.set(a.id,-10);
   log(`🕊 The ${a.name} and the ${b.name} signed a truce`,'peace');
-  if(terms&&war)peaceTerms(a,b,war);
+  const res=terms&&war?peaceTerms(a,b,war):null;
+  if(war){if(res)endWar(war,res.txt,res.win);else endWar(war,terms?'Truce signed':'Peace imposed by the gods');}
 }
 function relLabel(r){return r>=60?'Friendly':r>=20?'Cordial':r>-20?'Neutral':r>-50?'Tense':'Hostile';}
 function diplomacy(a,b){
@@ -3008,7 +3078,7 @@ function diplomacy(a,b){
       if(chance(.08+(ca.aggr+cb.aggr)*.12+extra)){
         let att=ca.aggr+rnd()*.3+(a.stance==='aggressive'?.5:0)>=cb.aggr+rnd()*.3+(b.stance==='aggressive'?.5:0)?a:b;
         if(att===a&&!(canA&&rel<thrA))att=b;else if(att===b&&!(canB&&rel<thrB))att=a;
-        declareWar(att,att===a?b:a);return;
+        declareWar(att,att===a?b:a,warCause(att,att===a?b:a,rel,md));return;
       }
     }
   }
@@ -3058,7 +3128,7 @@ function secede(v,revolt){
     nk.stance='aggressive';
     log(`🔥 ${v.name} rose in revolt against the ${k.name} and proclaimed the ${nk.name}!${joined.length?' '+joined.join(', ')+(joined.length>1?' joined':' joined')+' the rebels.':''}`,'war',v.x,v.y);
     k.truce.delete(nk.id);nk.truce.delete(k.id);
-    declareWar(nk,k);
+    declareWar(nk,k,`Revolt: ${v.name} rose up against the ${k.name}`);
     nk.rel.set(k.id,-90);k.rel.set(nk.id,-90);
   }else{
     const until=G.year+15;nk.truce.set(k.id,until);k.truce.set(nk.id,until);
@@ -3122,7 +3192,7 @@ function yearly(){
     if(!o||!o.alive){k.overlord=0;continue;}
     if((k.rel.get(o.id)||0)<-30&&k.pop>o.pop*.45&&chance(.12)){
       k.overlord=0;log(`The ${k.name} rose up against its overlord, the ${o.name}!`,'war');
-      if(WORLD_RULES.wars)declareWar(k,o);
+      if(WORLD_RULES.wars)declareWar(k,o,`Uprising of a tributary against its overlord, the ${o.name}`);
     }
   }
   economyYear();
@@ -3411,9 +3481,9 @@ function economyYear(){
 function makeTributary(k,o,why){
   if(!k.alive||!o.alive||k===o)return;
   if(o.overlord===k.id)o.overlord=0;
-  for(const [id] of [...k.wars])if(id===o.id){k.wars.delete(o.id);o.wars.delete(k.id);}
+  for(const [id,w] of [...k.wars])if(id===o.id){endWar(w,`The ${k.name} became a tributary of the ${o.name}`,o.id);k.wars.delete(o.id);o.wars.delete(k.id);}
   // a new tributary leaves its own wars
-  for(const [id] of [...k.wars]){const x=G.countries.get(id);if(x){x.wars.delete(k.id);}k.wars.delete(id);}
+  for(const [id,w] of [...k.wars]){endWar(w,`Ended when the ${k.name} became a tributary of the ${o.name}`,0);const x=G.countries.get(id);if(x){x.wars.delete(k.id);}k.wars.delete(id);}
   for(const x of G.countries.values())if(x.overlord===k.id)x.overlord=o.id;
   k.overlord=o.id;k.allies.delete(o.id);
   const rel=Math.max(k.rel.get(o.id)||0,0);k.rel.set(o.id,rel);o.rel.set(k.id,rel);
@@ -3437,13 +3507,15 @@ function warScore(war,id){return (war.kills&&war.kills[id]||0)+(war.caps&&war.ca
 function peaceTerms(a,b,war){
   const sa=warScore(war,a.id),sb=warScore(war,b.id);
   const w=sa>=sb?a:b,l=w===a?b:a,sw=Math.max(sa,sb),sl=Math.min(sa,sb);
-  if(sw<5||sw<sl*2)return;
-  if(l.pop<w.pop*.55&&!l.overlord&&chance(.6)){makeTributary(l,w,'was forced to become');return;}
+  if(sw<5||sw<sl*2)return {txt:'Truce — neither side prevailed',win:0};
+  if(l.pop<w.pop*.55&&!l.overlord&&chance(.6)){makeTributary(l,w,'was forced to become');return {txt:`Truce — the ${l.name} was forced to become a tributary of the ${w.name}`,win:w.id};}
   const vs=[...G.villages.values()].filter(v=>v.alive&&v.country===l.id&&v.id!==l.capital);
   if(vs.length){
     const cap=G.villages.get(w.capital)||vs[0];vs.sort((x,y)=>dist(x.x,x.y,cap.x,cap.y)-dist(y.x,y.y,cap.x,cap.y));
     const v=vs[0];v.country=w.id;log(`The ${l.name} ceded ${v.name} to the ${w.name} in the peace treaty`,'capture',v.x,v.y);G.ovDirty=true;G.territoryDirty=true;
+    return {txt:`Truce — the ${l.name} ceded ${v.name} to the ${w.name}`,win:w.id};
   }
+  return {txt:`Truce — the ${w.name} prevailed`,win:w.id};
 }
 
 /* ================= CHRONICLE & STATISTICS =================
@@ -3525,6 +3597,16 @@ function recordStats(){
 }
 /* older saves: start the chronicle from the event log and the world graph from the old census */
 function upgradeStats(){
+  if(!G.warLog)G.warLog=[];
+  if(!G.ids.w)G.ids.w=1;
+  const seen=new Set(G.warLog);
+  for(const k of G.countries.values())for(const [oid,w] of k.wars){
+    if(seen.has(w))continue;seen.add(w);
+    const def=w.att===k.id?oid:k.id,A=G.countries.get(w.att),D=G.countries.get(def);
+    Object.assign(w,{id:G.ids.w++,def,cause:'Began before records were kept',name:`${A?(A.place||A.name):'?'}–${D?(D.place||D.name):'?'} War`,an:A?A.name:'?',dn:D?D.name:'?',ac:A?A.color:'#888',dc:D?D.color:'#888',end:null,outcome:'',win:0});
+    w.kills=w.kills||{};w.caps=w.caps||{};
+    G.warLog.push(w);
+  }
   if(!G.chron||!G.chron.length){G.chron=[];for(const e of G.log)chronicle(e);}
   if(!G.wst||!G.wst.st){G.wst={};if(G.hist&&G.hist.length){const s={y:[],h:[],a:[]};for(const p of G.hist){s.y.push(p.y);s.h.push(p.h);s.a.push(p.a);}G.wst.st=s;}}
 }
@@ -3710,6 +3792,8 @@ function drawSelection(ctx,x,y,w,h){
 }
 
 /* ---------------- main render ---------------- */
+const DRAW_LIST=[],DRAW_AIR=[],DRAW_POOL=[];
+function byDepth(a,b){return a.s-b.s;}
 function render(){
   G.frame++;
   const now=performance.now();
@@ -3724,17 +3808,28 @@ function render(){
   const ox=Math.round(-cam.x*z),oy=Math.round(-cam.y*z);
   ctx.setTransform(z,0,0,z,ox,oy);
   ctx.imageSmoothingEnabled=z<1;
-  ctx.drawImage(terrCan,0,0);
+  /* copy only the part of the big terrain and border canvases that is on screen */
+  {const sx=clamp(Math.floor(cam.x/T)-1,0,W),sy=clamp(Math.floor(cam.y/T)-1,0,H),ex=clamp(Math.ceil((cam.x+viewW())/T)+1,0,W),ey=clamp(Math.ceil((cam.y+viewH())/T)+1,0,H);
+   if(ex>sx&&ey>sy){
+    const hc=z===.5?freshHalf():null;
+    if(hc){ctx.imageSmoothingEnabled=false;ctx.drawImage(hc,sx*T/2,sy*T/2,(ex-sx)*T/2,(ey-sy)*T/2,sx*T,sy*T,(ex-sx)*T,(ey-sy)*T);}
+    else ctx.drawImage(terrCan,sx*T,sy*T,(ex-sx)*T,(ey-sy)*T,sx*T,sy*T,(ex-sx)*T,(ey-sy)*T);
+    ctx.imageSmoothingEnabled=false;
+    if(viewOpts.borders)ctx.drawImage(ovCan,sx*OT,sy*OT,(ex-sx)*OT,(ey-sy)*OT,sx*T,sy*T,(ex-sx)*T,(ey-sy)*T);
+   }}
   ctx.imageSmoothingEnabled=false;
-  if(viewOpts.borders)ctx.drawImage(ovCan,0,0,W*T,H*T);
   ctx.imageSmoothingEnabled=z<1;
   const vx0=cam.x-48,vy0=cam.y-48,vx1=cam.x+viewW()+48,vy1=cam.y+viewH()+48;
-  const list=[],air=[];
-  for(const b of G.buildings.values()){const px=b.x*T,py=b.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;list.push({s:b.y+.98,b});}
-  for(const u of G.units){if(u.dead||(u.hidden&&!(G.selected&&G.selected.id===u.id)))continue;const px=u.x*T,py=u.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;if(u.veh==='plane')air.push(u);else list.push({s:u.y,u});}
-  list.sort((a,b)=>a.s-b.s);
-  for(const e of list){if(e.b)drawBuilding(ctx,e.b);else drawUnit(ctx,e.u,z);}
+  /* draw list entries are reused frame to frame instead of allocating thousands of objects */
+  const list=DRAW_LIST,air=DRAW_AIR;let n=0;air.length=0;
+  const ent=(s,b,u)=>{let e=DRAW_POOL[n];if(!e)e=DRAW_POOL[n]={s:0,b:null,u:null};e.s=s;e.b=b;e.u=u;list[n++]=e;};
+  for(const b of G.buildings.values()){const px=b.x*T,py=b.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;ent(b.y+.98,b,null);}
+  for(const u of G.units){if(u.dead||(u.hidden&&!(G.selected&&G.selected.id===u.id)))continue;const px=u.x*T,py=u.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;if(u.veh==='plane')air.push(u);else ent(u.y,null,u);}
+  list.length=n;
+  list.sort(byDepth);
+  for(let k=0;k<n;k++){const e=list[k];if(e.b)drawBuilding(ctx,e.b);else drawUnit(ctx,e.u,z);e.b=null;e.u=null;}
   for(const u of air)drawUnit(ctx,u,z);
+  air.length=0;
   // selection
   const sel=G.selected;
   if(sel){
@@ -3752,7 +3847,30 @@ function render(){
   if(viewOpts.names)drawLabels(ctx,z,ox,oy);
   drawMini();
 }
-function textOutlined(ctx,s,x,y,col){ctx.fillStyle='#000';const d=Math.max(1,Math.round(DPR));ctx.fillText(s,x-d,y);ctx.fillText(s,x+d,y);ctx.fillText(s,x,y-d);ctx.fillText(s,x,y+d);ctx.fillStyle=col;ctx.fillText(s,x,y);}
+/* outlined labels are drawn once into a small bitmap and reused: five fillText calls per label
+   every frame were a large share of drawing. Until the pixel font has loaded they are drawn directly. */
+const LABELS=new Map(),LABEL_W=new Map();
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',()=>{LABELS.clear();LABEL_W.clear();});
+function textOutlined(ctx,s,x,y,col){
+  const d=Math.max(1,Math.round(DPR));
+  if(!document.fonts||document.fonts.status!=='loaded'){ctx.fillStyle='#000';ctx.fillText(s,x-d,y);ctx.fillText(s,x+d,y);ctx.fillText(s,x,y-d);ctx.fillText(s,x,y+d);ctx.fillStyle=col;ctx.fillText(s,x,y);return ctx.measureText(s).width;}
+  /* the bitmap keeps the text's exact sub-pixel offset, so it lands on the same pixels as drawing it directly */
+  let m=LABEL_W.get(ctx.font+'|'+s);if(m===undefined){m=ctx.measureText(s).width;if(LABEL_W.size>1200)LABEL_W.clear();LABEL_W.set(ctx.font+'|'+s,m);}
+  const left=x-m/2,ix=Math.floor(left),fx=left-ix,iy=Math.floor(y),fy=y-iy;
+  const key=ctx.font+'|'+col+'|'+d+'|'+fx.toFixed(3)+'|'+fy.toFixed(3)+'|'+s;
+  let c=LABELS.get(key);
+  if(!c){
+    if(LABELS.size>600)LABELS.clear();
+    const fpx=parseFloat(ctx.font.replace(/^[^0-9]*/,''))||16,pad=d+2;
+    c=makeCanvas(Math.ceil(m)+2*pad+2,Math.ceil(fpx*1.4)+2*pad);c.pad=pad;c.base=c.height-pad;
+    const x2=c.getContext('2d');x2.font=ctx.font;x2.textAlign='left';x2.textBaseline='bottom';
+    const tx=pad+fx,ty=c.base+fy;
+    x2.fillStyle='#000';x2.fillText(s,tx-d,ty);x2.fillText(s,tx+d,ty);x2.fillText(s,tx,ty-d);x2.fillText(s,tx,ty+d);x2.fillStyle=col;x2.fillText(s,tx,ty);
+    LABELS.set(key,c);
+  }
+  ctx.drawImage(c,ix-c.pad,iy-c.base);
+  return m;
+}
 function drawLabels(ctx,z,ox,oy){
   const small=z<1.5*DPR;
   ctx.textAlign='center';ctx.textBaseline='bottom';
@@ -3766,8 +3884,7 @@ function drawLabels(ctx,z,ox,oy){
     if(sx<-200||sy<-50||sx>view.width+200||sy>view.height+80)continue;
     const col=k&&k.alive?k.color:(G.cultures.get(v.culture)||{color:'#ddd'}).color;
     const label=(isCap?'★ ':'')+v.name+' '+v.pop;
-    textOutlined(ctx,label,sx,sy,v.captureT>0?'#ff6a5a':'#ffffff');
-    const tw=ctx.measureText(label).width;ctx.fillStyle='#000';ctx.fillRect(sx-tw/2-fs*.7-DPR,sy-fs*.62-DPR,fs*.5+2*DPR,fs*.4+2*DPR);ctx.fillStyle=col;ctx.fillRect(sx-tw/2-fs*.7,sy-fs*.62,fs*.5,fs*.4);
+    const tw=textOutlined(ctx,label,sx,sy,v.captureT>0?'#ff6a5a':'#ffffff');ctx.fillStyle='#000';ctx.fillRect(sx-tw/2-fs*.7-DPR,sy-fs*.62-DPR,fs*.5+2*DPR,fs*.4+2*DPR);ctx.fillStyle=col;ctx.fillRect(sx-tw/2-fs*.7,sy-fs*.62,fs*.5,fs*.4);
     if(v.captureT>0){const s=FX_SPR.sword;ctx.drawImage(s,sx+tw/2+4*DPR,sy-fs*.8,s.width*DPR,s.height*DPR);}
   }
   if(z<=2*DPR){
@@ -4094,7 +4211,11 @@ function renderPanel(force){
     case 'world':{ttl='World of Year '+G.year;const r=worldPanel(P);html=r.html;after=r.after;break;}
     case 'tile':{const i=P.id;ttl=TER_NAMES[ter[i]];html=`<div class="kv"><span>Terrain</span><span>${TER_NAMES[ter[i]]}</span><span>Elevation</span><span>${Math.round(hgt[i]*100)}</span><span>Forest</span><span>${tree[i]?'Yes':'No'}</span><span>Grass</span><span>${Math.round(grass[i]*100)}%</span><span>Road</span><span>${road[i]?'Yes':'No'}</span><span>Deposit</span><span>${dep[i]?DEP_NAMES[dep[i]]+' — '+depAmt[i]+' left':'None'}</span><span>Tile</span><span>${i%W}, ${(i/W)|0}</span></div><p class="hint">Unclaimed land. Use the Life tools to bring it to life.</p>`;break;}
   }
-  title.textContent=ttl;fb.hidden=!canFollow;fb.classList.toggle('on',!!G.follow&&G.follow===P.id);
+  fb.hidden=!canFollow;fb.classList.toggle('on',!!G.follow&&G.follow===P.id);
+  /* nothing changed: leave the panel's DOM alone (graphs always redraw, their data is not in the HTML) */
+  if(!force&&!CHARTS.size&&html===P.lastHtml&&ttl===P.lastTtl&&body.childElementCount)return;
+  P.lastHtml=html;P.lastTtl=ttl;
+  title.textContent=ttl;
   body.innerHTML=html;body.scrollTop=sc;
   mountCharts(body);
   if(after)after();
@@ -4275,12 +4396,13 @@ function rulersList(k){
 function countryPanel(k,P){
   let tab=P.tab||'overview';
   const c=G.cultures.get(k.culture),cap=G.villages.get(k.capital),r=G.people.get(k.ruler);
-  const tabs=k.alive?['overview','diplomacy','economy','stats','history']:['history','stats'];
+  const tabs=k.alive?['overview','diplomacy','wars','economy','stats','history']:['history','wars','stats'];
   if(!tabs.includes(tab))tab=tabs[0];
   let h=`<div class="tabs">${tabs.map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
   h+=`<div class="kv"><span>Name</span><span><input type="text" id="kName" value="${esc(k.name)}" maxlength="40" style="width:100%" aria-label="Country name"></span></div>`;
   if(!k.alive)h+=`<div class="kv"><span>Status</span><span style="color:#ff6a5a">Founded in year ${k.founded}, fell in year ${k.fell}</span></div>`;
   if(tab==='stats'){P.slow=true;return {html:h+countryStatsView(k)};}
+  if(tab==='wars'){P.slow=true;return {html:h+warsView(P,k)};}
   if(tab==='history'){P.slow=true;return {html:h+`<div class="sec">CHRONICLE OF THE ${esc(k.name.toUpperCase())}</div>`+chronView(P,countryNames(k))};}
   const ov=k.overlord?G.countries.get(k.overlord):null;
   const vassals=[...G.countries.values()].filter(o=>o.alive&&o.overlord===k.id);
@@ -4421,7 +4543,7 @@ function culturePanel(c,P){
 }
 function worldPanel(P){
   let tab=P.tab||'countries';if(tab==='history')tab='chronicle';
-  let h=`<div class="tabs">${['countries','cultures','economy','rankings','chronicle','stats'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
+  let h=`<div class="tabs">${['countries','cultures','economy','wars','rankings','chronicle','stats'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
   let after=null;
   if(tab==='countries'){
     const ks=[...G.countries.values()].sort((a,b)=>(b.alive-a.alive)||(b.pop-a.pop));
@@ -4447,6 +4569,8 @@ function worldPanel(P){
     P.slow=true;h+=chronView(P,null);
   }else if(tab==='rankings'){
     P.slow=true;h+=rankView(P);
+  }else if(tab==='wars'){
+    P.slow=true;h+=warsView(P,null);
   }else{
     P.slow=true;h+=worldStatsView(P);
   }
@@ -4468,7 +4592,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b>, make others <b>tributaries</b> or <b>annex</b> them, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -4536,6 +4660,7 @@ function bindUI(){
       case 'rk':UI.panel.rk=id;UI.panel.rm=null;renderPanel(true);break;
       case 'rm':UI.panel.rm=id;renderPanel(true);break;
       case 'cmp':UI.panel.cm=id;renderPanel(true);break;
+      case 'wmore':UI.panel.wlim=(UI.panel.wlim||25)+25;renderPanel(true);break;
       case 'vfree':case 'vrevolt':case 'vfound':{
         const v=G.villages.get(UI.panel.id);if(!v)break;
         const nk=act==='vfound'?foundCountryNow(v):secede(v,act==='vrevolt');
@@ -4547,7 +4672,7 @@ function bindUI(){
       case 'follow':{G.follow=UI.panel.id;renderPanel(true);break;}
       case 'war':case 'peace':{
         const k=G.countries.get(UI.panel.id),o=G.countries.get(+id);if(!k||!o||!k.alive||!o.alive)break;
-        if(act==='war'&&!k.wars.has(o.id)){k.truce.delete(o.id);o.truce.delete(k.id);declareWar(k,o);}
+        if(act==='war'&&!k.wars.has(o.id)){k.truce.delete(o.id);o.truce.delete(k.id);declareWar(k,o,'Declared by the will of the gods');}
         else if(act==='peace'&&k.wars.has(o.id))makeTruce(k,o);
         renderPanel(true);break;
       }
@@ -4578,7 +4703,7 @@ function bindUI(){
     else if(el.dataset.act==='dipl'){
       const o=G.countries.get(+el.dataset.id);if(!o||!o.alive)return;
       switch(el.value){
-        case 'war':k.truce.delete(o.id);o.truce.delete(k.id);declareWar(k,o);break;
+        case 'war':k.truce.delete(o.id);o.truce.delete(k.id);declareWar(k,o,'Declared by the will of the gods');break;
         case 'peace':if(k.wars.has(o.id))makeTruce(k,o);break;
         case 'vassal':makeTributary(o,k,'became');break;
         case 'serve':makeTributary(k,o,'became');break;
@@ -4663,7 +4788,8 @@ function keyPan(){
 }
 function updateStats(){
   const ks=[...G.countries.values()].filter(k=>k.alive),wars=new Set();for(const k of ks)for(const o of k.wars.keys())wars.add(Math.min(k.id,o)+'-'+Math.max(k.id,o));
-  $('stats').innerHTML=`Year <b>${G.year}</b> · People <b>${G.humans}</b> · Animals <b>${G.animals}</b> · Countries <b>${ks.length}</b>${wars.size?` · <span style="color:#ff6a5a">Wars ${wars.size}</span>`:''}`;
+  const html=`Year <b>${G.year}</b> · People <b>${G.humans}</b> · Animals <b>${G.animals}</b> · Countries <b>${ks.length}</b>${wars.size?` · <span style="color:#ff6a5a">Wars ${wars.size}</span>`:''}`;
+  if(html!==UI.statsHtml){UI.statsHtml=html;$('stats').innerHTML=html;}
 }
 
 /* ================= SAVING & LOADING =================
@@ -4914,7 +5040,9 @@ function autosaveCheck(now){
   if(SaveUI.busy||G.tick===SaveUI.dirtyTick||G.tick<60)return;
   if(!SaveUI.lastAuto){SaveUI.lastAuto=now;return;}
   if(now-SaveUI.lastAuto<AUTOSAVE_MS)return;
-  SaveUI.lastAuto=now;saveToSlot('auto',true);
+  SaveUI.lastAuto=now;
+  /* wait for a quiet moment so the autosave does not land in the middle of a busy frame */
+  if(window.requestIdleCallback)requestIdleCallback(()=>saveToSlot('auto',true),{timeout:3000});else saveToSlot('auto',true);
 }
 
 /* ---------------- the Saves window ---------------- */
@@ -5226,6 +5354,54 @@ function currencyChart(k){
   return chartBox('gk-cur',k.cur.name+' value',{series:[{name:k.cur.name,col:VIZ[0],pts}],fmt:fmtRate,unit:'gold',h:72});
 }
 
+/* ---------------- wars ---------------- */
+function warSoldiers(){
+  const n=new Map();
+  for(const u of G.units)if(!u.dead&&u.sp==='human'&&u.soldier){const c=countryOf(u);if(c)n.set(c,(n.get(c)||0)+1);}
+  return n;
+}
+function warCard(w,sol){
+  const A=G.countries.get(w.att),D=G.countries.get(w.def),on=w.end===null||w.end===undefined;
+  const an=w.an||(A&&A.name)||'?',dn=w.dn||(D&&D.name)||'?';
+  const side=(k,id,name,col)=>`<span class="wside"><i class="sw" style="background:${k?k.color:col||'#888'}"></i>${k?lnk('country',id,k.name):esc(name)}${k&&k.name!==name?` <span class="dim">(then ${esc(name)})</span>`:''}</span>`;
+  const lossA=(w.kills&&w.kills[w.def])||0,lossD=(w.kills&&w.kills[w.att])||0,capA=(w.caps&&w.caps[w.att])||0,capD=(w.caps&&w.caps[w.def])||0;
+  const yrs=(on?G.year:w.end)-w.start;
+  let h=`<div class="war${on?' on':''}"><div class="whead"><b>${esc(w.name||(an+'–'+dn+' War'))}</b><span class="tag ${on?'war':''}">${on?'ONGOING':'ENDED'}</span></div>`;
+  h+=`<div class="dim wyrs">Y${w.start}–${on?'now':'Y'+w.end} · ${yrs<1?'under a year':yrs===1?'1 year':yrs+' years'}</div>`;
+  h+=`<div class="wsides">${side(A,w.att,an,w.ac)}<span class="wvs">attacked</span>${side(D,w.def,dn,w.dc)}</div>`;
+  h+=`<div class="kv wkv"><span>Cause</span><span>${esc(w.cause||'Unknown')}</span>`;
+  h+=`<span>Casualties</span><span><b>${w.cas||0}</b> killed — ${esc(an)} lost ${lossA}, ${esc(dn)} lost ${lossD}</span>`;
+  if(capA||capD)h+=`<span>Towns taken</span><span>${esc(an)} ${capA} · ${esc(dn)} ${capD}</span>`;
+  if(on){
+    const sa=warScore(w,w.att),sd=warScore(w,w.def),lead=sa>sd?an:sd>sa?dn:null;
+    h+=`<span>Armies</span><span>${esc(an)} ${sol.get(w.att)||0} · ${esc(dn)} ${sol.get(w.def)||0} soldiers</span>`;
+    h+=`<span>Status</span><span>${lead?`${esc(lead)} leads (war score ${Math.max(sa,sd)} to ${Math.min(sa,sd)})`:'Evenly matched'}</span>`;
+  }else{
+    const wn=w.win===w.att?an:w.win===w.def?dn:null;
+    h+=`<span>Result</span><span>${esc(w.outcome||'Ended')}</span><span>Victor</span><span>${wn?esc(wn):'None — no clear winner'}</span>`;
+  }
+  return h+`</div></div>`;
+}
+function warsView(P,k){
+  const all=(G.warLog||[]).filter(w=>!k||w.att===k.id||w.def===k.id);
+  const cur=all.filter(w=>w.end===null||w.end===undefined).reverse(),past=all.filter(w=>!(w.end===null||w.end===undefined)).reverse();
+  const sol=warSoldiers();
+  const dead=all.reduce((a,w)=>a+(w.cas||0),0);
+  const worst=all.slice().sort((a,b)=>(b.cas||0)-(a.cas||0))[0];
+  let h=`<div class="kv"><span>At war now</span><span>${cur.length?`<span style="color:#ff6a5a">${cur.length} war${cur.length>1?'s':''}</span>`:'At peace'}</span><span>Wars ever</span><span>${all.length}</span><span>Killed in war</span><span>${fmt(dead)}</span>`;
+  if(k){const won=past.filter(w=>w.win===k.id).length,lost=past.filter(w=>w.win&&w.win!==k.id).length;h+=`<span>Record</span><span>${won} won · ${lost} lost · ${past.length-won-lost} undecided</span>`;}
+  if(worst&&worst.cas)h+=`<span>Deadliest</span><span>${esc(worst.name||'')} (${worst.cas} killed)</span>`;
+  h+=`</div>`;
+  if(!all.length)return h+`<p class="hint">${k?'This country has never been to war.':'No war has been fought yet.'}</p>`;
+  h+=`<div class="sec">CURRENT WARS (${cur.length})</div>`;
+  h+=cur.length?cur.map(w=>warCard(w,sol)).join(''):`<p class="hint">None right now.</p>`;
+  const lim=P.wlim||25;
+  h+=`<div class="sec">PAST WARS (${past.length})</div>`;
+  h+=past.length?past.slice(0,lim).map(w=>warCard(w,sol)).join(''):`<p class="hint">None yet.</p>`;
+  if(past.length>lim)h+=`<div class="btns"><button data-act="wmore">Show older wars (${past.length-lim} more)</button></div>`;
+  return h;
+}
+
 /* =====================================================================
    MAIN: world setup & loop
    ===================================================================== */
@@ -5275,7 +5451,6 @@ function simTick(){
   G.tick++;
   rebuildGrid();
   const us=G.units;
-  for(let k=0;k<us.length;k++){const u=us[k];u.ox=u.x;u.oy=u.y;}
   for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)updateUnit(u);}
   let j=0;for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)us[j++]=u;}us.length=j;
   worldTick();
@@ -5284,7 +5459,7 @@ function simTick(){
   if(G.tick%60===0&&G.territoryDirty)computeTerritory();
   if(G.tick%TPY===0){G.year++;yearly();}
 }
-let acc=0,lastT=performance.now(),lastUI=0;
+let acc=0,lastT=performance.now(),lastUI=0,renderMs=5;
 function frame(now){
   const dt=Math.min(.1,Math.max(0,(now-lastT)/1000));lastT=now;
   keyPan();
@@ -5293,13 +5468,15 @@ function frame(now){
     if(UI.speed>0){
       acc+=dt*TICK_HZ*UI.speed;
       const t0=performance.now();
-      while(acc>=1){simTick();acc-=1;if(performance.now()-t0>30){acc=Math.min(acc,.999);break;}}
+      /* at high speed, leave room for drawing: ticks stop when the frame (ticks + last draw) would pass ~22ms */
+      const budget=clamp(22-renderMs,6,30);
+      while(acc>=1){simTick();acc-=1;if(performance.now()-t0>budget){acc=Math.min(acc,.999);break;}}
     }
     G.alpha=UI.speed>0?clamp(acc,0,1):1;
     updateFx();
     ambientSounds();
     autosaveCheck(now);
-    render();
+    {const r0=performance.now();render();renderMs=renderMs*.9+(performance.now()-r0)*.1;}
     if(now-lastUI>400){lastUI=now;updateStats();renderPanel(false);}
   }catch(e){acc=0;if(!frame.errs||frame.errs<5){frame.errs=(frame.errs||0)+1;console.error(e);}}
   requestAnimationFrame(frame);
