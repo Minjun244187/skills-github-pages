@@ -3172,7 +3172,7 @@ function crown(k,p,how){
   let name=p.first;
   if(!elected){
     /* heirs often take the name of an earlier monarch of the realm */
-    const prev=k.rulerHist.filter(e=>!e.elected);
+    const prev=k.rulerHist.filter(e=>!e.elected&&(G.people.get(e.id)||{}).sex===p.sex); /* an heir takes the name of an earlier monarch of the same sex */
     if(prev.length&&(how==='inherited'||how==='chosen')&&chance(.55))name=pick(prev).name;
     k.regnal[name]=(k.regnal[name]||0)+1;
   }
