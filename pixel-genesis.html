@@ -3276,7 +3276,9 @@ function assignJobs(v,c){
   let pending=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&!b.done)pending++;}
   const build=pending?Math.min(rest,Math.max(1,Math.round(rest*.2)),pending*3):0;rest-=build;
   const craft=v.craftNeed&&rest>=4?(v.level>=2?2:1):0;rest-=craft;
-  const lg=rest>=3&&(v.noSrc.gold||0)<=G.tick?looseGoldNear(v):0;
+  /* prospecting pulls hands from the fields: only in a rush, or for a large, well-fed town */
+  const rushOn=(v.rush||0)>G.tick,canDig=rushOn||(v.pop>=20&&v.stock.food>v.pop*2);
+  const lg=canDig&&rest>=3&&(v.noSrc.gold||0)<=G.tick?looseGoldNear(v):0;
   const gold=lg?Math.min(rest-1,Math.max(1,Math.round(rest*((v.rush||0)>G.tick?.45:.15))),2+lg*((v.rush||0)>G.tick?3:1),16):0;rest-=gold;
   const foodTarget=Math.max(20,Math.min(v.pop*4+10,v.foodCap*.9));
   const want=v.want?BUILD[v.want].cost:{};
