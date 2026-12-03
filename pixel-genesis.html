@@ -234,7 +234,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 <div id="paused" class="pbox" hidden>PAUSED — press Space or ▶ Play</div>
 <canvas id="mini" title="Minimap — click to jump"></canvas>
 <aside id="panel" class="pbox" hidden>
-  <div id="panelHead"><div id="panelTitle"></div><button id="pFollow" title="Follow with camera" hidden>Follow</button><button id="pClose" title="Close">X</button></div>
+  <div id="panelHead"><div id="panelTitle"></div><button id="pFav" title="Add to favorites" hidden>☆</button><button id="pFollow" title="Follow with camera" hidden>Follow</button><button id="pClose" title="Close">X</button></div>
   <div id="panelBody"></div>
 </aside>
 <footer id="toolbar" class="pbox">
@@ -623,7 +623,7 @@ function roman(n){const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],
    dictionary mode, and G is read millions of times a game year */
 function freshState(){
   return {tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
-    countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1,s:1},warLog:[],navy:[],
+    countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1,s:1},warLog:[],navy:[],favs:[],
     sc:{},alpha:1,rails:[],chron:[],wst:{},herLang:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0};
 }
 const G=freshState();
@@ -4267,7 +4267,7 @@ function recordStats(){
 }
 /* older saves: start the chronicle from the event log and the world graph from the old census */
 function upgradeStats(){
-  if(!G.navy)G.navy=[];if(!G.ids.s)G.ids.s=1;
+  if(!G.navy)G.navy=[];if(!G.favs)G.favs=[];if(!G.ids.s)G.ids.s=1;
   /* cultures from older saves may keep the eras they already reached */
   for(const c of G.cultures.values())if(c.eraOk===undefined){
     let m=0;for(const id of c.techs)if(TECH[id])m=Math.max(m,eraIdx(TECH[id].depth));
@@ -4589,6 +4589,7 @@ function drawShip(ctx,s,z){
   const x=shipX(s)*T,y=shipY(s)*T,bob=Math.round(Math.sin((G.frame+s.id*9)*.06));
   const px=snap(x-spr.width/2),py=snap(y-spr.height+5)+bob;
   ctx.drawImage(spr,px,py);s._box=[px,py,spr.width,spr.height];
+  if(s.fav)drawFavStar(ctx,Math.round(px+spr.width/2)-1,py-4);
   if(z>=1&&s.hp<s.maxHp&&G.tick-s.hitT<600){const bw=Math.max(14,spr.width-6),f=s.hp/s.maxHp;ctx.fillStyle='#000';ctx.fillRect(px+3,py-4,bw,3);ctx.fillStyle=f>.5?'#6cc04a':f>.25?'#e8b430':'#e0524a';ctx.fillRect(px+3,py-3,Math.max(1,Math.round(bw*f)),1);}
   if(s.type==='battleship'&&G.frame%30===s.id%30)addFx('smoke',s.x+s.dir*.1,s.y-1.1);
 }
@@ -4634,6 +4635,7 @@ function drawUnit(ctx,u,z){
   ctx.drawImage(spr,px,py,w,h);
   if(u.sick){ctx.fillStyle='#7ad04a';const f=((G.frame>>3)+u.id)&1;ctx.fillRect(px+w-3,py+2+f,2,2);ctx.fillRect(px+1,py+Math.round(h/2)-f,2,2);ctx.fillStyle='#3a7a2a';ctx.fillRect(px+w-2,py+3+f,1,1);}
   u._box=[px,py,w,h];
+  if(u.fav)drawFavStar(ctx,Math.round(px+w/2)-1,py-5);
   if(u.carry&&u.sp==='human'){ctx.fillStyle='#000';ctx.fillRect(px+(u.dir>0?7:0),py+9,4,4);ctx.fillStyle=CARRY_COL[u.carry.t]||'#fff';ctx.fillRect(px+(u.dir>0?7:0)+1,py+10,2,2);}
   if(z>=1.5&&u.hp<u.maxHp*.98&&G.tick-(u.hitT||-1e9)<360){const bw=Math.max(8,w);ctx.fillStyle='#000';ctx.fillRect(px,py-4,bw,3);ctx.fillStyle=u.hp/u.maxHp>.5?'#6cc04a':u.hp/u.maxHp>.25?'#e8b430':'#e0524a';ctx.fillRect(px,py-3,Math.max(1,Math.round(bw*u.hp/u.maxHp)),1);}
 }
@@ -4934,7 +4936,7 @@ function buildToolbar(){
   for(let d=1;d<=4;d++)toolIcons['dep'+d]=depositIcon(d);
   for(const k of ['raise','lower','forest','axe','inspect','lightning','meteor','bless','rain','fire','plague'])toolIcons[k]=rowIcon(k);
   for(const a of ANIMALS)toolIcons[a]=animalIcon(a);
-  for(const id of [...Object.keys(NATION_TOOLS),...VIEW_TOOLS.map(v=>v[0]),'f_family','breed'])toolIcons[id]=nationIcon(id);
+  for(const id of [...Object.keys(NATION_TOOLS),...VIEW_TOOLS.map(v=>v[0]),'f_family','f_favs','breed'])toolIcons[id]=nationIcon(id);
   for(const h of HERITAGE_IDS){toolIcons['h_'+h]=humanIcon(h);TOOL_HINT['h_'+h]=`${HERITAGE[h].name} people — ${HERITAGE[h].perkText}. They join a culture or found their own.`;TOOL_SOUND['h_'+h]='pop';}
   const cats=$('cats');cats.innerHTML='';
   for(const c in TOOL_DEFS){const b=document.createElement('button');b.textContent=CAT_NAMES[c];b.dataset.cat=c;b.setAttribute('role','tab');b.onclick=()=>{UI.cat=c;renderTools();};cats.appendChild(b);}
@@ -4956,6 +4958,7 @@ function renderTools(){
     const c=makeCanvas(16,16);c.getContext('2d').drawImage(toolIcons[id],0,0);
     b.appendChild(c);const s=document.createElement('span');s.textContent=name;b.appendChild(s);
     b.onclick=()=>{
+      if(id==='f_favs'){openPanel('favs',0);return;}
       UI.pick=null;UI.hoverName='';
       if(id.startsWith('v_')){setViewMode(id.slice(2));if(!NATION_TOOLS[UI.tool])UI.tool='inspect';}
       else UI.tool=id;
@@ -5100,10 +5103,12 @@ function renderPanel(force){
     case 'country':{const k=G.countries.get(P.id);if(!k){closePanel();return;}ttl=k.name;const r=countryPanel(k,P);html=r.html;after=r.after;break;}
     case 'culture':{const c=G.cultures.get(P.id);if(!c){closePanel();return;}ttl='The '+c.name+' culture';html=culturePanel(c,P);break;}
     case 'world':{ttl='World of Year '+G.year;const r=worldPanel(P);html=r.html;after=r.after;break;}
+    case 'favs':ttl='Favorites';html=favsPanel();break;
     case 'ship':{const s=(G.navy||[]).find(x=>x.id===P.id);if(!s){ttl='Lost at sea';html='<p class="hint">This ship has been sunk or scuttled.</p>';break;}ttl=s.name;html=shipPanel(s);P.slow=false;break;}
     case 'tile':{const i=P.id;ttl=TER_NAMES[ter[i]];html=`<div class="kv"><span>Terrain</span><span>${TER_NAMES[ter[i]]}</span><span>Elevation</span><span>${Math.round(hgt[i]*100)}</span><span>Forest</span><span>${tree[i]?'Yes':'No'}</span><span>Grass</span><span>${Math.round(grass[i]*100)}%</span><span>Road</span><span>${road[i]?'Yes':'No'}</span><span>Deposit</span><span>${dep[i]?DEP_NAMES[dep[i]]+' — '+depAmt[i]+' left':'None'}</span><span>Tile</span><span>${i%W}, ${(i/W)|0}</span></div><p class="hint">Unclaimed land. Use the Life tools to bring it to life.</p>`;break;}
   }
   fb.hidden=!canFollow;fb.classList.toggle('on',!!G.follow&&G.follow===P.id);
+  {const fk=favKindOf(P),pf=$('pFav'),on=fk&&isFav(fk,P.id);pf.hidden=!fk;pf.textContent=on?'★':'☆';pf.title=on?'Remove from favorites':'Add to favorites';pf.classList.toggle('on',!!on);}
   /* nothing changed: leave the panel's DOM alone (graphs always redraw, their data is not in the HTML) */
   if(!force&&!CHARTS.size&&html===P.lastHtml&&ttl===P.lastTtl&&body.childElementCount)return;
   P.lastHtml=html;P.lastTtl=ttl;
@@ -5573,6 +5578,7 @@ function bindUI(){
   $('pClose').onclick=closePanel;
   $('panel').addEventListener('pointerdown',()=>{UI.panelDown=true;});
   addEventListener('pointerup',()=>{UI.panelDown=false;});addEventListener('pointercancel',()=>{UI.panelDown=false;});
+  $('pFav').onclick=()=>{const P=UI.panel;const fk=P&&favKindOf(P);if(fk){toggleFav(fk,P.id);renderPanel(true);}};
   $('pFollow').onclick=()=>{const P=UI.panel;if(!P)return;G.follow=G.follow===P.id?0:P.id;renderPanel(true);};
   $('bWorld').onclick=()=>{if(UI.panel&&UI.panel.kind==='world')closePanel();else openPanel('world',0);};
   viewOpts.borders=UI.viewMode!=='none';updateHint();
@@ -5593,6 +5599,8 @@ function bindUI(){
       case 'village':{const v=G.villages.get(+id);if(v){openPanel('village',v.id);centerOn(v.x,v.y);}break;}
       case 'country':{openPanel('country',+id,el.dataset.tab||null);const k=G.countries.get(+id);const v=k&&G.villages.get(k.capital);if(v&&v.alive)centerOn(v.x,v.y);break;}
       case 'culture':openPanel('culture',+id);break;
+      case 'fav':{const [k,i]=id.split(':');const o=favObj(k,+i);if(!o)break;if(k==='s'){openPanel('ship',o.id);centerOn(o.x,o.y);}else{openPanel(o.sp==='human'?'human':'animal',o.id);if(!o.dead)centerOn(o.x,o.y);}break;}
+      case 'unfav':{const [k,i]=id.split(':');toggleFav(k,+i);renderPanel(true);break;}
       case 'ship':{const s=(G.navy||[]).find(x=>x.id===+id);if(s){openPanel('ship',s.id);centerOn(s.x,s.y);}break;}
       case 'wars':setWorldWars(!WORLD_RULES.wars);renderPanel(true);break;
       case 'cf':UI.panel.cf=id;UI.panel.lim=150;renderPanel(true);break;
@@ -6457,7 +6465,8 @@ const NATION_TOOLS={
 const VIEW_TOOLS=[['v_countries','Countries'],['v_villages','Settlements'],['v_heritage','Heritage'],['v_cultures','Cultures'],['v_mood','Happiness'],['v_none','Plain']];
 /* the two new toolbar tabs */
 TOOL_DEFS.nations=Object.keys(NATION_TOOLS).map(id=>[id,NATION_TOOLS[id].name]);
-TOOL_DEFS.map=[...VIEW_TOOLS,['f_family','Family Tree']];
+TOOL_DEFS.map=[...VIEW_TOOLS,['f_family','Family Tree'],['f_favs','Favorites']];
+TOOL_HINT.f_favs='Open your list of favorite people, animals and ships';
 TOOL_HINT.f_family='Click a person to see their family tree and find their relatives on the map';
 CAT_NAMES.nations='Nations';CAT_NAMES.map='Map';
 for(const id in NATION_TOOLS)TOOL_HINT[id]=NATION_TOOLS[id].steps.join(', then ').toLowerCase().replace(/^./,c=>c.toUpperCase());
@@ -6622,11 +6631,41 @@ function nationIcon(id){
       case 'f_family':r(7,2,2,3,'#c8a070');r(3,7,10,1,'#8a6a48');r(7,5,2,3,'#8a6a48');r(3,8,1,2,'#8a6a48');r(12,8,1,2,'#8a6a48');for(const [a,b2,c] of [[6,0,'#ffd23a'],[1,10,'#6cc04a'],[10,10,'#6cc04a'],[6,10,'#ff6aa8']])r(a,b2,4,4,c);r(7,9,1,1,'#8a6a48');break;
       case 'breed':r(3,4,4,4,'#ff6aa8');r(9,4,4,4,'#ff6aa8');r(2,5,12,4,'#ff6aa8');r(3,9,10,2,'#ff6aa8');r(5,11,6,2,'#ff6aa8');r(7,13,2,1,'#ff6aa8');r(4,5,2,1,'#ffc0d8');break;
       case 'n_navy':r(0,12,16,4,'#3277b8');r(1,10,14,3,'#7a4a24');r(2,11,12,1,'#d8b060');r(7,1,1,9,'#4a2a14');r(3,3,4,5,'#f4efe2');r(8,3,4,5,'#f4efe2');r(8,0,3,2,'#d94848');break;
+      case 'f_favs':{const pts=[[7,1,2,3],[6,4,4,2],[1,5,14,2],[3,7,10,2],[4,9,8,2],[3,11,4,2],[9,11,4,2],[2,13,3,2],[11,13,3,2]];for(const [a,b2,w,h] of pts)r(a,b2,w,h,'#ffd23a');r(7,6,2,2,'#fff27a');break;}
       case 'v_none':r(0,0,16,16,'#3277b8');r(0,7,16,9,'#5a8a3a');r(4,4,8,4,'#8a8a8a');r(6,2,4,2,'#e8e8e8');r(0,13,16,3,'#3d8f35');break;
     }
     x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(.5,.5,15,15);
   });
 }
+
+/* ---------------- favorites ----------------
+   People, animals and ships the player stars. The list is kept with the world; a star
+   floats over each favorite on the map. */
+function favKindOf(P){return P.kind==='human'||P.kind==='animal'?'u':P.kind==='ship'?'s':null;}
+function favObj(k,id){return k==='s'?(G.navy||[]).find(s=>s.id===id):(G.byId.get(id)||G.people.get(id));}
+function isFav(k,id){return (G.favs||[]).some(f=>f.k===k&&f.id===id);}
+function toggleFav(k,id){
+  if(!G.favs)G.favs=[];
+  const i=G.favs.findIndex(f=>f.k===k&&f.id===id),o=favObj(k,id)||(k==='u'&&UI.panel&&UI.panel.dead);
+  if(i>=0){G.favs.splice(i,1);if(o)o.fav=false;toast({msg:'Removed from favorites'});return;}
+  if(!o)return;
+  G.favs.unshift({k,id,name:o.name,sp:k==='s'?o.type:o.sp,y:G.year});o.fav=true;sfx('coin');toast({msg:`${o.name} added to favorites`});
+}
+function favsPanel(){
+  const F=G.favs||[];
+  if(!F.length)return `<p class="hint">No favorites yet. Open anyone's panel — a person, an animal or a ship — and press ☆ in its title bar.</p>`;
+  return `<div class="list">`+F.map(f=>{
+    const o=favObj(f.k,f.id),key=f.k+':'+f.id;
+    let pic='',name=f.name,st='';
+    if(f.k==='s'){pic=`<i class="sw" style="background:${o?(G.countries.get(o.k)||{}).color||'#888':'#555'}"></i>`;st=o?SHIP_DEF[o.type].name+' · '+Math.round(o.hp/o.maxHp*100)+'% hull':'Lost at sea';}
+    else if(o){name=o.sp==='human'?displayName(o):o.name;pic=`<img src="${portraitURL(o)}" width="24" height="24" style="image-rendering:pixelated" alt="">`;
+      if(o.dead)st=`† ${o.deathYear?'Y'+o.deathYear:''} ${o.cause||''}`;
+      else{const v=o.sp==='human'&&villageOf(o);st=o.sp==='human'?`${Math.floor(o.age)} yrs · ${v?v.name:'wandering'}`:`${SPECIES[o.sp].name} · ${Math.floor(o.age)} yrs`;}}
+    else{pic=`<i class="sw" style="background:#555"></i>`;st='Gone';}
+    return `<div class="item${o&&!o.dead?'':' dead'}" style="cursor:default">${pic}<button class="link grow" data-act="fav" data-id="${key}" style="text-align:left">${esc(name)}</button><span class="dim">${esc(st)}</span><button data-act="unfav" data-id="${key}" title="Remove from favorites" aria-label="Remove ${esc(name)} from favorites">✕</button></div>`;
+  }).join('')+`</div>`;
+}
+function drawFavStar(ctx,x,y){ctx.fillStyle='#000';ctx.fillRect(x-1,y,5,3);ctx.fillRect(x+1,y-2,1,6);ctx.fillStyle='#ffd23a';ctx.fillRect(x,y+1,3,1);ctx.fillRect(x+1,y-1,1,4);}
 
 /* =====================================================================
    MAIN: world setup & loop
