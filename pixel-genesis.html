@@ -2141,6 +2141,8 @@ function humanTick(u){
   if(u.childCd>0)u.childCd--;
   u.lonely++;
   if((G.tick+u.id)%120===0)moodTick(u);
+  /* soldiers inside an enemy town's land raid its buildings */
+  if(u.soldier&&(G.tick+u.id)%20===0){const ov=G.villages.get(owner[idxOf(u)]);if(ov&&ov.alive&&ov.country&&ov.country!==countryOf(u)){const k=G.countries.get(countryOf(u));if(k&&k.wars.has(ov.country))raidBuilding(u,ov);}}
   /* safety net: nobody stands on water without a boat */
   if((G.tick+u.id)%60===0&&!u.veh&&!walkable(idxOf(u))){const j=findTile(u.x,u.y,40,walkable);if(j>=0){u.x=j%W+.5;u.y=((j/W)|0)+.5;u.path=null;u.pgoal=-1;if(u.trip)u.trip=null;}}
   if(u.sex===0&&u.spouse&&(G.tick+u.id)%60===0){const v=villageOf(u);if(v)tryConceive(u,v);}
@@ -3115,11 +3117,45 @@ function refreshVillageFlags(v){
   v.hasBank=done('bank');v.hasHospital=done('hospital');v.hasSpaceport=done('spaceport');
   v.hasPalace=done('palace');v.hasStatue=done('statue');v.hasManor=done('manor');
 }
+/* ruins crumble slowly; a living town whose land covers them moves in */
+function ruinsYear(){
+  for(const b of [...G.buildings.values()]){
+    if(!b.ruin)continue;
+    if(chance(.02)){destroyBuilding(b,true);continue;}
+    const nv=G.villages.get(owner[b.y*W+b.x]);
+    if(!nv||!nv.alive)continue;
+    const ov=G.villages.get(b.v);if(ov)ov.bids=ov.bids.filter(id=>id!==b.id);
+    b.v=nv.id;b.ruin=false;nv.bids.push(b.id);refreshVillageFlags(nv);nv.cap=capacity(nv);
+  }
+}
+/* soldiers besieging a town burn its buildings (Warfare) or blow them up (Gunpowder) */
+function raidBuilding(u,tv){
+  const c=cult(u),burn=has(c,'warfare'),blast=has(c,'gunpowder');if(!burn&&!blast)return;
+  const x0=u.x|0,y0=u.y|0;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;
+    const b=G.buildings.get(bldAt[y*W+x]);
+    if(!b||b.v!==tv.id||b.id===tv.centerB||b.type==='campfire')continue;
+    const stone=b.type==='castle'||b.type==='tower'||b.type==='palace';
+    if(blast&&chance(.3)){addFx('boom',b.x+.5,b.y+.3,{r:.8});destroyBuilding(b);burnNote(tv);return;}
+    if(burn&&!stone&&!b.fire&&chance(.4)){b.fire=G.tick+200;addFx('fire',b.x+.5,b.y+.3);return;}
+  }
+}
+function burnNote(v){if(v.burnY!==G.year){v.burnY=G.year;log(`Enemy soldiers are destroying ${v.name}!`,'burn',v.x,v.y);}}
+/* fires burn down their building unless the town is no longer under attack */
+function firesTick(v){
+  const k=v.country?G.countries.get(v.country):null;
+  for(const id of v.bids.slice()){
+    const b=G.buildings.get(id);if(!b||!b.fire)continue;
+    if(!k||!k.wars.size){b.fire=0;continue;}
+    if(G.tick>=b.fire){b.fire=0;destroyBuilding(b);burnNote(v);}
+  }
+}
 function abandonVillage(v,how){
   if(!v.alive)return;
   v.alive=false;
-  for(const id of v.bids.slice()){const b=G.buildings.get(id);if(b){G.buildings.delete(id);const i=b.y*W+b.x;if(bldAt[i]===id)bldAt[i]=0;renderTileN(i);}}
-  v.bids=[];
+  /* the buildings stay as ruins; only the hearth goes out */
+  for(const id of v.bids.slice()){const b=G.buildings.get(id);if(!b)continue;if(b.type==='campfire')destroyBuilding(b,true);else{b.ruin=true;b.fire=0;b.busy=0;}}
   for(const u of G.units)if(!u.dead&&u.sp==='human'&&u.village===v.id){u.village=0;u.job='idle';u.soldier=false;}
   log(`${v.name} was ${how||'abandoned'}`,'abandon',v.x,v.y);
   G.territoryDirty=true;
@@ -3163,6 +3199,7 @@ function manageVillage(v){
     if(N&&L)log(`${N.name} is the new ${v.country?'leader':N.sex?'chief':'chieftess'} of ${v.name}`,loud?'royal':'info',N.x,N.y);
   }
   townMood(v);if(!v.alive)return;
+  firesTick(v);
   const lv=levelOf(v,c);
   if(lv>v.level&&lv>=2)log(`${v.name} has grown into a ${LEVEL_NAMES[lv]}`,'grow',v.x,v.y);
   v.level=lv;
@@ -3825,6 +3862,7 @@ function yearly(){
   economyYear();
   buildRailways();
   navyYear();
+  ruinsYear();
   /* the long dead keep only their closest friendships, so old worlds stay small to save */
   if(G.year%5===0)for(const u of G.people.values()){
     if(!u.dead||u.compact||!(u.deathYear<=G.year-3))continue;
@@ -4159,7 +4197,7 @@ const CHRON_CAT={
   country:'nations',fall:'nations',found:'nations',join:'nations',abandon:'nations',grow:'nations',world:'nations',
   culture:'culture','culture-shift':'culture',tech:'culture',
   economy:'economy',trade:'economy',
-  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war'
+  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war'
 };
 const CHRON_MINOR=new Set(['tech','wedding','grow','join','abandon','culture-shift']);
 const CHRON_CATS=[['all','All'],['war','Wars'],['rulers','Rulers'],['nations','Nations'],['culture','Culture & science'],['economy','Economy'],['disasters','Disasters']];
@@ -4527,11 +4565,13 @@ function drawBuilding(ctx,b){
   if(type==='farm'&&b.done){const age=G.tick-b.harvest;type=age<90?'farmY':age>220?'farmR':'farm';}
   if(type==='plantation'&&b.done){const age=G.tick-b.harvest;type=age<90?'plantY':age>220?'plantR':'plantation';}
   const spr=buildingSprite(type,roof,flag,bldFrame(b),st);
+  if(b.fire&&G.frame%9===b.id%9)addFx('fire',b.x+.2+Math.random()*.6,b.y+.4-Math.random()*.6);
   const px=b.x*T+Math.floor((T-spr.width)/2),py=(b.y+1)*T-spr.height;
   if(!b.done){
     ctx.globalAlpha=.25+.55*(b.prog/b.need);ctx.drawImage(spr,px,py);ctx.globalAlpha=1;
     ctx.drawImage(buildingSprite('scaffold',roof,flag,0),b.x*T,b.y*T);return;
   }
+  if(b.ruin){ctx.globalAlpha=.5;ctx.drawImage(spr,px,py);ctx.globalAlpha=1;return;}
   ctx.drawImage(spr,px,py);
   if(b.type==='campfire'){
     if(k&&k.alive){ctx.fillStyle='#5a4a3a';ctx.fillRect(b.x*T+13,b.y*T-4,1,16);ctx.fillStyle=flag;ctx.fillRect(b.x*T+14,b.y*T-4,6,4);ctx.fillStyle=shadeHex(flag,.7);ctx.fillRect(b.x*T+14,b.y*T-1,6,1);if(k.capital===b.v){ctx.fillStyle='#ffd23a';ctx.fillRect(b.x*T+12,b.y*T-6,3,2);}}
