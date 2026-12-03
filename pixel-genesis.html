@@ -67,6 +67,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .tag.war{background:#7a1f1a}.tag.truce{background:#2a5a7a}.tag.ally{background:#2a6a2a}
 .dead{opacity:.55}
 .btns{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.law{cursor:pointer;align-items:center}.law input{width:18px;height:18px;flex:none}.law .grow{white-space:normal;overflow:visible}.law .dim{color:var(--muted);font-size:16px}.law b{font-weight:normal}
 #hud{position:fixed;left:max(8px,var(--sal));bottom:calc(var(--tb,100px) + var(--sab) + 14px);z-index:4;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(640px,calc(100% - 200px));pointer-events:none}
 #hint{padding:3px 9px;font-size:17px}
 #hint b{font-weight:normal;color:var(--gold)}#hint .dim{color:var(--muted)}#hint .hv{color:#9ad8ff}
@@ -222,7 +223,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
   <div class="grp">
     <button id="bWorld" title="Countries, cultures, history and stats">World</button>
     <button id="bEras" title="Cultures waiting for your approval to enter a new era">Eras</button>
-    <button id="bWars" class="on" title="Allow or forbid wars between countries">Wars: On</button>
+    <button id="bLaws" title="World laws: allow or forbid wars, truces, alliances, independence and revolts">Laws</button>
     <button id="bSound" class="on" title="Turn sound effects on or off">Sound: On</button>
     <button id="bNames" class="on" title="Toggle place names">Names</button>
     <button id="bSaves" title="Save, load, export or import worlds">Saves</button>
@@ -2896,6 +2897,8 @@ function townMood(v){
   v.unrest=Math.round(clamp((55-v.happy)*2.2,0,100));
   /* misery has to last before it boils over */
   if(v.happy<30)v.unrestT=(v.unrestT||0)+60;else v.unrestT=Math.max(0,(v.unrestT||0)-120);
+  /* with revolts outlawed, misery simmers but never boils over */
+  if(!WORLD_RULES.revolts)v.unrestT=Math.min(v.unrestT,TPY*.5);
   if(v.unrestT>=TPY*.6&&!v.unrestWarned){v.unrestWarned=true;log(`Unrest is spreading in ${v.name} — its people are miserable`,'unrest',v.x,v.y);}
   if(v.unrestT<TPY*.3)v.unrestWarned=false;
   if(v.unrestT>=TPY*1.6)uprising(v);
@@ -3701,7 +3704,7 @@ function diplomacy(a,b){
   if(war){
     const yrs=G.year-war.start;
     const p=.035*yrs+war.cas/Math.max(10,a.pop+b.pop)*2+(md>90?.25:0)+(a.stance==='peaceful'||b.stance==='peaceful'?.3:0)-(a.stance==='aggressive'&&b.stance==='aggressive'?.2:0);
-    if(yrs>=2&&chance(clamp(p,0,.8)))makeTruce(a,b,true);
+    if(WORLD_RULES.truces&&yrs>=2&&chance(clamp(p,0,.8)))makeTruce(a,b,true);
     return;
   }
   const tr=a.truce.get(b.id);
@@ -3718,7 +3721,7 @@ function diplomacy(a,b){
       }
     }
   }
-  if(!a.allies.has(b.id)&&rel>60&&chance(.25)){a.allies.add(b.id);b.allies.add(a.id);log(`The ${a.name} and the ${b.name} formed an alliance`,'alliance');}
+  if(WORLD_RULES.alliances&&!a.allies.has(b.id)&&rel>60&&chance(.25)){a.allies.add(b.id);b.allies.add(a.id);log(`The ${a.name} and the ${b.name} formed an alliance`,'alliance');}
   else if(a.allies.has(b.id)&&rel<25){a.allies.delete(b.id);b.allies.delete(a.id);log(`The alliance between the ${a.name} and the ${b.name} has ended`,'alliance');}
 }
 function independenceChecks(){
@@ -3849,12 +3852,12 @@ function yearly(){
     if(k.gov==='Chiefdom'&&(has(kc,'monarchy')||has(kc,'feudalism'))&&chance(.12))changeGov(k,pick(['Kingdom','Kingdom','Empire','Duchy']),'the chiefs crowned a monarch');
     else if(!ELECTED.has(k.gov)&&has(kc,'democracy')&&chance(.025))changeGov(k,'Republic','a revolution');
   }
-  independenceChecks();
+  if(WORLD_RULES.independence)independenceChecks();
   /* tributaries with grievances and strength may rise up */
   for(const k of G.countries.values()){
     if(!k.alive||!k.overlord)continue;const o=G.countries.get(k.overlord);
     if(!o||!o.alive){k.overlord=0;continue;}
-    if((k.rel.get(o.id)||0)<-30&&k.pop>o.pop*.45&&chance(.12)){
+    if(WORLD_RULES.revolts&&(k.rel.get(o.id)||0)<-30&&k.pop>o.pop*.45&&chance(.12)){
       k.overlord=0;log(`The ${k.name} rose up against its overlord, the ${o.name}!`,'war');
       if(WORLD_RULES.wars)declareWar(k,o,`Uprising of a tributary against its overlord, the ${o.name}`);
     }
@@ -3905,7 +3908,7 @@ function yearly(){
    ===================================================================== */
 const PRICE={food:1,wood:1.2,stone:1.5,ore:3,hide:2,gold:12,silver:6};
 const TRADE_RES=['food','wood','stone','ore'];
-const WORLD_RULES={wars:true,autoEra:false};
+const WORLD_RULES={wars:true,autoEra:false,revolts:true,truces:true,alliances:true,independence:true};
 
 function currencyName(L){return makeName(()=>word(L,randi(1,2))+pick(['','o','an','a','i','ar','um','el','ix']),9);}
 function rateOf(kid){if(!kid)return 1;const k=G.countries.get(kid);return k&&k.cur?k.cur.rate:1;}
@@ -5516,7 +5519,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Wars: On/Off</b> in the top bar lets you forbid war everywhere; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -5560,6 +5563,27 @@ function erasModal(){
   };
   const cb=$('autoEra');if(cb)cb.onchange=()=>{WORLD_RULES.autoEra=cb.checked;if(cb.checked){for(const c of G.cultures.values())if(c.alive&&c.eraWait&&!c.research){c.eraWait=0;chooseResearch(c);}updateStats();renderPanel(true);erasModal();}};
 }
+/* world laws: what countries and towns may do on their own (the gods' own tools still work) */
+const LAWS=[['wars','Wars','Countries may declare war on each other.'],['truces','Truces','Countries at war may agree to a truce. Without it, wars end only by conquest.'],
+  ['alliances','Alliances','Friendly countries may form alliances.'],['independence','Independence','Distant towns may break away peacefully.'],
+  ['revolts','Revolts','Miserable towns may rise up or riot, and tributaries may rebel.'],['autoEra','Automatic eras','Cultures enter new eras without waiting for your approval.']];
+function lawsModal(){
+  showModal(`<h2>WORLD LAWS</h2><p class="hint">Laws govern what countries and towns do on their own. Your Nations tools still work as divine overrides.</p><div class="list">`+
+    LAWS.map(([k,n,d])=>`<label class="item law"><input type="checkbox" data-law="${k}" ${WORLD_RULES[k]?'checked':''}><span class="grow"><b>${n}</b><br><span class="dim">${d}</span></span><span class="tag ${WORLD_RULES[k]?'ally':'war'}">${WORLD_RULES[k]?'ALLOWED':'FORBIDDEN'}</span></label>`).join('')+
+    `</div><div class="btns"><button id="lawsClose">Close</button></div>`);
+  $('lawsClose').onclick=hideModal;
+  for(const cb of document.querySelectorAll('[data-law]'))cb.onchange=()=>{setLaw(cb.dataset.law,cb.checked);lawsModal();};
+}
+function setLaw(k,on){
+  if(k==='wars'){setWorldWars(on);return;}
+  WORLD_RULES[k]=on;
+  const name=(LAWS.find(l=>l[0]===k)||[])[1];
+  log(`By divine law, ${name.toLowerCase()} ${on?'are allowed again':'are forbidden'}`,'world');
+  if(k==='alliances'&&!on){let n=0;for(const a of G.countries.values()){n+=a.allies.size;a.allies.clear();}if(n)log('Every alliance in the world was dissolved','alliance');}
+  if(k==='autoEra'&&on){for(const c of G.cultures.values())if(c.alive&&c.eraWait&&!c.research){c.eraWait=0;chooseResearch(c);}}
+  if(k==='revolts'&&!on)for(const v of G.villages.values()){v.unrestT=0;v.unrestWarned=false;}
+  updateStats();renderPanel(true);
+}
 function setWorldWars(on){
   WORLD_RULES.wars=on;
   const b=$('bWars');if(b){b.textContent=on?'Wars: On':'Wars: Off';b.classList.toggle('on',on);}
@@ -5584,7 +5608,7 @@ function bindUI(){
   viewOpts.borders=UI.viewMode!=='none';updateHint();
   $('legend').addEventListener('click',e=>{const r=e.target.closest('[data-lg]');if(!r)return;openPanel(r.dataset.lg,+r.dataset.id);});
   $('bNames').onclick=e=>{viewOpts.names=!viewOpts.names;e.currentTarget.classList.toggle('on',viewOpts.names);};
-  $('bWars').onclick=()=>setWorldWars(!WORLD_RULES.wars);
+  $('bLaws').onclick=lawsModal;
   $('bSound').onclick=()=>setSound(!AUDIO.on);setSound(AUDIO.on);
   $('bEras').onclick=erasModal;
   $('bNew').onclick=newWorldModal;$('bSaves').onclick=()=>{SaveUI.confirm=null;savesModal();};$('bHelp').onclick=helpModal;
@@ -5880,6 +5904,7 @@ function applyWorld(s){
   if(s.lang)GENERIC_LANG=s.lang;
   if(s.rules)Object.assign(WORLD_RULES,s.rules);
   WORLD_RULES.autoEra=!!(s.rules&&s.rules.autoEra);
+  for(const k of ['revolts','truces','alliances','independence'])WORLD_RULES[k]=!(s.rules&&s.rules[k]===false);
   const bw=$('bWars');if(bw){bw.textContent=WORLD_RULES.wars?'Wars: On':'Wars: Off';bw.classList.toggle('on',WORLD_RULES.wars);}
   renderAllTiles();flushTerrain();
   G.territoryDirty=true;G.ovDirty=true;G.miniDirty=true;
