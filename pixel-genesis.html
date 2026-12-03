@@ -340,7 +340,9 @@ const SPECIES={
   bear:   {name:'Bear',   hp:45, speed:.065,adult:3,  life:[20,30],decay:.12,diet:'meat', litter:[1,2],gest:160,mateCd:480,meat:12,dmg:8, eats:['deer','sheep','cow','rabbit']},
 };
 const ANIMALS=['sheep','cow','deer','rabbit','chicken','wolf','bear'];
-const ANIMAL_CAP=1000, SPECIES_CAP=200, PREDATOR_CAP={wolf:40,bear:16}, HUMAN_CAP=1500;
+const ANIMAL_CAP=1000, SPECIES_CAP=200, PREDATOR_CAP={wolf:40,bear:16};
+/* the most people the world holds: a world law the player can change */
+let HUMAN_CAP=1500;
 
 /* ---------------- technology tree ----------------
    Each tech: id, name, base cost, prerequisites, kind (eco/mil/sci/gov), description, effects.
@@ -3908,7 +3910,7 @@ function yearly(){
    ===================================================================== */
 const PRICE={food:1,wood:1.2,stone:1.5,ore:3,hide:2,gold:12,silver:6};
 const TRADE_RES=['food','wood','stone','ore'];
-const WORLD_RULES={wars:true,autoEra:false,revolts:true,truces:true,alliances:true,independence:true};
+const WORLD_RULES={wars:true,autoEra:false,revolts:true,truces:true,alliances:true,independence:true,popCap:1500};
 
 function currencyName(L){return makeName(()=>word(L,randi(1,2))+pick(['','o','an','a','i','ar','um','el','ix']),9);}
 function rateOf(kid){if(!kid)return 1;const k=G.countries.get(kid);return k&&k.cur?k.cur.rate:1;}
@@ -5570,7 +5572,9 @@ const LAWS=[['wars','Wars','Countries may declare war on each other.'],['truces'
 function lawsModal(){
   showModal(`<h2>WORLD LAWS</h2><p class="hint">Laws govern what countries and towns do on their own. Your Nations tools still work as divine overrides.</p><div class="list">`+
     LAWS.map(([k,n,d])=>`<label class="item law"><input type="checkbox" data-law="${k}" ${WORLD_RULES[k]?'checked':''}><span class="grow"><b>${n}</b><br><span class="dim">${d}</span></span><span class="tag ${WORLD_RULES[k]?'ally':'war'}">${WORLD_RULES[k]?'ALLOWED':'FORBIDDEN'}</span></label>`).join('')+
-    `</div><div class="btns"><button id="lawsClose">Close</button></div>`);
+    `</div><label class="item law" style="cursor:default"><span class="grow"><b>Population cap</b><br><span class="dim">The most people the world can hold. Births stop at the cap; nobody is harmed if it is lowered. Higher caps run slower.</span></span><select id="popCap" aria-label="Population cap">${[250,500,1000,1500,2500,4000].map(n=>`<option value="${n}"${WORLD_RULES.popCap===n?' selected':''}>${n.toLocaleString()}</option>`).join('')}</select></label>`+
+    `<div class="btns"><button id="lawsClose">Close</button></div>`);
+  $('popCap').onchange=e=>{const n=+e.target.value;WORLD_RULES.popCap=n;HUMAN_CAP=n;log(`By divine law, the world may hold ${n.toLocaleString()} people`,'world');updateStats();};
   $('lawsClose').onclick=hideModal;
   for(const cb of document.querySelectorAll('[data-law]'))cb.onchange=()=>{setLaw(cb.dataset.law,cb.checked);lawsModal();};
 }
@@ -5905,6 +5909,7 @@ function applyWorld(s){
   if(s.rules)Object.assign(WORLD_RULES,s.rules);
   WORLD_RULES.autoEra=!!(s.rules&&s.rules.autoEra);
   for(const k of ['revolts','truces','alliances','independence'])WORLD_RULES[k]=!(s.rules&&s.rules[k]===false);
+  WORLD_RULES.popCap=s.rules&&s.rules.popCap>0?s.rules.popCap:1500;HUMAN_CAP=WORLD_RULES.popCap;
   const bw=$('bWars');if(bw){bw.textContent=WORLD_RULES.wars?'Wars: On':'Wars: Off';bw.classList.toggle('on',WORLD_RULES.wars);}
   renderAllTiles();flushTerrain();
   G.territoryDirty=true;G.ovDirty=true;G.miniDirty=true;
