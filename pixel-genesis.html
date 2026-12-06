@@ -626,14 +626,14 @@ function roman(n){const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],
    dictionary mode, and G is read millions of times a game year */
 function freshState(){
   return {tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
-    countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1,s:1},warLog:[],navy:[],favs:[],
+    countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1,s:1,r:1},warLog:[],navy:[],favs:[],religions:new Map(),weather:[],
     sc:{},alpha:1,rails:[],chron:[],wst:{},herLang:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0};
 }
 const G=freshState();
 function resetState(){Object.assign(G,freshState());}
 resetState();
 
-const LOUD_KINDS=new Set(['unrest','era','war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath']);
+const LOUD_KINDS=new Set(['faith','unrest','era','war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath']);
 function log(msg,kind,x,y){
   const e={year:G.year,msg,kind:kind||'info',x,y};
   G.log.push(e);
@@ -1850,7 +1850,7 @@ function initHuman(u,o){
   u.first=personName(L,u.sex);u.last=o.last||surname(L);u.name=u.first+' '+u.last;
   u.skin=o.skin!==undefined?o.skin:H?randi(H.skin[0],H.skin[1]):randi(0,SKINS.length-1);
   u.hair=o.hair!==undefined?o.hair:H?pick(H.hair):randi(0,HAIRS.length-1);
-  u.job='idle';u.carry=null;u.weapon=0;u.armor=0;u.spouse=0;u.spouses=[];u.friends={};u.traits=rollTraits(o.traits);u.happy=o.age===0?70:rand(50,70);u.moods=[];
+  u.job='idle';u.carry=null;u.weapon=0;u.armor=0;u.spouse=0;u.spouses=[];u.friends={};u.traits=rollTraits(o.traits);u.rel=o.rel||0;u.happy=o.age===0?70:rand(50,70);u.moods=[];
   u.lonely=randi(0,250);u.kills=0;u.childCd=0;u.spawnT=G.tick;u.migr=null;u.joined=G.year;u.soldier=false;
   u.warTarget=0;u.badV=[];u.homeFail=0;u.birthPlace=o.birthPlace||'';
   u.bSpd=1;u.bDmg=0;u.bDef=0;u.bHeal=1;u.money=o.age===0?0:rand(4,20);u.cur=0;u.estate=0;
@@ -1952,6 +1952,7 @@ function giveBirth(m){
       o.skin=chance(.5)||!dad?m.skin:dad.skin;o.hair=chance(.5)||!dad?m.hair:dad.hair;
       o.eth=dad&&dad.eth&&chance(.5)?dad.eth:(m.eth||(dad&&dad.eth)||undefined);
       o.traits=[...(m.traits||[]),...(dad&&dad.traits||[])];
+      o.rel=dad&&dad.rel&&chance(.5)?dad.rel:(m.rel||(dad&&dad.rel)||0);
       o.birthPlace=v?v.name:'the wilds';
     }
     const b=newUnit(m.sp,m.x+rand(-.15,.15),m.y+rand(-.15,.15),o);
@@ -2407,6 +2408,7 @@ function finishChat(u,p){
   mood(u,1,'enjoyed good company','social');mood(p,1,'enjoyed good company','social');
   if(!u.culture&&p.culture){const v=villageOf(p);if(v&&!u.migr)u.task={type:'join',vid:v.id};}
   if(!p.culture&&u.culture){const v=villageOf(u);if(v&&!p.migr)p.task={type:'join',vid:v.id};}
+  chatFaith(u,p);
   if(canMarry(u,p)&&(u.friends[p.id]||0)>=30&&chance(.7))marry(u,p);
 }
 function canMarry(a,b){return !a.dead&&!b.dead&&a.sex!==b.sex&&!a.spouse&&!b.spouse&&a.age>=18&&b.age>=18&&a.age<70&&b.age<70&&!related(a,b);}
@@ -2497,7 +2499,8 @@ function runHumanTask(u){
       if(!t.arrived){const r=goTo(u,b.y*W+b.x,0);if(r==='fail'){b.busy=0;endTask(u);return;}if(r==='moving')return;t.arrived=true;}
       u.working=true;if(--t.work>0)return;
       const c=cult(u),B=bonusOf(u.culture),plant=b.type==='plantation';
-      u.carry={t:'food',n:(plant?9:6)*toolMult(c)*(1+(B.farm||0)+(B.food||0))};b.busy=0;b.harvest=G.tick;
+      const dry=villageOf(u),dr=dry&&dry.drought>G.tick?.5:1; /* a drought halves the harvest */
+      u.carry={t:'food',n:(plant?9:6)*dr*toolMult(c)*(1+(B.farm||0)+(B.food||0))};b.busy=0;b.harvest=G.tick;
       if(plant)earn(u,villageOf(u),4); /* the cash crop is sold */
       endTask(u);return;
     }
@@ -2874,6 +2877,8 @@ function moodTick(u){
     if(v.hasUniversity)b+=1;
     if(v.hasStatue)b+=has4(u,'proud')?4:1;
     if(u.culture&&u.culture!==v.culture)b-=4;
+    if(v.drought>G.tick)b-=6;
+    if(k&&k.stateRel&&u.rel!==k.stateRel)b-=has4(u,'devout')?6:2;
     if(k){
       if(k.wars.size)b-=has4(u,'brave')?2:has4(u,'anxious')?12:7;
       /* taxes above a tenth start to hurt */
@@ -3502,7 +3507,9 @@ function changeGov(k,gov,why){
 }
 function createCountry(v,quiet){
   const c=G.cultures.get(v.culture);
-  const gov=pick(GOV_TYPES).t,cn=countryName(c?c.lang:GENERIC_LANG,gov);
+  /* sultanates arise only among Arab and Indian peoples, where they are common */
+  const sult=c&&(c.eth==='arab'||c.eth==='indian'),govs=GOV_TYPES.map(g=>g.t).filter(t=>t!=='Sultanate');
+  const gov=sult&&chance(.45)?'Sultanate':pick(govs),cn=countryName(c?c.lang:GENERIC_LANG,gov);
   const k={id:G.ids.k++,name:cn.name,place:cn.place,gov,rulerHist:[],regnal:{},termStart:G.year,color:pickColor(usedColors(G.countries)),culture:v.culture,
     capital:v.id,ruler:v.leader,founded:G.year,rel:new Map(),wars:new Map(),truce:new Map(),allies:new Set(),alive:true,pop:0,vcount:1,fell:0};
   G.countries.set(k.id,k);v.country=k.id;initCountryEconomy(k);
@@ -3698,7 +3705,7 @@ function diplomacy(a,b){
   if(md>90&&!war){rel*=.9;a.rel.set(b.id,rel);b.rel.set(a.id,rel);return;}
   const border=md<8;
   const vassalPair=a.overlord===b.id||b.overlord===a.id;
-  let target=(vassalPair?12:0)+(a.culture===b.culture?18:-10)+(border?-22:0)+(md<30?-12:0)-(ca.aggr+cb.aggr)*18+(a.allies.has(b.id)?25:0)+(war?-70:0);
+  let target=(a.stateRel&&b.stateRel?(a.stateRel===b.stateRel?8:-6):0)+(vassalPair?12:0)+(a.culture===b.culture?18:-10)+(border?-22:0)+(md<30?-12:0)-(ca.aggr+cb.aggr)*18+(a.allies.has(b.id)?25:0)+(war?-70:0);
   if(hasAnyMarket(a)&&hasAnyMarket(b))target+=18;
   target+=clamp(((bonusOf(a.culture).relations||0)+(bonusOf(b.culture).relations||0))/2,-10,25);
   rel=clamp(rel+(target-rel)*.12+rand(-7,7),-100,100);
@@ -3868,6 +3875,8 @@ function yearly(){
   buildRailways();
   navyYear();
   ruinsYear();
+  faithYear();
+  weatherYear();
   /* the long dead keep only their closest friendships, so old worlds stay small to save */
   if(G.year%5===0)for(const u of G.people.values()){
     if(!u.dead||u.compact||!(u.deathYear<=G.year-3))continue;
@@ -3910,7 +3919,7 @@ function yearly(){
    ===================================================================== */
 const PRICE={food:1,wood:1.2,stone:1.5,ore:3,hide:2,gold:12,silver:6};
 const TRADE_RES=['food','wood','stone','ore'];
-const WORLD_RULES={wars:true,autoEra:false,revolts:true,truces:true,alliances:true,independence:true,popCap:1500};
+const WORLD_RULES={wars:true,autoEra:false,revolts:true,truces:true,alliances:true,independence:true,popCap:1500,weather:true};
 
 function currencyName(L){return makeName(()=>word(L,randi(1,2))+pick(['','o','an','a','i','ar','um','el','ix']),9);}
 function rateOf(kid){if(!kid)return 1;const k=G.countries.get(kid);return k&&k.cur?k.cur.rate:1;}
@@ -4202,7 +4211,7 @@ const CHRON_CAT={
   country:'nations',fall:'nations',found:'nations',join:'nations',abandon:'nations',grow:'nations',world:'nations',
   culture:'culture','culture-shift':'culture',tech:'culture',
   economy:'economy',trade:'economy',
-  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war'
+  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war',faith:'culture'
 };
 const CHRON_MINOR=new Set(['tech','wedding','grow','join','abandon','culture-shift']);
 const CHRON_CATS=[['all','All'],['war','Wars'],['rulers','Rulers'],['nations','Nations'],['culture','Culture & science'],['economy','Economy'],['disasters','Disasters']];
@@ -4272,7 +4281,8 @@ function recordStats(){
 }
 /* older saves: start the chronicle from the event log and the world graph from the old census */
 function upgradeStats(){
-  if(!G.navy)G.navy=[];if(!G.favs)G.favs=[];if(!G.ids.s)G.ids.s=1;
+  if(!G.navy)G.navy=[];if(!G.favs)G.favs=[];
+  if(!(G.religions instanceof Map))G.religions=new Map();if(!G.weather)G.weather=[];if(!G.ids.r)G.ids.r=1;if(!G.ids.s)G.ids.s=1;
   /* cultures from older saves may keep the eras they already reached */
   for(const c of G.cultures.values())if(c.eraOk===undefined){
     let m=0;for(const id of c.techs)if(TECH[id])m=Math.max(m,eraIdx(TECH[id].depth));
@@ -4451,6 +4461,149 @@ function sinkShip(s,by){
   const k=G.countries.get(s.k),bk=by?G.countries.get(by.k):null;
   if(by){by.sank++;const w=bk&&bk.wars.get(s.k);if(w){w.sunk=w.sunk||{};w.sunk[by.k]=(w.sunk[by.k]||0)+1;}}
   log(`⚓ The ${k?k.name+'\'s':''} ${SHIP_DEF[s.type].name.toLowerCase()} ${s.name} was sunk${by?' by the '+by.name+(bk?' of the '+bk.name:''):''}!`,'war',s.x,s.y);
+}
+
+/* =====================================================================
+   FAITHS & WEATHER
+   Religions are invented by the peoples of the world: a prophet founds one, a scholar
+   writes its holy book (declared its divine scripture), and it spreads by family,
+   friendship, temples and the state. Countries adopt a state religion and press their
+   people to convert. Natural rain and droughts come and go across the land.
+   ===================================================================== */
+const FAITH_FORMS=[d=>`Way of ${d}`,d=>`Faith of ${d}`,d=>`${d}ism`,d=>`Light of ${d}`,d=>`Path of ${d}`,d=>`Children of ${d}`];
+const BOOK_FORMS=[(r,p)=>`Book of ${p}`,(r,p)=>`${r.deity} Scrolls`,(r,p)=>`Sayings of ${p}`,(r,p)=>`Hymns of ${r.deity}`,(r,p)=>`Codex of ${r.deity}`,(r,p)=>`Revelations of ${p}`];
+const relOf=id=>id&&G.religions?G.religions.get(id):null;
+function faithName(r){return /ism$/.test(r.name)?r.name:'the '+r.name;}
+function foundReligion(v,prophet,byGods){
+  if(!G.religions)G.religions=new Map();
+  const c=G.cultures.get(v.culture),L=c?c.lang:GENERIC_LANG;
+  const deity=makeName(()=>word(L,2),9);
+  const id=G.ids.r||1;G.ids.r=id+1;
+  const used=new Set([...G.religions.values()].filter(r=>r.alive).map(r=>r.color));
+  const r={id,name:pick(FAITH_FORMS)(deity),deity,color:pickColor(used),founded:G.year,founder:prophet?prophet.id:0,
+    prophetName:prophet?prophet.name:'',culture:v.culture,place:v.name,books:[],followers:0,alive:true};
+  G.religions.set(id,r);
+  if(c&&!c.religion)c.religion=id;
+  for(const m of v.members)if(!m.dead){m.rel=id;}
+  if(prophet)mood(prophet,20,'founded a religion','faith');
+  log(`${prophet?prophet.name:'The people of '+v.name} founded ${faithName(r)} in ${v.name}${byGods?', moved by a sign from the gods':''}`,'faith',v.x,v.y);
+  return r;
+}
+function convert(u,id,why){
+  if(!u||u.dead||u.rel===id)return;
+  const had=u.rel;u.rel=id;
+  if(had)mood(u,-4,why||'changed faith','faith');else mood(u,3,'found faith','faith');
+}
+/* friends talk about their faith: the less devout one may convert */
+function chatFaith(u,p){
+  if(u.rel===p.rel||(!u.rel&&!p.rel))return;
+  const ru=relOf(u.rel),rp=relOf(p.rel);
+  const pull=r=>r&&r.books.length?1.5:1;
+  if(rp&&chance(.025*pull(rp)*(has4(p,'devout')?2:1)*(has4(u,'devout')?.3:1)*(u.rel?1:3)))convert(u,p.rel,'was converted by a friend');
+  else if(ru&&chance(.025*pull(ru)*(has4(u,'devout')?2:1)*(has4(p,'devout')?.3:1)*(p.rel?1:3)))convert(p,u.rel,'was converted by a friend');
+}
+function townFaith(v){
+  const n=new Map();let tot=0;
+  for(const m of v.members){if(m.dead)continue;tot++;if(m.rel)n.set(m.rel,(n.get(m.rel)||0)+1);}
+  let best=0,bn=0;for(const [id,c] of n)if(c>bn){bn=c;best=id;}
+  return {id:best,share:tot?bn/tot:0};
+}
+function faithYear(){
+  if(!G.religions)G.religions=new Map();
+  /* prophets: cultures that know Mysticism may found their own faith */
+  for(const c of G.cultures.values()){
+    if(!c.alive||c.religion||!has(c,'mysticism')||!chance(.06))continue;
+    const vs=[...G.villages.values()].filter(v=>v.alive&&v.culture===c.id&&v.pop>=8);if(!vs.length)continue;
+    const v=vs.sort((a,b)=>b.pop-a.pop)[0];
+    const cand=v.members.filter(m=>!m.dead&&m.age>=20).sort((a,b)=>(has4(b,'devout')+has4(b,'wise'))-(has4(a,'devout')+has4(a,'wise'))||b.age-a.age);
+    foundReligion(v,cand[0]||null,false);
+  }
+  /* temples draw the town toward its main faith */
+  for(const v of G.villages.values()){
+    if(!v.alive||!v.hasTemple)continue;const f=townFaith(v);if(!f.id)continue;
+    for(const m of v.members)if(!m.dead&&m.rel!==f.id&&chance(m.rel?(has4(m,'devout')?.01:.04):.3))convert(m,f.id,'was won over at the temple');
+  }
+  /* states adopt the faith of most of their people, then press the rest to convert */
+  for(const k of G.countries.values()){
+    if(!k.alive)continue;
+    const kc=G.cultures.get(k.culture),cz=citizens(k);
+    if(k.stateRel&&!(relOf(k.stateRel)||{}).alive)k.stateRel=0;
+    if(!has(kc,'religion'))continue;
+    const n=new Map();for(const u of cz)if(u.rel)n.set(u.rel,(n.get(u.rel)||0)+1);
+    let best=0,bn=0;for(const [id,c] of n)if(c>bn){bn=c;best=id;}
+    const share=cz.length?bn/cz.length:0;
+    if(best&&(!k.stateRel&&share>=.4||k.stateRel!==best&&share>=.6&&chance(.1))){
+      k.stateRel=best;log(`The ${k.name} made ${faithName(relOf(best))} its state religion`,'faith');
+    }
+    if(!k.stateRel)continue;
+    let conv=0;
+    for(const u of cz){if(u.rel===k.stateRel||u.age<12)continue;const v=villageOf(u);
+      if(chance((u.rel?.04:.12)*(has4(u,'devout')?.3:1)*(v&&v.hasTemple?1.6:1))){convert(u,k.stateRel,'was made to adopt the state religion');conv++;}}
+    if(conv>=10&&chance(.3))log(`The ${k.name} converted ${conv} people to ${faithName(relOf(k.stateRel))}`,'faith');
+  }
+  /* scholars write holy books: the first becomes the divine scripture */
+  const cnt=new Map();for(const u of G.units)if(!u.dead&&u.sp==='human'&&u.rel)cnt.set(u.rel,(cnt.get(u.rel)||0)+1);
+  for(const r of G.religions.values()){
+    if(!r.alive)continue;
+    r.followers=cnt.get(r.id)||0;
+    if(!r.followers){r.alive=false;r.extinct=G.year;log(`${faithName(r).replace(/^./,ch=>ch.toUpperCase())} has no believers left`,'faith');continue;}
+    const fol=G.units.filter(u=>!u.dead&&u.sp==='human'&&u.rel===r.id&&u.age>=20);
+    const lit=fol.filter(u=>has(cult(u),'writing'));if(!lit.length)continue;
+    const first=!r.books.length,canMore=r.books.length<5&&lit.some(u=>has(cult(u),'philosophy'));
+    if(!(first?chance(.2):canMore&&chance(.04)))continue;
+    const a=lit.sort((x,y)=>(has4(y,'wise')+has4(y,'devout'))-(has4(x,'wise')+has4(x,'devout'))||y.age-x.age)[0];
+    const prophet=r.prophetName?r.prophetName.split(' ')[0]:r.deity;
+    const title=first?pick(BOOK_FORMS)(r,prophet):`${a.first}'s Commentary on the ${r.books[0].title}`;
+    r.books.push({title,author:a.id,authorName:a.name,year:G.year,scripture:first});
+    mood(a,15,first?'wrote holy scripture':'wrote a sacred commentary','faith');
+    log(first?`${a.name} wrote the ${title}, declared the divine scripture of ${faithName(r)}`:`${a.name} wrote ${title}`,'faith',a.x,a.y);
+  }
+}
+
+/* ---------------- weather ----------------
+   Rain storms roll across the land and green it; droughts parch a region for a year or more. */
+function weatherYear(){
+  if(!G.weather)G.weather=[];
+  if(WORLD_RULES.weather===false)return;
+  const land=()=>{for(let t=0;t<40;t++){const i=randi(0,N-1);if(ter[i]>=SAND&&ter[i]<=HILLS)return i;}return -1;};
+  const storms=randi(3,6);
+  for(let k=0;k<storms;k++){const i=land();if(i<0)continue;const st=G.tick+randi(0,TPY-40);
+    G.weather.push({t:'rain',x:i%W,y:(i/W)|0,r:randi(6,13),start:st,end:st+randi(40,110)});}
+  if(chance(.2)&&!G.weather.some(w=>w.t==='drought'&&w.end>G.tick)){
+    const i=land();if(i>=0){const st=G.tick+randi(0,TPY/2);G.weather.push({t:'drought',x:i%W,y:(i/W)|0,r:randi(14,24),start:st,end:st+randi(TPY,TPY*2.5),logged:false});}
+  }
+}
+function weatherTick(){
+  const Wx=G.weather;if(!Wx||!Wx.length)return;
+  for(let k=Wx.length-1;k>=0;k--){
+    const w=Wx[k];
+    if(G.tick>=w.end){
+      if(w.t==='drought'&&w.logged){const v=nearestVillage(w.x,w.y,w.r+10);log(`The drought${v?' around '+v.name:''} has broken`,'disaster',w.x,w.y);}
+      Wx.splice(k,1);continue;
+    }
+    if(G.tick<w.start)continue;
+    /* only droughts that reach a town make the chronicle */
+    if(!w.logged&&w.t==='drought'){const v=nearestVillage(w.x,w.y,w.r);if(v){w.logged=true;log(`A drought has struck the land around ${v.name}`,'disaster',w.x,w.y);}}
+    for(const v of G.villages.values())if(v.alive&&dist(v.x,v.y,w.x,w.y)<=w.r){if(w.t==='drought')v.drought=G.tick+40;else{v.rainT=G.tick+40;for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.fire)b.fire=0;}}}
+    /* a slice of the area each pass, so the work is spread out */
+    for(let n=0;n<40;n++){
+      const a=rnd()*Math.PI*2,d=Math.sqrt(rnd())*w.r,x=Math.round(w.x+Math.cos(a)*d),y=Math.round(w.y+Math.sin(a)*d);
+      if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;if(ter[i]<SAND)continue;
+      if(w.t==='rain'){grass[i]=Math.min(1,grass[i]+.25);if(!tree[i]&&ter[i]===GRASS&&!bldAt[i]&&!owner[i]&&rnd()<.03)tree[i]=1,renderTileN(i);}
+      else{grass[i]=Math.max(0,grass[i]-.12);if(tree[i]&&!owner[i]&&rnd()<.004){tree[i]=0;renderTileN(i);}}
+    }
+  }
+}
+function drawWeather(ctx){
+  const Wx=G.weather;if(!Wx||!Wx.length)return;
+  for(const w of Wx){
+    if(G.tick<w.start)continue;
+    const cx=(w.x+.5)*T,cy=(w.y+.5)*T,r=w.r*T;
+    if(cx+r<cam.x||cy+r<cam.y||cx-r>cam.x+viewW()||cy-r>cam.y+viewH())continue;
+    ctx.fillStyle=w.t==='rain'?'rgba(40,60,100,.16)':'rgba(210,150,60,.14)';
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+    if(w.t==='rain'&&G.frame%6===0){const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*w.r*.8;addFx('rain',w.x+Math.cos(a)*d,w.y+Math.sin(a)*d,{r:2.5,quiet:true});}
+  }
 }
 
 /* =====================================================================
@@ -4678,6 +4831,7 @@ function render(){
     if(viewOpts.borders)ctx.drawImage(ovCan,sx*OT,sy*OT,(ex-sx)*OT,(ey-sy)*OT,sx*T,sy*T,(ex-sx)*T,(ey-sy)*T);
    }}
   ctx.imageSmoothingEnabled=false;
+  drawWeather(ctx);
   ctx.imageSmoothingEnabled=z<1;
   const vx0=cam.x-48,vy0=cam.y-48,vx1=cam.x+viewW()+48,vy1=cam.y+viewH()+48;
   /* draw list entries are reused frame to frame instead of allocating thousands of objects */
@@ -4889,11 +5043,12 @@ function fxSound(f){
   if(f.type==='hit'){sfx(f.melee?'hit':'bite',f.x,f.y,.8);return;}
   if(f.type==='shot'){sfx(f.k==='mg'?'mg':f.k==='laser'?'laser':f.k==='plasma'?'plasma':'shot',f.x,f.y);return;}
   if(f.type==='arrow'){sfx('bow',f.x,f.y,.8);return;}
+  if(f.quiet)return;
   if(f.type==='ball'){sfx('cannon',f.x,f.y);return;}
   if(f.type==='boom'&&f.small)return;
   const n=FX_SOUND[f.type];if(n)sfx(n,f.x,f.y);
 }
-const EVENT_SOUND={war:'war',peace:'peace',country:'fanfare',culture:'fanfare',capture:'capture',fall:'fall',alliance:'peace',tribute:'capture',economy:'economy',royal:'crown',royaldeath:'toll',era:'tech',unrest:'war'};
+const EVENT_SOUND={war:'war',peace:'peace',country:'fanfare',culture:'fanfare',capture:'capture',fall:'fall',alliance:'peace',tribute:'capture',economy:'economy',royal:'crown',royaldeath:'toll',era:'tech',unrest:'war',faith:'tech'};
 function eventSound(kind){const n=EVENT_SOUND[kind];if(n)sfx(n,undefined,undefined,.8);}
 const TOOL_SOUND={breed:'love',dep1:'dig',dep2:'dig',dep3:'coin',dep4:'coin',raise:'rumble',lower:'rumble',t0:'splash',t1:'splash',t2:'dig',t3:'dig',t4:'dig',t5:'rumble',t6:'rumble',forest:'rustle',axe:'chop',human:'pop',sheep:'baa',cow:'moo',deer:'bleat',rabbit:'squeak',chicken:'cluck',wolf:'howl',bear:'growl'};
 function toolSound(tool,x,y){const n=TOOL_SOUND[tool];if(n)sfx(n,x+.5,y+.5,tool==='wolf'?.6:1);}
@@ -5109,6 +5264,7 @@ function renderPanel(force){
     case 'culture':{const c=G.cultures.get(P.id);if(!c){closePanel();return;}ttl='The '+c.name+' culture';html=culturePanel(c,P);break;}
     case 'world':{ttl='World of Year '+G.year;const r=worldPanel(P);html=r.html;after=r.after;break;}
     case 'favs':ttl='Favorites';html=favsPanel();break;
+    case 'religion':{const r=relOf(P.id);if(!r){closePanel();return;}ttl=r.name;html=religionPanel(r);break;}
     case 'ship':{const s=(G.navy||[]).find(x=>x.id===P.id);if(!s){ttl='Lost at sea';html='<p class="hint">This ship has been sunk or scuttled.</p>';break;}ttl=s.name;html=shipPanel(s);P.slow=false;break;}
     case 'tile':{const i=P.id;ttl=TER_NAMES[ter[i]];html=`<div class="kv"><span>Terrain</span><span>${TER_NAMES[ter[i]]}</span><span>Elevation</span><span>${Math.round(hgt[i]*100)}</span><span>Forest</span><span>${tree[i]?'Yes':'No'}</span><span>Grass</span><span>${Math.round(grass[i]*100)}%</span><span>Road</span><span>${road[i]?'Yes':'No'}</span><span>Deposit</span><span>${dep[i]?DEP_NAMES[dep[i]]+' — '+depAmt[i]+' left':'None'}</span><span>Tile</span><span>${i%W}, ${(i/W)|0}</span></div><p class="hint">Unclaimed land. Use the Life tools to bring it to life.</p>`;break;}
   }
@@ -5145,6 +5301,19 @@ function shipPanel(s){
   h+=`<span>Launched</span><span>Year ${s.born}</span><span>Ships sunk</span><span>${s.sank}</span><span>People killed</span><span>${s.kills}</span>`;
   h+=`<span>Status</span><span>${esc(st)}</span></div>`;
   h+=`<div class="btns"><button data-act="goto" data-id="${Math.round(s.x)},${Math.round(s.y)}">Go to</button></div>`;
+  return h;
+}
+function faithLink(id){const r=relOf(id);return r?`<i class="sw" style="background:${r.color}"></i>`+lnk('religion',r.id,r.name):'None';}
+function religionPanel(r){
+  const pr=G.people.get(r.founder),states=[...G.countries.values()].filter(k=>k.alive&&k.stateRel===r.id);
+  let h=`<div class="kv"><span>Deity</span><span>${esc(r.deity)}</span><span>Founded</span><span>Year ${r.founded} in ${esc(r.place)}</span>`;
+  h+=`<span>Prophet</span><span>${pr?personLink(pr.id):esc(r.prophetName||'Unknown')}</span>`;
+  const sc=r.books.find(b=>b.scripture);
+  h+=`<span>Scripture</span><span>${sc?`<i>${esc(sc.title)}</i> <span class="dim">by ${esc(sc.authorName)}, Y${sc.year}</span>`:'Not yet written'}</span>`;
+  h+=`<span>Believers</span><span>${r.alive?r.followers:'None — faded in year '+r.extinct}</span>`;
+  h+=`<span>State religion of</span><span>${states.length?states.map(k=>lnk('country',k.id,k.name)).join(', '):'—'}</span></div>`;
+  const more=r.books.filter(b=>!b.scripture);
+  if(more.length)h+=`<div class="sec">SACRED WRITINGS</div><div class="list">`+more.map(b=>`<div class="item" style="cursor:default"><span class="y">Y${b.year}</span><span class="grow">${esc(b.title)}</span><span class="dim">${esc(b.authorName)}</span></div>`).join('')+`</div>`;
   return h;
 }
 function moodCol(h){return h>=60?'#4aa8e0':h>=40?'#b8b0a0':h>=25?'#e8904a':'#e0524a';}
@@ -5208,6 +5377,7 @@ function humanPanel(u,P){
     h+=`<span>Doing</span><span>${esc(activityOf(u))}</span>`;
     h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'None (wanderer)'}</span>`;
     if(heritageOf(u.eth))h+=`<span>Heritage</span><span>${esc(HERITAGE[u.eth].name)}</span>`;
+    h+=`<span>Faith</span><span>${faithLink(u.rel)}</span>`;
     h+=`<span>Home</span><span>${v&&v.alive?lnk('village',v.id,v.name):(u.migr?'On the move':'—')}</span>`;
     h+=`<span>Country</span><span>${k?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'—'}</span>`;
     h+=`<span>Traits</span><span>${(u.traits||[]).map(t=>`<span class="tag trait" title="${esc(TRAIT_TEXT[t]||'')}">${cap1(t)}</span>`).join(' ')}</span>`;
@@ -5282,6 +5452,7 @@ function villagePanel(v){
   let h=`<div class="kv"><span>Name</span><span><input type="text" id="vName" value="${esc(v.name)}" maxlength="24" style="width:100%" aria-label="Settlement name"></span>`+pastNames(v);
   h+=`<span>Type</span><span>${lvl}${k&&k.capital===v.id?' · Capital':''}</span>`;
   h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'—'}</span>`;
+  {const f=townFaith(v);h+=`<span>Faith</span><span>${f.id?faithLink(f.id)+` <span class="dim">${Math.round(f.share*100)}%</span>`:'None'}${v.drought>G.tick?' · <span style="color:#e8a040">drought</span>':''}</span>`;}
   h+=`<span>Country</span><span>${k&&k.alive?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'Independent tribe'}</span>`;
   h+=`<span>Leader</span><span>${v.leader?personLink(v.leader):'—'}</span>`;
   h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing</span><span>Economy</span><span>${Math.round(v.gdp||0)} gold/yr</span><span>Founded</span><span>Year ${v.founded}</span>`;
@@ -5339,6 +5510,7 @@ function countryPanel(k,P){
     h+=`<div class="kv"><span>Flag</span><span><i class="sw" style="background:${k.color};width:28px;height:16px"></i> ${k.gov}</span>`;
     h+=`<span>Ruler</span><span>${r&&!r.dead&&k.ruler?personLink(r.id):'Vacant'}</span>`;
     h+=pastNames(k);
+    h+=`<span>State religion</span><span>${faithLink(k.stateRel)}</span>`;
     h+=`<span>Capital</span><span>${cap&&cap.alive?lnk('village',cap.id,cap.name):'—'}</span>`;
     h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'—'}</span>`;
     if(k.happy!==undefined)h+=`<span>Happiness</span><span class="barrow">${bar(k.happy,moodCol(k.happy))}<span class="dim">${Math.round(k.happy)} · ${moodLabel(k.happy)}</span></span>`;
@@ -5471,7 +5643,7 @@ function culturePanel(c,P){
 }
 function worldPanel(P){
   let tab=P.tab||'countries';if(tab==='history')tab='chronicle';
-  let h=`<div class="tabs">${['countries','cultures','economy','wars','rankings','chronicle','stats'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
+  let h=`<div class="tabs">${['countries','cultures','faiths','economy','wars','rankings','chronicle','stats'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
   let after=null;
   if(tab==='countries'){
     const ks=[...G.countries.values()].sort((a,b)=>(b.alive-a.alive)||(b.pop-a.pop));
@@ -5497,6 +5669,11 @@ function worldPanel(P){
     P.slow=true;h+=chronView(P,null);
   }else if(tab==='rankings'){
     P.slow=true;h+=rankView(P);
+  }else if(tab==='faiths'){
+    const rs=[...(G.religions||new Map()).values()].sort((a,b)=>(b.alive-a.alive)||(b.followers-a.followers));
+    if(!rs.length)h+=`<p class="hint">No religion yet. Cultures that learn Mysticism may found one — or use the Found Religion tool in Nations.</p>`;
+    h+=`<div class="list">`+rs.map(r=>{const sc=r.books.find(b=>b.scripture),st=[...G.countries.values()].filter(k=>k.alive&&k.stateRel===r.id).length;
+      return `<button class="item ${r.alive?'':'dead'}" data-act="religion" data-id="${r.id}"><i class="sw" style="background:${r.color}"></i><span class="grow">${esc(r.name)}${sc?` <span class="dim">· ${esc(sc.title)}</span>`:''}</span><span class="dim">${r.alive?r.followers+' believers'+(st?' · '+st+' state'+(st>1?'s':''):''):'faded'}</span></button>`;}).join('')+`</div>`;
   }else if(tab==='wars'){
     P.slow=true;h+=warsView(P,null);
   }else{
@@ -5521,7 +5698,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -5568,6 +5745,7 @@ function erasModal(){
 /* world laws: what countries and towns may do on their own (the gods' own tools still work) */
 const LAWS=[['wars','Wars','Countries may declare war on each other.'],['truces','Truces','Countries at war may agree to a truce. Without it, wars end only by conquest.'],
   ['alliances','Alliances','Friendly countries may form alliances.'],['independence','Independence','Distant towns may break away peacefully.'],
+  ['weather','Weather','Natural rain storms and droughts come and go.'],
   ['revolts','Revolts','Miserable towns may rise up or riot, and tributaries may rebel.'],['autoEra','Automatic eras','Cultures enter new eras without waiting for your approval.']];
 function lawsModal(){
   showModal(`<h2>WORLD LAWS</h2><p class="hint">Laws govern what countries and towns do on their own. Your Nations tools still work as divine overrides.</p><div class="list">`+
@@ -5585,6 +5763,7 @@ function setLaw(k,on){
   log(`By divine law, ${name.toLowerCase()} ${on?'are allowed again':'are forbidden'}`,'world');
   if(k==='alliances'&&!on){let n=0;for(const a of G.countries.values()){n+=a.allies.size;a.allies.clear();}if(n)log('Every alliance in the world was dissolved','alliance');}
   if(k==='autoEra'&&on){for(const c of G.cultures.values())if(c.alive&&c.eraWait&&!c.research){c.eraWait=0;chooseResearch(c);}}
+  if(k==='weather'&&!on)G.weather=[];
   if(k==='revolts'&&!on)for(const v of G.villages.values()){v.unrestT=0;v.unrestWarned=false;}
   updateStats();renderPanel(true);
 }
@@ -5627,6 +5806,7 @@ function bindUI(){
       case 'village':{const v=G.villages.get(+id);if(v){openPanel('village',v.id);centerOn(v.x,v.y);}break;}
       case 'country':{openPanel('country',+id,el.dataset.tab||null);const k=G.countries.get(+id);const v=k&&G.villages.get(k.capital);if(v&&v.alive)centerOn(v.x,v.y);break;}
       case 'culture':openPanel('culture',+id);break;
+      case 'religion':openPanel('religion',+id);break;
       case 'fav':{const [k,i]=id.split(':');const o=favObj(k,+i);if(!o)break;if(k==='s'){openPanel('ship',o.id);centerOn(o.x,o.y);}else{openPanel(o.sp==='human'?'human':'animal',o.id);if(!o.dead)centerOn(o.x,o.y);}break;}
       case 'unfav':{const [k,i]=id.split(':');toggleFav(k,+i);renderPanel(true);break;}
       case 'ship':{const s=(G.navy||[]).find(x=>x.id===+id);if(s){openPanel('ship',s.id);centerOn(s.x,s.y);}break;}
@@ -5908,7 +6088,7 @@ function applyWorld(s){
   if(s.lang)GENERIC_LANG=s.lang;
   if(s.rules)Object.assign(WORLD_RULES,s.rules);
   WORLD_RULES.autoEra=!!(s.rules&&s.rules.autoEra);
-  for(const k of ['revolts','truces','alliances','independence'])WORLD_RULES[k]=!(s.rules&&s.rules[k]===false);
+  for(const k of ['revolts','truces','alliances','independence','weather'])WORLD_RULES[k]=!(s.rules&&s.rules[k]===false);
   WORLD_RULES.popCap=s.rules&&s.rules.popCap>0?s.rules.popCap:1500;HUMAN_CAP=WORLD_RULES.popCap;
   const bw=$('bWars');if(bw){bw.textContent=WORLD_RULES.wars?'Wars: On':'Wars: Off';bw.classList.toggle('on',WORLD_RULES.wars);}
   renderAllTiles();flushTerrain();
@@ -6430,7 +6610,7 @@ function warsView(P,k){
    ===================================================================== */
 const HERITAGE_COL={european:'#338ced',persian:'#e76624',jewish:'#9887ef',japanese:'#eb6263',chinese:'#d28e05',
   indian:'#e24d8b',arab:'#00a888',african:'#0aac23',mesoamerican:'#a8703a',polynesian:'#5ac8e8'};
-const VIEW_TITLE={mood:'Happiness of each settlement',countries:'Countries',villages:'Settlements',heritage:'Heritage — the largest people in each settlement',cultures:'Cultures',none:''};
+const VIEW_TITLE={faith:'Main religion of each settlement',mood:'Happiness of each settlement',countries:'Countries',villages:'Settlements',heritage:'Heritage — the largest people in each settlement',cultures:'Cultures',none:''};
 function hslHex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
   return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');}
 function villageColor(v){return hslHex((v.id*137.508)%360,55,52);}
@@ -6450,6 +6630,7 @@ function regionStyle(v,mode){
       const h=v.happy??60,b=h>=75?4:h>=60?3:h>=40?2:h>=25?1:0;
       const col=['#c8322a','#e8875a','#b8b2a6','#6aaee0','#2a6fc0'][b],lab=['Miserable','Unhappy','Content','Happy','Joyful'][b];
       return {key:'m'+b,col,strong:true,lg:'m'+b,label:lab,ord:4-b};}
+    case 'faith':{const f=townFaith(v),r=relOf(f.id);return r?{key:'r'+r.id,col:r.color,strong:true,lg:'r'+r.id,label:r.name,act:['religion',r.id]}:{key:'r0',col:'#9a9a9a',strong:false,lg:'r0',label:'No religion'};}
     case 'cultures':{const c=G.cultures.get(v.culture);return c?{key:'c'+c.id,col:c.color,strong:true,lg:'c'+c.id,label:c.name,act:['culture',c.id]}:null;}
     default:{
       const k=v.country?G.countries.get(v.country):null;
@@ -6490,9 +6671,10 @@ const NATION_TOOLS={
   n_revolt:{name:'Revolt',steps:['Click a town to start an uprising'],pick:['v']},
   n_found: {name:'Found Nation',steps:['Click a tribe to turn it into a country'],pick:['v']},
   n_navy:  {name:'Warship',steps:['Click a coastal town to launch a ship from it'],pick:['v']},
+  n_faith: {name:'Found Religion',steps:['Click a town where a new religion will be born'],pick:['v']},
   n_capital:{name:'Capital',steps:['Click a town to make it its country\'s capital'],pick:['v']},
 };
-const VIEW_TOOLS=[['v_countries','Countries'],['v_villages','Settlements'],['v_heritage','Heritage'],['v_cultures','Cultures'],['v_mood','Happiness'],['v_none','Plain']];
+const VIEW_TOOLS=[['v_countries','Countries'],['v_villages','Settlements'],['v_heritage','Heritage'],['v_cultures','Cultures'],['v_faith','Religions'],['v_mood','Happiness'],['v_none','Plain']];
 /* the two new toolbar tabs */
 TOOL_DEFS.nations=Object.keys(NATION_TOOLS).map(id=>[id,NATION_TOOLS[id].name]);
 TOOL_DEFS.map=[...VIEW_TOOLS,['f_family','Family Tree'],['f_favs','Favorites']];
@@ -6500,7 +6682,7 @@ TOOL_HINT.f_favs='Open your list of favorite people, animals and ships';
 TOOL_HINT.f_family='Click a person to see their family tree and find their relatives on the map';
 CAT_NAMES.nations='Nations';CAT_NAMES.map='Map';
 for(const id in NATION_TOOLS)TOOL_HINT[id]=NATION_TOOLS[id].steps.join(', then ').toLowerCase().replace(/^./,c=>c.toUpperCase());
-Object.assign(TOOL_HINT,{v_countries:'Colour the map by country',v_villages:'Colour each settlement\'s land',v_heritage:'Colour the map by the largest people in each settlement',v_cultures:'Colour the map by culture',v_mood:'Colour each settlement by how happy its people are',v_none:'Hide borders'});
+Object.assign(TOOL_HINT,{v_countries:'Colour the map by country',v_villages:'Colour each settlement\'s land',v_heritage:'Colour the map by the largest people in each settlement',v_cultures:'Colour the map by culture',v_faith:'Colour each settlement by its main religion',v_mood:'Colour each settlement by how happy its people are',v_none:'Hide borders'});
 function townAt(tx,ty){
   if(tx<0||ty<0||tx>=W||ty>=H)return null;
   const i=ty*W+tx,b=G.buildings.get(bldAt[i]);
@@ -6582,6 +6764,10 @@ function doNationAction(t,a,b){
       if(b.country)return nationNote(`${b.name} already belongs to the ${G.countries.get(b.country).name}.`),false;
       if(!b.pop)return nationNote(`Nobody lives in ${b.name}.`),false;
       return !!foundCountryNow(b);
+    case 'n_faith':{
+      if(!b.pop)return nationNote(`Nobody lives in ${b.name}.`),false;
+      const p=b.members.filter(m=>!m.dead&&m.age>=18).sort((x,y)=>has4(y,'devout')-has4(x,'devout')||y.age-x.age)[0];
+      return !!foundReligion(b,p||null,true);}
     case 'n_navy':{
       if(!b.country)return nationNote(`${b.name} belongs to no country.`),false;
       const k=G.countries.get(b.country),type=shipTypeFor(k)||'warship';
@@ -6662,6 +6848,8 @@ function nationIcon(id){
       case 'breed':r(3,4,4,4,'#ff6aa8');r(9,4,4,4,'#ff6aa8');r(2,5,12,4,'#ff6aa8');r(3,9,10,2,'#ff6aa8');r(5,11,6,2,'#ff6aa8');r(7,13,2,1,'#ff6aa8');r(4,5,2,1,'#ffc0d8');break;
       case 'n_navy':r(0,12,16,4,'#3277b8');r(1,10,14,3,'#7a4a24');r(2,11,12,1,'#d8b060');r(7,1,1,9,'#4a2a14');r(3,3,4,5,'#f4efe2');r(8,3,4,5,'#f4efe2');r(8,0,3,2,'#d94848');break;
       case 'f_favs':{const pts=[[7,1,2,3],[6,4,4,2],[1,5,14,2],[3,7,10,2],[4,9,8,2],[3,11,4,2],[9,11,4,2],[2,13,3,2],[11,13,3,2]];for(const [a,b2,w,h] of pts)r(a,b2,w,h,'#ffd23a');r(7,6,2,2,'#fff27a');break;}
+      case 'v_faith':r(7,1,2,14,'#ffd23a');r(3,5,10,2,'#ffd23a');r(6,0,4,1,'#fff27a');break;
+      case 'n_faith':r(2,2,12,12,'#e8dcc0');r(7,4,2,8,'#b8322a');r(4,6,8,2,'#b8322a');r(2,2,12,1,'#b89a6a');r(2,13,12,1,'#b89a6a');break;
       case 'v_none':r(0,0,16,16,'#3277b8');r(0,7,16,9,'#5a8a3a');r(4,4,8,4,'#8a8a8a');r(6,2,4,2,'#e8e8e8');r(0,13,16,3,'#3d8f35');break;
     }
     x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(.5,.5,15,15);
@@ -6749,6 +6937,7 @@ function simTick(){
   for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)updateUnit(u);}
   let j=0;for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)us[j++]=u;}us.length=j;
   navyTick();
+  if(G.tick%30===0)weatherTick();
   worldTick();
   if(G.tick%30===0)census();
   for(const v of G.villages.values())if(v.alive&&(G.tick+v.mgrT)%60===0)manageVillage(v);
