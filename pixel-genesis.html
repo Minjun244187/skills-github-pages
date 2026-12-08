@@ -1175,7 +1175,7 @@ function humanSprite(u,frame){
   const ar=child?0:u.armor,wp=child?0:u.weapon,f=u.sex===0;
   const H=child?null:heritageOf(u.eth);
   const own=child?null:u.own,fine=own?(own.clothes&&G.year-own.clothes<8?1:0)+(own.jewel?2:0):0;
-  const key=[child?1:0,f?1:0,cloth,hair,u.skin,ar,wp,crown?1:0,merchant?1:0,frame,u.dir<0?1:0,u.id%5,H?u.eth:'',fine].join('|');
+  const key=[child?1:0,f?1:0,cloth,hair,u.skin,ar,wp,crown?1:0,merchant?1:0,frame,u.dir<0?1:0,u.id%5,H?u.eth:'',fine,child?'':u.job==='clergy'?'c':u.job==='writer'?'w':''].join('|');
   let c=humanCache.get(key);if(c)return c;
   const p=painter(11,16),skS=sh(skin,.82),clD=sh(cloth,.68),clL=sh(cloth,1.18),hairL=sh(hair,1.25),pants=PANTS[u.id%5],boot='#33261b';
   const swing=frame===1?1:frame===3?-1:0;
@@ -1206,6 +1206,7 @@ function humanSprite(u,frame){
     if(!f){p.rect(3,12,5,1,'#4a3220');p.px(5,12,'#e0b84a');}
     if(H&&ar<2)dressBody(p,H,f,cloth,clD,skin,swing);
     if(ar<2&&fine){if(fine&1)p.rect(3,8,5,1,'#e0b84a');if(fine&2){p.px(4,9,'#ffd23a');p.px(6,9,'#ffd23a');p.px(5,10,'#e83a5a');}}
+    if(ar<2&&u.job==='clergy'){const R='#3a3050';p.rect(3,8,5,f?6:5,R);p.rect(7,8,1,f?6:5,sh(R,.75));p.rect(5,8,1,5,'#e0b84a');p.rect(2,8,1,4,R);}
     if(ar)drawArmorBody(p,ar,MAIL_STYLE[u.eth],f);
     // neck & head
     p.px(5,7,skS);p.px(6,7,skS);
@@ -1222,6 +1223,7 @@ function humanSprite(u,frame){
     p.rect(8,8,1,3,H&&ar<2&&H.wear==='wrap'&&!f?skin:cloth);drawArmorArm(p,ar,MAIL_STYLE[u.eth]);p.px(hx,hy,skin);
     // weapon held in the front hand
     drawWeapon(p,wp,u.eth);
+    if(!wp&&u.job==='writer'){p.rect(8,10,2,2,'#7a2a2a');p.px(9,10,'#f4efe2');p.px(10,9,'#f4efe2');}
   }
   c=p.c;if(u.dir<0)c=flipped(c);
   if(humanCache.size>4000)humanCache.clear();
@@ -2428,6 +2430,7 @@ function wanderAround(u,cx,cy,r){
 }
 const HOMES=new Set(['tent','hut','house','castle','townhouse','apartment','skyscraper','manor','palace']);
 function idleWander(u,v){
+  if(u.age>=12&&chance(.25)&&startReading(u,v))return;
   if(chance(.45)){
     const homes=v.bids.filter(id=>{const b=G.buildings.get(id);return b&&b.done&&HOMES.has(b.type);});
     if(homes.length){const b=G.buildings.get(pick(homes));u.task={type:'rest',bid:b.id,t:randi(90,260)};return;}
@@ -2455,6 +2458,8 @@ function doJob(u,v,k){
       v.stock[deal.r]-=deal.q;u.carry={t:deal.r,n:deal.q,trade:true};
       u.task={type:'trade',vid:deal.o.id,stage:'out',t:0};return true;
     }
+    case 'writer':return writerJob(u,v);
+    case 'clergy':return clergyJob(u,v);
     case 'craft':{
       if(!v.craftNeed)return false;
       let b=null;for(const id of v.bids){const x=G.buildings.get(id);if(x&&x.done&&x.type==='smithy'){b=x;break;}}
@@ -2698,6 +2703,20 @@ function runHumanTask(u){
         endTask(u);
       }
       return;
+    }
+    case 'write':case 'preach':{
+      const v=villageOf(u),b=G.buildings.get(t.bid);if(!v||!b||!b.done){endTask(u);return;}
+      if(!t.arrived){const r=goTo(u,b.y*W+b.x,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+      u.working=true;if(--t.work>0)return;
+      if(t.type==='write')writeSession(u,v);else preachSession(u,v);
+      endTask(u);return;
+    }
+    case 'read':{
+      const b=G.buildings.get(t.bid);if(!b||!b.done){endTask(u);return;}
+      if(!t.arrived){const r=goTo(u,b.y*W+b.x,t.lib?1:0);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+      if(!t.lib)u.hidden=true;
+      if(--t.t>0)return;
+      finishReading(u,t);endTask(u);return;
     }
     case 'shop':{
       const v=villageOf(u),b=G.buildings.get(t.bid);if(!v||!b||!b.done){endTask(u);return;}
@@ -3561,6 +3580,9 @@ function assignJobs(v,c){
   let pending=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&!b.done)pending++;}
   const build=pending?Math.min(rest,Math.max(1,Math.round(rest*.2)),pending*3):0;rest-=build;
   const craft=v.craftNeed&&rest>=4?(v.level>=2?2:1):0;rest-=craft;
+  /* writers in literate towns (fewer in war), clergy where a temple serves the town's faith */
+  const writer=has(c,'writing')&&n>=6?Math.min(rest-1,Math.min(4,Math.max(1,Math.round(n*.04))+(v.hasLibrary?1:0)+(v.hasUniversity?1:0))>>(atWar?1:0)):0;rest-=Math.max(0,writer);
+  const clergy=v.hasTemple&&n>=6&&townFaith(v).id?Math.min(rest-1,n>=30?2:1):0;rest-=Math.max(0,clergy);
   /* prospecting pulls hands from the fields: only in a rush, or for a large, well-fed town */
   const rushOn=(v.rush||0)>G.tick,canDig=rushOn||(v.pop>=20&&v.stock.food>v.pop*2);
   const lg=canDig&&rest>=3&&(v.noSrc.gold||0)<=G.tick?looseGoldNear(v):0;
@@ -3575,10 +3597,10 @@ function assignJobs(v,c){
   const cut=r=>(v.noSrc[r]||0)>G.tick?0:1;
   const q=largestRemainder(rest,[wf,ww*cut('wood'),ws*cut('stone'),wo*cut('ore')]);
   if(rest>0&&q[0]===0){const mx=q.indexOf(Math.max(...q));q[mx]--;q[0]++;}
-  const quota={soldier:sold,merchant:merch,build,craft,gold,food:q[0],wood:q[1],stone:q[2],ore:q[3]};
+  const quota={soldier:sold,merchant:merch,build,craft,writer:Math.max(0,writer),clergy:Math.max(0,clergy),gold,food:q[0],wood:q[1],stone:q[2],ore:q[3]};
   const cnt={};for(const w of workers)cnt[w.job]=(cnt[w.job]||0)+1;
   for(const w of workers){if(quota[w.job]===undefined||cnt[w.job]>quota[w.job]){cnt[w.job]--;w.job=null;}}
-  const order=['soldier','build','merchant','craft','gold','food','wood','stone','ore'];
+  const order=['soldier','build','merchant','craft','clergy','writer','gold','food','wood','stone','ore'];
   for(const w of workers){
     if(w.job)continue;
     let best='idle',bd=0;
@@ -4324,7 +4346,7 @@ function economyYear(){
       const spend=u.money*.1;u.money-=spend;
       if(k){const g=spend*rateOf(u.cur);treasuryAdd(k,g*k.tax*1.5);k.gdpAcc+=g*.5;}
     }
-    if(k&&(u.soldier||u.job==='build')){const sal=u.soldier?5:2;treasuryAdd(k,-sal);payPerson(u,sal);}
+    if(k&&(u.soldier||u.job==='build'||u.job==='clergy')){const sal=u.soldier?5:2;treasuryAdd(k,-sal);payPerson(u,sal);}
   }
   /* governments spend part of the treasury on public works wages and upkeep */
   for(const k of ks){
@@ -4768,7 +4790,7 @@ function faithYear(){
     const lit=fol.filter(u=>has(cult(u),'writing'));if(!lit.length)continue;
     const first=!r.books.length,canMore=r.books.length<5&&lit.some(u=>has(cult(u),'philosophy'));
     if(!(first?chance(.2):canMore&&chance(.04)))continue;
-    const a=lit.sort((x,y)=>(has4(y,'wise')+has4(y,'devout'))-(has4(x,'wise')+has4(x,'devout'))||y.age-x.age)[0];
+    const sc=m=>has4(m,'wise')+has4(m,'devout')+(m.job==='clergy'?3:0);const a=lit.sort((x,y)=>sc(y)-sc(x)||y.age-x.age)[0];
     const prophet=r.prophetName?r.prophetName.split(' ')[0]:r.deity;
     const title=first?pick(BOOK_FORMS)(r,prophet):`${a.first}'s Commentary on the ${r.books[0].title}`;
     r.books.push({title,author:a.id,authorName:a.name,year:G.year,scripture:first});
@@ -4884,7 +4906,7 @@ function shopWish(u,v){
       case 'furniture':w=own.furniture?0:.6;break;
       case 'tools':w=own.tools||u.soldier?0:has4(u,'hardworking')?1.8:1;break;
       case 'medicine':w=u.sick||u.hp<u.maxHp*.6?3:0;break;
-      case 'book':w=(own.read||0)>=12?0:has4(u,'curious')||has4(u,'wise')?1.4:.35;break;
+      case 'book':w=(own.bought||0)>=12?0:has4(u,'curious')||has4(u,'wise')?1.4:.35;break;
       case 'jewelry':w=own.jewel?0:has4(u,'proud')||has4(u,'ambitious')||has4(u,'romantic')?.9:.4;break;
       case 'gadget':w=own.gadget?0:1.2;break;
     }
@@ -4925,7 +4947,9 @@ function buyGood(u,v,gid){
     case 'furniture':own.furniture=1;mood(u,4,'furnished the home','money');break;
     case 'tools':own.tools=1;mood(u,2,'bought good tools','work');break;
     case 'medicine':if(u.sick&&chance(.6)){u.sick=0;u.immune=true;mood(u,10,'was cured by medicine');}u.hp=Math.min(u.maxHp,u.hp+u.maxHp*.35);break;
-    case 'book':{const bk=pickBookToRead(c);if(bk){bk.reads=(bk.reads||0)+1;own.read=(own.read||0)+1;own.lastBook=bk.title;extra=bk.title;
+    case 'book':{const bk=pickBookToRead(c,u);if(bk){bk.reads=(bk.reads||0)+1;own.read=(own.read||0)+1;own.bought=(own.bought||0)+1;own.lastBook=bk.title;extra=bk.title;
+      /* the author earns a share of every copy sold */
+      const a=G.people.get(bk.author);if(a&&a!==u){a.fame=(a.fame||0)+1;if(!a.dead){const roy=price*.3;payPerson(a,roy);m.till=Math.max(0,m.till-roy);}}
       mood(u,has4(u,'curious')||has4(u,'wise')?6:3,`read "${bk.title}"`,'culture');}break;}
     case 'jewelry':own.jewel=1;mood(u,has4(u,'greedy')||has4(u,'proud')?8:5,'bought jewelry','money');break;
     case 'gadget':own.gadget=1;mood(u,5,`bought a ${goodName(g,c).toLowerCase()}`,'money');break;
@@ -4950,8 +4974,8 @@ function marketYear(){
 const BOOK_ADJ=['Silent','Golden','Broken','Hidden','Endless','Crimson','Distant','Forgotten','Burning','Quiet','Wandering','Fallen','Bright','Iron','Last','Bitter','Gentle','Hollow'];
 const BOOK_NOUN=['River','Crown','Mountain','Garden','Sword','Star','Harvest','Tower','Sea','Road','Lantern','Orchard','Storm','Bridge','Moon','Throne','Forest','Mirror'];
 const VIRTUES=['Justice','Virtue','Friendship','the Soul','Duty','Happiness','Courage','Truth','Beauty','the Good Life','Wisdom','Freedom'];
-const GENRES={poem:'poem',epic:'epic',history:'history',drama:'play',philosophy:'work of philosophy',science:'scientific treatise',novel:'novel',memoir:'memoir',scifi:'science fiction novel',scripture:'holy scripture',commentary:'religious commentary'};
-const BOOK_GENRE_TECH=[['poem','writing'],['epic','writing'],['history','writing'],['drama','literature'],['philosophy','philosophy'],['science','math'],['novel','printing'],['memoir','massMedia'],['scifi','computers']];
+const GENRES={poem:'poem',epic:'epic',history:'history',drama:'play',philosophy:'work of philosophy',science:'scientific treatise',novel:'novel',travel:'travel book',scifi:'science fiction novel',scripture:'holy scripture',commentary:'religious commentary',sermons:'book of sermons',hymns:'hymnal',theology:'work of theology',hagiography:'life of a holy figure',autobiography:'autobiography'};
+const BOOK_GENRE_TECH=[['poem','writing'],['epic','writing'],['history','writing'],['drama','literature'],['philosophy','philosophy'],['science','math'],['novel','printing'],['travel','cartography'],['scifi','computers']];
 function sciField(c){
   const F=[['computers','Computing'],['genetics','Genetics'],['atomTheory','the Atom'],['electricity','Electricity'],['chemistry','Chemistry'],['physics','Motion'],['anatomy','the Body'],['astronomy','the Heavens'],['medicine','Medicine'],['math',pick(['Numbers','Geometry','Measurement','Proportion'])],['calendar','the Seasons'],['herbalism','Healing Plants']];
   const got=F.filter(f=>has(c,f[0]));return got.length?pick(got.slice(0,3))[1]:'Numbers';
@@ -4968,7 +4992,7 @@ function bookTitle(genre,c,a,v){
     case 'philosophy':return pick([`On ${pick(VIRTUES)}`,`Dialogues on ${pick(VIRTUES)}`,`Meditations of ${a.first}`,`Discourse on ${pick(VIRTUES)}`]);
     case 'science':{const f=sciField(c);return pick([`Principles of ${f}`,`A Treatise on ${f}`,`New Studies of ${f}`,`On the Nature of ${f}`]);}
     case 'novel':return pick([`The ${A()} ${N()}`,`${nm()} of ${place}`,`Winter in ${place}`,`The Last ${N()}`,`The ${N()}'s Daughter`,`Letters from ${place}`]);
-    case 'memoir':return pick([`My Life in ${place}`,`Memories of ${place}`,`${a.first}: A Life`,`Years of the ${N()}`]);
+    case 'travel':{const o=[...G.villages.values()].filter(x=>x.alive&&x.culture!==c.id);const far=o.length?pick(o).name:placeName(L);return pick([`Travels in ${far}`,`A Journey to ${far}`,`Letters from ${far}`,`Across the ${A()} ${N()}`]);}
     case 'scifi':return pick([`The Machines of ${makeName(()=>word(L,2),9)}`,`Beyond the ${A()} Stars`,`Dreams of ${makeName(()=>word(L,2),9)}`,`The ${N()} Protocol`]);
   }
   return `The ${A()} ${N()}`;
@@ -4980,33 +5004,177 @@ function addBook(c,b){
     const old=c.books.slice(0,150).sort((x,y)=>x.reads-y.reads)[0];c.books.splice(c.books.indexOf(old),1);}
   return b;
 }
-function pickBookToRead(c){
+function pickBookToRead(c,u){
   const bs=c&&c.books;if(!bs||!bs.length)return null;
-  /* new books and well-loved books are read most */
-  const i=chance(.5)?bs.length-1-Math.floor(rnd()*Math.min(10,bs.length)):Math.floor(rnd()*bs.length);
-  let b=bs[i];for(let k=0;k<2;k++){const o=bs[Math.floor(rnd()*bs.length)];if((o.reads||0)>(b.reads||0))b=o;}
-  return b;
-}
-function booksYear(){
-  for(const c of G.cultures.values()){
-    if(!c.alive||!has(c,'writing'))continue;
-    const vs=[...G.villages.values()].filter(v=>v.alive&&v.culture===c.id);if(!vs.length)continue;
-    let libs=0,unis=0;for(const v of vs){if(v.hasLibrary)libs++;if(v.hasUniversity)unis++;}
-    const p=Math.min(.7,.12+libs*.05+unis*.08+(has(c,'literature')?.1:0)+(has(c,'printing')?.15:0)+((c.bonus&&c.bonus.research)||0)*.2);
-    const tries=Math.min(4,1+Math.floor((c.pop||0)/120));
-    for(let t=0;t<tries;t++){
-      if(!chance(p*(t?.5:1)))continue;
-      const v=pick(vs),writers=v.members.filter(m=>!m.dead&&m.age>=18&&!m.soldier);if(!writers.length)continue;
-      const sc=m=>has4(m,'wise')+has4(m,'curious')+has4(m,'romantic')+rnd()*1.5-(m.wrote||0)*.6;let a=writers[0],as=-1e9;
-      for(const m of writers){const s=sc(m);if(s>as){as=s;a=m;}}
-      const gs=BOOK_GENRE_TECH.filter(g=>has(c,g[1])).map(g=>g[0]);
-      const genre=pick(gs.slice(-4).concat(gs)),title=bookTitle(genre,c,a,v);
-      if(c.books&&c.books.some(b=>b.title===title))continue;
-      addBook(c,{title,genre,author:a.id,authorName:a.name,year:G.year,place:v.name});
-      a.wrote=(a.wrote||0)+1;mood(a,10,`wrote "${title}"`,'culture');
-      log(`${a.name} of ${v.name} wrote "${title}", a ${GENRES[genre]}`,'book',v.x,v.y);
-    }
+  /* new books and well-loved books are read most; religious books mostly by their own believers */
+  for(let tries=0;tries<3;tries++){
+    const i=chance(.5)?bs.length-1-Math.floor(rnd()*Math.min(10,bs.length)):Math.floor(rnd()*bs.length);
+    let b=bs[i];for(let k=0;k<2;k++){const o=bs[Math.floor(rnd()*bs.length)];if((o.reads||0)>(b.reads||0))b=o;}
+    if(u&&b.rel&&b.rel!==u.rel&&chance(.75))continue;
+    return b;
   }
+  return null;
+}
+
+/* =====================================================================
+   LETTERS: writers, clergy, autobiographies and reading
+   - Writers work at the library (or at home) on a manuscript until it is finished.
+   - Clergy preach at the temple, win converts and write sermons, hymns and theology.
+   - Rulers, heirs, royal consorts, the rich and war heroes sometimes publish an autobiography.
+   - People read the books of their own culture at the library or at home; every reading is counted.
+   ===================================================================== */
+const CLERGY_TITLE={jewish:'Rabbi',arab:'Imam',persian:'Imam',japanese:'Monk',chinese:'Monk',indian:'Pandit'};
+function clergyTitle(u){return CLERGY_TITLE[u.eth]||(u.sex?'Priest':'Priestess');}
+function aOrAn(s){return (/^[aeiou]/i.test(s)?'an ':'a ')+s;}
+function workPlace(v,types){for(const t of types)for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.done&&b.type===t)return b;}return null;}
+function homeOf(u,v){
+  let best=null,bd=1e9;
+  for(const id of v.bids){const b=G.buildings.get(id);if(!b||!b.done||!HOMES.has(b.type))continue;const d=Math.abs(b.x-u.x)+Math.abs(b.y-u.y);if(d<bd){bd=d;best=b;}}
+  return best;
+}
+function writerGenre(u,c){
+  const gs=BOOK_GENRE_TECH.filter(g=>has(c,g[1])).map(g=>g[0]);if(!gs.length)return 'poem';
+  /* writers lean toward what suits them, and toward the newest forms */
+  const pool=gs.slice(-3).concat(gs);
+  if(has4(u,'wise')&&gs.includes('philosophy'))pool.push('philosophy','philosophy');
+  if(has4(u,'curious')&&gs.includes('science'))pool.push('science','science');
+  if(has4(u,'romantic'))pool.push(gs.includes('novel')?'novel':'poem','poem');
+  if(has4(u,'proud')||has4(u,'brave'))pool.push('epic');
+  return pick(pool);
+}
+function clergyGenre(u,c,r){
+  const gs=['sermons','hymns'];
+  if(has(c,'theology'))gs.push('theology','theology');
+  if(r.prophetName)gs.push('hagiography');
+  if(r.books.some(b=>b.scripture))gs.push('commentary','commentary');
+  return pick(gs);
+}
+function clergyBookTitle(genre,u,r){
+  const sc=r.books.find(b=>b.scripture),prophet=r.prophetName?r.prophetName.split(' ')[0]:r.deity;
+  switch(genre){
+    case 'sermons':return pick([`Sermons of ${u.first}`,`Words from the Temple of ${(villageOf(u)||{}).name||r.place}`,`Teachings on ${pick(VIRTUES)}`]);
+    case 'hymns':return pick([`Hymns to ${r.deity}`,`Songs of the Faithful`,`Psalms of ${u.first}`,`Prayers to ${r.deity}`]);
+    case 'theology':return pick([`On the Nature of ${r.deity}`,`The Mysteries of ${faithName(r).replace(/^the /,'')}`,`A Summa of the Faith`,`On Grace and ${pick(VIRTUES)}`]);
+    case 'hagiography':return pick([`The Life of ${prophet}`,`The Deeds of ${prophet}`,`Miracles of ${prophet}`]);
+    case 'commentary':return `${u.first}'s Commentary on the ${sc?sc.title:r.deity}`;
+  }
+  return `Reflections of ${u.first}`;
+}
+/* a new manuscript: its title and form are chosen when the work begins */
+function newManuscript(u,v,c,holy){
+  const r=holy?relOf(u.rel):null;if(holy&&!r)return null;
+  let genre,title;
+  for(let k=0;k<4;k++){
+    genre=holy?clergyGenre(u,c,r):writerGenre(u,c);
+    title=holy?clergyBookTitle(genre,u,r):bookTitle(genre,c,u,v);
+    if(!titleTaken(c,title))break;
+  }
+  return {title:uniqueTitle(c,title),genre,prog:0,start:G.year,rel:holy?r.id:0};
+}
+/* a title already used (or being written) by the culture gets a number: II, III… */
+function titleTaken(c,t){
+  if(c.books&&c.books.some(b=>b.title===t))return true;
+  for(const u of G.units)if(!u.dead&&u.ms&&u.culture===c.id&&u.ms.title===t)return true;
+  return false;
+}
+const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+function uniqueTitle(c,t){if(!titleTaken(c,t))return t;for(let n=2;n<=10;n++){const s=`${t} ${ROMAN[n]}`;if(!titleTaken(c,s))return s;}return `${t} (Y${G.year})`;}
+function writerJob(u,v){
+  const c=cult(u);if(!has(c,'writing'))return false;
+  if(!u.ms)u.ms=newManuscript(u,v,c,false);if(!u.ms)return false;
+  const b=workPlace(v,['library','university'])||homeOf(u,v)||G.buildings.get(v.centerB);if(!b)return false;
+  u.task={type:'write',bid:b.id,work:randi(150,220)};return true;
+}
+function clergyJob(u,v){
+  const f=townFaith(v);if(!v.hasTemple||!f.id)return false;
+  if(u.rel!==f.id)convert(u,f.id,'took holy orders');
+  const b=workPlace(v,['temple']);if(!b)return false;
+  const c=cult(u);if(!u.ms&&has(c,'writing')&&chance(.5))u.ms=newManuscript(u,v,c,true);
+  u.task={type:'preach',bid:b.id,work:randi(120,180)};return true;
+}
+function writeSession(u,v){
+  const ms=u.ms;if(!ms)return;
+  const g=rand(.14,.24)*(v.hasLibrary?1.3:1)*(v.hasUniversity?1.15:1)*(has4(u,'wise')||has4(u,'curious')?1.25:1)*(has4(u,'lazy')?.7:1)*(has4(u,'hardworking')?1.2:1);
+  ms.prog=Math.min(1,ms.prog+g);
+  if(ms.prog>=1)publishBook(u,v);
+}
+function preachSession(u,v){
+  let n=0;
+  for(const m of v.members){
+    if(m===u||m.dead||m.age<10||dist(m.x,m.y,u.x,u.y)>8)continue;
+    if(m.rel===u.rel){if(chance(.3))mood(m,1.5,'heard a sermon','faith');continue;}
+    if(n<2&&chance((m.rel?.05:.25)*(has4(m,'devout')?.3:1)*(has4(u,'charming')?1.5:1))){convert(m,u.rel,'was converted by a preacher');n++;}
+  }
+  mood(u,has4(u,'devout')?3:1,'','faith');
+  if(u.ms){u.ms.prog=Math.min(1,u.ms.prog+rand(.1,.18)*(has4(u,'wise')||has4(u,'devout')?1.25:1));if(u.ms.prog>=1)publishBook(u,v);}
+}
+function publishBook(u,v){
+  const ms=u.ms,c=cult(u);u.ms=null;if(!c||!ms)return;
+  ms.title=uniqueTitle(c,ms.title);
+  addBook(c,{title:ms.title,genre:ms.genre,author:u.id,authorName:u.name,year:G.year,place:v.name,rel:ms.rel||0});
+  u.wrote=(u.wrote||0)+1;mood(u,10,`finished writing "${ms.title}"`,'culture');
+  earn(u,v,6+(has(c,'printing')?8:0));
+  if(ms.genre==='commentary'){const r=relOf(ms.rel);if(r&&r.books.length<8)r.books.push({title:ms.title,author:u.id,authorName:u.name,year:G.year,scripture:false});}
+  log(`${u.name} of ${v.name} finished writing "${ms.title}", ${aOrAn(GENRES[ms.genre])}`,'book',v.x,v.y);
+  addFx('tech',u.x,u.y-1);
+}
+
+/* ---------------- autobiographies ---------------- */
+function fameOf(u){
+  const k=G.countries.get(countryOf(u));
+  if(G.rulers.has(u.id)&&k&&k.ruler===u.id)return {kind:'ruler',p:.05,k};
+  if(u.reign)return {kind:'former',p:.05,k:G.countries.get(u.reign.k)};
+  if(k&&!ELECTED.has(k.gov)){
+    const r=G.people.get(k.ruler);
+    if(r&&!r.dead){if(r.spouse===u.id)return {kind:'consort',p:.03,k};if(r.kids.includes(u.id)&&u.age>=18)return {kind:'heir',p:.025,k};}
+  }
+  syncMoney(u);if(goldOf(u)>=300)return {kind:'rich',p:.02,k};
+  if(u.kills>=12)return {kind:'warrior',p:.02,k};
+  return null;
+}
+function autobioTitle(u,f){
+  const kp=f.k?(f.k.place||f.k.name):'',nm=displayName(u);
+  switch(f.kind){
+    case 'ruler':return pick([`My Reign over ${kp}`,`Memoirs of ${nm}`,`${nm}: In My Own Words`,`The Crown and I`]);
+    case 'former':return pick([`Memoirs of ${nm}`,`My Years on the Throne`,`Looking Back on ${kp||'My Reign'}`]);
+    case 'consort':{const s=G.people.get(u.spouse);return pick([`Beside the Throne`,`My Life with ${s?s.first:'the Crown'}`,`Memoirs of a Royal Consort`]);}
+    case 'heir':return pick([`Born to Rule`,`Heir of ${kp}`,`Growing Up in the Palace`,`Memoirs of ${u.name}`]);
+    case 'rich':return pick([`How I Made My Fortune`,`From ${u.birthPlace||'Nothing'} to Riches`,`The Wealth of ${u.first}`,`My Life in Business`]);
+    case 'warrior':return pick([`My ${u.kills} Battles`,`Memoirs of a Soldier`,`Blood and Iron: ${u.first}'s Story`]);
+  }
+  return `The Life of ${u.name}`;
+}
+const FAME_TEXT={ruler:'the ruler of',former:'former ruler of',consort:'royal consort of',heir:'heir of',rich:'the wealthy',warrior:'the war hero'};
+function booksYear(){
+  for(const u of G.units){
+    if(u.dead||u.sp!=='human'||u.age<30||u.autobio)continue;
+    const c=cult(u);if(!has(c,'writing'))continue;
+    const f=fameOf(u);if(!f||!chance(f.p))continue;
+    const v=villageOf(u);let title=autobioTitle(u,f);
+    title=uniqueTitle(c,title);
+    u.autobio=G.year;
+    addBook(c,{title,genre:'autobiography',author:u.id,authorName:displayName(u),year:G.year,place:v?v.name:'',fame:f.kind});
+    u.wrote=(u.wrote||0)+1;mood(u,8,'published an autobiography','culture');
+    const who=f.kind==='rich'||f.kind==='warrior'?`${displayName(u)}, ${FAME_TEXT[f.kind]}`:`${displayName(u)}, ${FAME_TEXT[f.kind]} the ${f.k?f.k.name:'realm'}`;
+    log(`${who}, published an autobiography: "${title}"`,f.kind==='ruler'?'royal':'book',u.x,u.y);
+  }
+}
+
+/* ---------------- reading ---------------- */
+function startReading(u,v){
+  const c=cult(u);if(!c||!c.books||!c.books.length||!has(c,'writing'))return false;
+  const bk=pickBookToRead(c,u);if(!bk)return false;
+  const lib=v.hasLibrary&&chance(.6)?workPlace(v,['library']):null;
+  const b=lib||homeOf(u,v);if(!b)return false;
+  u.task={type:'read',bid:b.id,book:bk.id,cult:c.id,t:randi(100,200),lib:!!lib};return true;
+}
+function bookById(c,id){const bs=c&&c.books;if(!bs)return null;for(let i=bs.length-1;i>=0;i--)if(bs[i].id===id)return bs[i];return null;}
+function finishReading(u,t){
+  const bk=bookById(G.cultures.get(t.cult),t.book);if(!bk)return;
+  bk.reads=(bk.reads||0)+1;
+  if(!u.own)u.own={};u.own.read=(u.own.read||0)+1;u.own.lastBook=bk.title;
+  mood(u,has4(u,'curious')||has4(u,'wise')?4:2,`read "${bk.title}"`,'culture');
+  const a=G.people.get(bk.author);if(a&&a!==u)a.fame=(a.fame||0)+1;
 }
 
 /* =====================================================================
@@ -5718,6 +5886,8 @@ function religionPanel(r){
   h+=`<span>State religion of</span><span>${states.length?states.map(k=>lnk('country',k.id,k.name)).join(', '):'—'}</span></div>`;
   const more=r.books.filter(b=>!b.scripture);
   if(more.length)h+=`<div class="sec">SACRED WRITINGS</div><div class="list">`+more.map(b=>`<div class="item" style="cursor:default"><span class="y">Y${b.year}</span><span class="grow">${esc(b.title)}</span><span class="dim">${esc(b.authorName)}</span></div>`).join('')+`</div>`;
+  const rb=[];for(const c of G.cultures.values())for(const b of c.books||[])if(b.rel===r.id||b.title===(sc&&sc.title))rb.push(b);
+  if(rb.length)h+=`<div class="sec">RELIGIOUS BOOKS (${rb.length})</div><div class="list">`+rb.sort((a,b)=>(b.reads||0)-(a.reads||0)).slice(0,30).map(b=>`<div class="item" style="cursor:default"><span class="y">Y${b.year}</span><span class="grow"><i>${esc(b.title)}</i> <span class="dim">· ${esc(GENRES[b.genre]||b.genre)} by ${esc(b.authorName)}</span></span><span class="dim">${b.reads||0} reads</span></div>`).join('')+`</div>`;
   return h;
 }
 function moodCol(h){return h>=60?'#4aa8e0':h>=40?'#b8b0a0':h>=25?'#e8904a':'#e0524a';}
@@ -5735,7 +5905,8 @@ function titleOf(u){
   if(!u.culture)return 'Wanderer';
   if(!v)return u.migr?'Settler':'Homeless';
   if(u.age>=65)return 'Elder';
-  return ({merchant:'Merchant',soldier:'Soldier',food:'Gatherer',wood:'Woodcutter',stone:'Quarryman',ore:'Miner',build:'Builder',craft:'Smith',idle:'Villager'})[u.job]||'Villager';
+  if(u.job==='clergy')return clergyTitle(u);
+  return ({writer:'Writer',merchant:'Merchant',soldier:'Soldier',food:'Gatherer',wood:'Woodcutter',stone:'Quarryman',ore:'Miner',build:'Builder',craft:'Smith',idle:'Villager'})[u.job]||'Villager';
 }
 const VEH_TEXT={car:' by car',cart:' with a cart',train:' by train',boat:' by boat',ship:' by ship',steamship:' by steamship',plane:' by plane'};
 function vehText(u){return u.veh?' by '+(VEH_MODEL_NAME[vehModel(u)]||u.veh):(u.trip&&u.trip.mode==='toShore'?' (heading for the coast)':u.trip&&u.trip.mode==='toStation'?' (heading for the station)':'');}
@@ -5749,6 +5920,9 @@ function activityOf(u){
     case 'mine':{const b=G.buildings.get(t.bid);return b&&b.dep===1?'Working the stone quarry':'Mining '+(b?DEP_NAMES[b.dep||2].toLowerCase():'ore');}
     case 'deliver':return u.carry?`Hauling ${u.carry.t} home`:'Heading home';
     case 'gohome':return 'Going home to eat';case 'equip':return 'Collecting equipment';
+    case 'write':return (t.arrived?'Writing ':'Going to write ')+(u.ms?`"${u.ms.title}" (${Math.round(u.ms.prog*100)}%)`:'');
+    case 'preach':return (t.arrived?'Preaching at the temple':'Going to the temple to preach')+(u.ms?` · writing "${u.ms.title}" (${Math.round(u.ms.prog*100)}%)`:'');
+    case 'read':{const bk=bookById(G.cultures.get(t.cult),t.book);return (t.arrived?'Reading ':'Going to read ')+(bk?`"${bk.title}"`:'a book')+(t.lib?' at the library':' at home');}
     case 'shop':return (t.arrived?'Buying ':'Going to the market for ')+(GOOD[t.good]?goodName(GOOD[t.good],cult(u)).toLowerCase():'goods');
     case 'farm':return 'Tending the fields';
     case 'prospect':return 'Prospecting for gold';
@@ -5792,8 +5966,10 @@ function humanPanel(u,P){
     {const o=u.own||NO_OWN,it=[];if(o.tools)it.push('Good tools');if(o.clothes)it.push(`Fine clothes (Y${o.clothes})`);if(o.furniture)it.push('Furniture');if(o.jewel)it.push('Jewelry');if(o.gadget)it.push(goodName(GOOD.gadget,c));
       if(it.length)h+=`<span>Owns</span><span>${esc(it.join(', '))}</span>`;
       if(o.read)h+=`<span>Books read</span><span>${o.read}${o.lastBook?` <span class="dim">· latest: <i>${esc(o.lastBook)}</i></span>`:''}</span>`;
+      if(u.ms)h+=`<span>Writing</span><span><i>${esc(u.ms.title)}</i> <span class="dim">· ${esc(GENRES[u.ms.genre]||u.ms.genre)} · ${Math.round(u.ms.prog*100)}% done</span></span>`;
       const wb=c&&c.books?c.books.filter(b=>b.author===u.id):[];
-      if(wb.length)h+=`<span>Wrote</span><span>${wb.map(b=>`<i>${esc(b.title)}</i> <span class="dim">(Y${b.year})</span>`).join('<br>')}</span>`;}
+      if(wb.length)h+=`<span>Wrote</span><span>${wb.map(b=>`<i>${esc(b.title)}</i> <span class="dim">(${esc(GENRES[b.genre]||b.genre)}, Y${b.year}, read ${b.reads||0}×)</span>`).join('<br>')}</span>`;
+      if(u.fame)h+=`<span>Readers</span><span>${u.fame} readings of their books</span>`;}
     h+=`<span>Kills</span><span>${u.kills}</span>`;
     h+=`<span>Spouse</span><span>${u.spouse?personLink(u.spouse):(u.spouses.length?'Widowed':'Single')}</span>`;
     h+=`<span>Children</span><span>${u.kids.length}</span>`;
@@ -5873,10 +6049,14 @@ function booksView(c,P){
   const sort=P.bsort||'new',list=bs.slice();
   if(sort==='read')list.sort((a,b)=>(b.reads||0)-(a.reads||0)||b.year-a.year);else list.reverse();
   const gc={};for(const b of bs)gc[b.genre]=(gc[b.genre]||0)+1;
-  let h=`<p style="margin:0 0 6px">${bs.length} book${bs.length===1?'':'s'} written by the ${esc(c.name)}.</p><div class="hint">${Object.entries(gc).map(([g,n])=>`${esc(cap1(GENRES[g]||g))} ${n}`).join(' · ')}</div>`;
+  let tr=0;for(const b of bs)tr+=b.reads||0;
+  const wr=G.units.filter(u=>!u.dead&&u.sp==='human'&&u.culture===c.id&&(u.job==='writer'||u.job==='clergy')&&u.ms);
+  let h=`<p style="margin:0 0 6px">${bs.length} book${bs.length===1?'':'s'} written by the ${esc(c.name)}, read ${tr.toLocaleString('en-US')} times.</p>`;
+  if(wr.length)h+=`<div class="sec">BEING WRITTEN NOW</div><div class="list">`+wr.slice(0,8).map(u=>`<div class="item" style="cursor:default"><span class="grow"><i>${esc(u.ms.title)}</i><br><span class="dim">${esc(GENRES[u.ms.genre]||u.ms.genre)} by </span>${personLink(u.id)}</span><span class="dim">${Math.round(u.ms.prog*100)}%</span></div>`).join('')+`</div><div class="sec">LIBRARY</div>`;
+  h+=`<div class="hint">${Object.entries(gc).map(([g,n])=>`${esc(cap1(GENRES[g]||g))} ${n}`).join(' · ')}</div>`;
   h+=`<div class="btns"><button data-act="bsort" data-id="new" class="${sort==='new'?'on':''}">Newest</button><button data-act="bsort" data-id="read" class="${sort==='read'?'on':''}">Most read</button></div><div class="list">`;
   for(const b of list.slice(0,80)){const a=G.people.get(b.author);
-    h+=`<div class="item" style="cursor:default"><span class="y">Y${b.year}</span><span class="grow"><i>${esc(b.title)}</i><br><span class="dim">${esc(cap1(GENRES[b.genre]||b.genre))} by </span>${a?personLink(a.id):esc(b.authorName)}${b.place?` <span class="dim">of ${esc(b.place)}</span>`:''}</span><span class="dim">${b.reads||0} read</span></div>`;}
+    h+=`<div class="item" style="cursor:default"><span class="y">Y${b.year}</span><span class="grow"><i>${esc(b.title)}</i><br><span class="dim">${esc(cap1(GENRES[b.genre]||b.genre))} by </span>${a?personLink(a.id):esc(b.authorName)}${b.place?` <span class="dim">of ${esc(b.place)}</span>`:''}</span><span class="dim">${b.reads||0} read${b.reads===1?'':'s'}</span></div>`;}
   if(list.length>80)h+=`<div class="hint">+${list.length-80} more</div>`;
   return h+`</div>`;
 }
@@ -5899,7 +6079,7 @@ function villagePanel(v){
   const bname=b=>b.type==='mine'?(b.dep===1?'Stone quarry':DEP_NAMES[b.dep||2]+' mine'):b.type==='statue'&&b.label?b.label:BUILD[b.type].name;
   const cnt={},pend={};for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;const n=bname(b);(b.done?cnt:pend)[n]=((b.done?cnt:pend)[n]||0)+1;}
   h+=`<div class="sec">BUILDINGS</div><div>`+Object.entries(cnt).map(([t,n])=>`<span class="tag">${esc(t)}${n>1?' ×'+n:''}</span>`).join(' ')+Object.entries(pend).map(([t])=>` <span class="tag" style="background:#3a3050">building ${esc(t)}…</span>`).join('')+`</div>`;
-  const J=v.jobs||{};const jn={gold:'Prospectors',merchant:'Merchants',food:'Gatherers',wood:'Woodcutters',stone:'Quarrymen',ore:'Miners',build:'Builders',craft:'Smiths',soldier:'Soldiers',idle:'Idle'};
+  const J=v.jobs||{};const jn={writer:'Writers',clergy:'Clergy',gold:'Prospectors',merchant:'Merchants',food:'Gatherers',wood:'Woodcutters',stone:'Quarrymen',ore:'Miners',build:'Builders',craft:'Smiths',soldier:'Soldiers',idle:'Idle'};
   h+=`<div class="sec">WORKFORCE</div><div>`+Object.entries(J).filter(([,n])=>n>0).map(([j,n])=>`<span class="tag">${jn[j]||j} ${n}</span>`).join(' ')+`</div>`;
   const aw=v.arm.w.map((n,t)=>n?`${WEAPONS[t].name} ×${n}`:'').filter(Boolean),aa=v.arm.a.map((n,t)=>n?`${ARMORS[t].name} ×${n}`:'').filter(Boolean);
   h+=`<div class="sec">ARMORY</div><div class="hint">${[...aw,...aa].join(', ')||'Empty'}</div>`;
@@ -6135,7 +6315,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab; people buy and read them at the market.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -6244,6 +6424,7 @@ function bindUI(){
       case 'village':{const v=G.villages.get(+id);if(v){openPanel('village',v.id);centerOn(v.x,v.y);}break;}
       case 'country':{openPanel('country',+id,el.dataset.tab||null);const k=G.countries.get(+id);const v=k&&G.villages.get(k.capital);if(v&&v.alive)centerOn(v.x,v.y);break;}
       case 'culture':openPanel('culture',+id);break;
+      case 'cbooks':openPanel('culture',+id,'books');break;
       case 'religion':openPanel('religion',+id);break;
       case 'fav':{const [k,i]=id.split(':');const o=favObj(k,+i);if(!o)break;if(k==='s'){openPanel('ship',o.id);centerOn(o.x,o.y);}else{openPanel(o.sp==='human'?'human':'animal',o.id);if(!o.dead)centerOn(o.x,o.y);}break;}
       case 'unfav':{const [k,i]=id.split(':');toggleFav(k,+i);renderPanel(true);break;}
@@ -6908,10 +7089,11 @@ const RANKS={
     ['trade','Trade',k=>(k.exp||0)+(k.imp||0),' gold/yr'],['happy','Happiness',k=>k.happy??null,''],['age','Age',k=>G.year-k.founded,' yrs']]},
   cultures:{label:'Cultures',metrics:[
     ['pop','Population',c=>c.pop,''],['tech','Technology',c=>c.techs.size,' techs'],['rate','Research',c=>(c.rate||0)*TPY,' pts/yr'],
-    ['vil','Settlements',c=>lastStat(c,'vil'),''],['ks','Countries',c=>lastStat(c,'ks'),''],['age','Age',c=>G.year-c.founded,' yrs']]},
+    ['vil','Settlements',c=>lastStat(c,'vil'),''],['ks','Countries',c=>lastStat(c,'ks'),''],['books','Books',c=>(c.books||[]).length,''],['age','Age',c=>G.year-c.founded,' yrs']]},
   people:{label:'People',metrics:[
     ['wealth','Wealth',u=>{if(u.dead)return null;syncMoney(u);return goldOf(u);},' gold'],['happy','Happiness',u=>u.dead?null:(u.happy??null),''],['age','Age',u=>u.dead?(u.deathAge||u.age):u.age,' yrs'],
-    ['kills','Kills',u=>u.kills||0,''],['kids','Children',u=>u.kids?u.kids.length:0,''],['reign','Reign',null,' yrs']]}
+    ['kills','Kills',u=>u.kills||0,''],['kids','Children',u=>u.kids?u.kids.length:0,''],['wrote','Books written',u=>u.wrote||0,''],['fame','Most read',u=>u.fame||0,' reads'],['reign','Reign',null,' yrs']]},
+  books:{label:'Books',metrics:[['reads','Most read',b=>b.reads||0,' reads'],['old','Oldest',b=>G.year-b.year+1,' yrs']]}
 };
 function rankView(P){
   const kind=P.rk||'countries',def=RANKS[kind],mi=def.metrics.find(m=>m[0]===P.rm)||def.metrics[0];
@@ -6920,6 +7102,7 @@ function rankView(P){
   let rows=[];
   if(kind==='countries'){for(const k of G.countries.values())if(k.alive)rows.push({o:k,v:mi[2](k),act:'country',name:k.name,col:k.color});}
   else if(kind==='cultures'){for(const c of G.cultures.values())if(c.alive)rows.push({o:c,v:mi[2](c),act:'culture',name:c.name,col:c.color});}
+  else if(kind==='books'){for(const c of G.cultures.values())for(const b of c.books||[])rows.push({o:{id:c.id},v:mi[2](b),act:'cbooks',name:`${b.title} — ${b.authorName} (${c.name}, Y${b.year})`,col:c.color});}
   else{
     const dead=!!P.rdead&&mi[0]!=='wealth'&&mi[0]!=='happy',ry=mi[0]==='reign'?reignYears():null;
     h+=`<label class="hint" style="display:block;margin:-2px 0 6px"><input type="checkbox" data-act="rdead" ${dead?'checked':''} ${mi[0]==='wealth'||mi[0]==='happy'?'disabled':''}> Include the dead (all of history)</label>`;
