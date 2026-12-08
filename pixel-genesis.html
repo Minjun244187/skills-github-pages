@@ -162,6 +162,40 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .fnode b{font-weight:normal;color:#fff;font-size:16px;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fnode span,.fnode i{color:var(--muted);font-style:normal;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fnode.me{box-shadow:inset 0 0 0 2px var(--gold)}
+.fnode{position:relative}
+.lgflag{width:15px;height:10px;image-rendering:pixelated;border:1px solid #000;flex:none;margin-right:1px}
+.flag{image-rendering:pixelated;vertical-align:middle;border:1px solid #000}
+.flagbox{display:flex;gap:10px;align-items:flex-start;margin:6px 0 10px;flex-wrap:wrap}
+.flagbig{width:144px;height:96px;image-rendering:pixelated;border:3px solid #000;box-shadow:0 0 0 1px var(--hi),3px 3px 0 rgba(0,0,0,.5);flex:none}
+.flagform{display:flex;flex-direction:column;gap:5px;flex:1;min-width:180px}
+.flagform label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted)}
+.flagform select{max-width:170px}
+.flagform input[type=color]{width:32px;height:24px;padding:0;border:2px solid #000;background:#000;cursor:pointer}
+.flagform .btns{margin-top:2px}
+/* royal clan: a gold frame around the family tree */
+.royalclan{position:relative;margin:6px 0 4px;padding:10px 6px 6px;border:3px solid #000;
+  background:radial-gradient(ellipse at top,#4a3610 0%,#241a08 55%,#170f04 100%);
+  box-shadow:inset 0 0 0 2px #f5c542,inset 0 0 0 4px #7a5410,inset 0 0 18px rgba(245,197,66,.25),3px 3px 0 rgba(0,0,0,.5)}
+.royalclan::before,.royalclan::after{content:'◆';position:absolute;top:4px;color:#f5c542;font-size:14px}
+.royalclan::before{left:8px}.royalclan::after{right:8px}
+.royalhead{text-align:center;margin-bottom:8px;padding-bottom:8px;border-bottom:2px solid #7a5410;box-shadow:0 1px 0 #f5c54255}
+.crownrow{color:#ffd23a;font-size:34px;line-height:1;text-shadow:0 2px 0 #7a5410,0 0 8px rgba(255,210,58,.6)}
+.rtitle{font-family:var(--px);font-size:13px;letter-spacing:3px;margin:4px 0 6px;color:#ffe9a0;
+  background:linear-gradient(180deg,#fff6c8,#f5c542 50%,#b07a18);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(2px 2px 0 #000)}
+.rhouse{color:#ffe9a8;font-size:21px;display:flex;align-items:center;justify-content:center;gap:6px}
+.rsub{color:#d8c08a;font-size:16px;margin-top:2px}
+.rsub .link{color:#ffd23a}
+.rrank{display:inline-block;margin-top:5px;padding:1px 8px;background:#5c4518;border:1px solid #000;box-shadow:inset 0 0 0 1px #f5c542;color:#fff6d8;font-size:16px}
+.royalclan .fgen .glabel{color:#e8c870}
+.royalclan .fgen+.fgen::before{border-left-color:#b08a30}
+.royalclan .fnode{background:#2a2016}
+.fnode.royal{background:linear-gradient(180deg,#5c4518,#2e220c);box-shadow:inset 0 0 0 2px #f5c542,0 0 6px rgba(245,197,66,.45)}
+.fnode.royal b{color:#fff1b8}
+.fnode.royal.me{box-shadow:inset 0 0 0 2px #fff1b8,inset 0 0 0 4px #f5c542,0 0 8px rgba(245,197,66,.7)}
+.fcrown{position:absolute;top:-9px;left:50%;transform:translateX(-50%);color:#ffd23a;font-style:normal;font-size:18px;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
+.fcrown.old{color:#c8a860;font-size:14px;top:-6px}
+.royalfoot{text-align:center;color:#c8a860;font-size:15px;margin-top:4px}
+.tag.royaltag{background:linear-gradient(180deg,#f5c542,#a8761a);color:#2a1a04;border-color:#000}
 .fnode.empty{cursor:default;color:var(--muted);justify-content:center;height:62px}
 .heart{color:#ff5f86;align-self:center;font-size:20px}
 /* tech tree */
@@ -3932,7 +3966,7 @@ function createCountry(v,quiet){
   const gov=sult&&chance(.45)?'Sultanate':pick(govs),cn=countryName(c?c.lang:GENERIC_LANG,gov);
   const k={id:G.ids.k++,name:cn.name,place:cn.place,gov,rulerHist:[],regnal:{},termStart:G.year,color:pickColor(usedColors(G.countries)),culture:v.culture,
     capital:v.id,ruler:v.leader,founded:G.year,rel:new Map(),wars:new Map(),truce:new Map(),allies:new Set(),alive:true,pop:0,vcount:1,fell:0};
-  G.countries.set(k.id,k);v.country=k.id;initCountryEconomy(k);
+  G.countries.set(k.id,k);v.country=k.id;initCountryEconomy(k);k.flag=randomFlag(k);
   const r=G.people.get(v.leader);
   k.ruler=0;if(r&&!r.dead)crown(k,r,'founded');
   for(const o of G.villages.values())if(o.alive&&!o.country&&o.culture===v.culture&&o!==v&&dist(o.x,o.y,v.x,v.y)<40){o.country=k.id;}
@@ -6039,7 +6073,9 @@ function drawLabels(ctx,z,ox,oy){
     if(sx<-200||sy<-50||sx>view.width+200||sy>view.height+80)continue;
     const col=k&&k.alive?k.color:(G.cultures.get(v.culture)||{color:'#ddd'}).color;
     const label=(isCap?'★ ':'')+v.name+' '+v.pop;
-    const tw=textOutlined(ctx,label,sx,sy,v.captureT>0?'#ff6a5a':'#ffffff');ctx.fillStyle='#000';ctx.fillRect(sx-tw/2-fs*.7-DPR,sy-fs*.62-DPR,fs*.5+2*DPR,fs*.4+2*DPR);ctx.fillStyle=col;ctx.fillRect(sx-tw/2-fs*.7,sy-fs*.62,fs*.5,fs*.4);
+    const tw=textOutlined(ctx,label,sx,sy,v.captureT>0?'#ff6a5a':'#ffffff');
+    if(k&&k.alive){const fw=Math.round(fs*.75),fh=Math.round(fs*.5),fx=Math.round(sx-tw/2-fw-4*DPR),fy=Math.round(sy-fs*.68);ctx.fillStyle='#000';ctx.fillRect(fx-DPR,fy-DPR,fw+2*DPR,fh+2*DPR);ctx.imageSmoothingEnabled=false;ctx.drawImage(flagCanvas(k),fx,fy,fw,fh);}
+    else{ctx.fillStyle='#000';ctx.fillRect(sx-tw/2-fs*.7-DPR,sy-fs*.62-DPR,fs*.5+2*DPR,fs*.4+2*DPR);ctx.fillStyle=col;ctx.fillRect(sx-tw/2-fs*.7,sy-fs*.62,fs*.5,fs*.4);}
     if(v.occ>0){const s=FX_SPR.sword;ctx.drawImage(s,sx+tw/2+4*DPR,sy-fs*.8,s.width*DPR,s.height*DPR);drawOccupation(ctx,v,sx,sy,fs);}
   }
   if(z<=2*DPR){
@@ -6047,7 +6083,8 @@ function drawLabels(ctx,z,ox,oy){
     for(const k of G.countries.values()){
       if(!k.alive)continue;const v=G.villages.get(k.capital);if(!v||!v.alive)continue;
       const sx=(v.x*T+T/2)*z+ox,sy=(v.y*T-T)*z+oy-fs*1.05;
-      textOutlined(ctx,k.name.toUpperCase(),sx,sy,k.color);
+      const ktw=textOutlined(ctx,k.name.toUpperCase(),sx,sy,k.color);
+      {const fh=Math.round(16*DPR),fw=Math.round(24*DPR),fx=Math.round(sx-ktw/2-fw-6*DPR),fy=Math.round(sy-fh-3*DPR);ctx.imageSmoothingEnabled=false;ctx.fillStyle='#000';ctx.fillRect(fx-DPR,fy-DPR,fw+2*DPR,fh+2*DPR);ctx.drawImage(flagCanvas(k),fx,fy,fw,fh);}
       const r=G.people.get(k.ruler);
       if(r&&!r.dead&&k.ruler){ctx.font=`${Math.round(15*DPR)}px VT323, monospace`;textOutlined(ctx,displayName(r),sx,sy+fs*.95-fs*1.05+Math.round(15*DPR),'#ffe9a8');ctx.font=`${Math.round(22*DPR)}px VT323, monospace`;}
     }
@@ -6479,6 +6516,7 @@ function titleOf(u){
   if(!u.culture)return 'Wanderer';
   if(!v)return u.migr?'Settler':'Homeless';
   if(u.age>=65)return 'Elder';
+  {const R=royalClanOf(u);if(R&&R.rank==='heir')return (u.sex?'Prince':'Princess')+' of the '+R.k.name;if(R&&R.rank==='consort')return 'Royal Consort of the '+R.k.name;}
   if(u.job==='clergy')return clergyTitle(u);
   if(u.general){const a=armyOf(u);if(a)return 'General of the '+a.name;}
   return ({writer:'Writer',merchant:'Merchant',soldier:'Soldier',food:'Gatherer',wood:'Woodcutter',stone:'Quarryman',ore:'Miner',build:'Builder',craft:'Smith',idle:'Villager'})[u.job]||'Villager';
@@ -6521,7 +6559,7 @@ function activityOf(u){
 function humanPanel(u,P){
   const tab=P.tab||'info';
   let h=`<div class="tabs">${['info','family','friends'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
-  h+=`<div class="hero"><img class="portrait" src="${portraitURL(u)}" alt=""><div><h3>${esc(displayName(u))}</h3><div class="sub">${esc(titleOf(u))}</div><div class="sub">${u.sex?'Male':'Female'} · ${ageStr(u)} years${u.preg?' · expecting':''}</div></div></div>`;
+  h+=`<div class="hero"><img class="portrait" src="${portraitURL(u)}" alt=""><div><h3>${esc(displayName(u))}</h3><div class="sub">${esc(titleOf(u))}</div>${(()=>{const R=royalClanOf(u);return R?`<div class="sub"><span class="tag royaltag">♛ ROYAL CLAN</span> House of ${esc(R.r.last||R.r.first)}</div>`:'';})()}<div class="sub">${u.sex?'Male':'Female'} · ${ageStr(u)} years${u.preg?' · expecting':''}</div></div></div>`;
   if(tab==='info'){
     const c=G.cultures.get(u.culture),v=G.villages.get(u.village),k=G.countries.get(countryOf(u));
     h+=`<div class="kv"><span>Name</span><span><input type="text" id="pName" value="${esc(u.name)}" maxlength="28" style="width:100%" aria-label="Name"></span>`;
@@ -6566,11 +6604,13 @@ function humanPanel(u,P){
   }
   return h;
 }
+let FT_ROYAL=null; /* the royal family being drawn, if the tree is a Royal Clan's */
 function fnode(id,me){
   const p=G.people.get(id);
   if(!p)return `<div class="fnode empty">?</div>`;
   const yrs=p.dead?`† age ${Math.floor(p.deathAge||p.age)}`:`age ${Math.floor(p.age)}`;
-  return `<button class="fnode ${p.dead?'dead':''} ${me?'me':''}" data-act="person" data-id="${p.id}" title="${esc(p.name)}"><img src="${portraitURL(p)}" alt=""><b>${esc(p.first)}</b><span>${esc(p.last)}</span><i>${yrs}</i></button>`;
+  const roy=FT_ROYAL&&(FT_ROYAL.set.has(p.id)||p.reign&&p.reign.k===FT_ROYAL.k.id),crown=FT_ROYAL&&p.id===FT_ROYAL.r.id?'<em class="fcrown">♛</em>':p.reign?'<em class="fcrown old">♛</em>':'';
+  return `<button class="fnode ${p.dead?'dead':''} ${me?'me':''} ${roy?'royal':''}" data-act="person" data-id="${p.id}" title="${esc(p.name)}">${crown}<img src="${portraitURL(p)}" alt=""><b>${esc(p.first)}</b><span>${esc(p.last)}</span><i>${yrs}</i></button>`;
 }
 function familyTree(u){
   const P=id=>G.people.get(id);
@@ -6579,7 +6619,8 @@ function familyTree(u){
   const sibs=new Set();for(const par of [m,f])if(par)for(const k of par.kids)if(k!==u.id)sibs.add(k);
   const kids=u.kids.slice();
   const gk=[];for(const k of kids){const c=P(k);if(c)gk.push(...c.kids);}
-  let h=`<div class="ftree">`;
+  const R=royalClanOf(u);FT_ROYAL=R?{set:royalSet(R),r:R.r,k:R.k}:null;
+  let h=R?`<div class="royalclan">${royalHeader(u,R)}<div class="ftree">`:`<div class="ftree">`;
   const gen=(label,inner)=>`<div class="fgen"><div class="glabel">${label}</div><div class="frow">${inner}</div></div>`;
   if(gp.some(Boolean))h+=gen('Grandparents',gp.map(id=>id?fnode(id):'<div class="fnode empty">?</div>').join(''));
   if(u.mother||u.father)h+=gen('Parents',(u.mother?fnode(u.mother):'<div class="fnode empty">?</div>')+'<span class="heart">♥</span>'+(u.father?fnode(u.father):'<div class="fnode empty">?</div>'));
@@ -6589,7 +6630,8 @@ function familyTree(u){
   h+=gen(sp.length?(sp.length>1?'Self & spouses':'Self & spouse'):'Self',fnode(u.id,true)+sp.map(id=>'<span class="heart">♥</span>'+fnode(id)).join(''));
   if(kids.length)h+=gen(`Children (${kids.length})`,kids.map(id=>fnode(id)).join(''));
   if(gk.length)h+=gen(`Grandchildren (${gk.length})`,gk.slice(0,16).map(id=>fnode(id)).join('')+(gk.length>16?`<div class="hint">+${gk.length-16} more</div>`:''));
-  h+=`</div><p class="hint">Click anyone to view their own family tree.</p>`;
+  h+=`</div>`+(R?`<div class="royalfoot">♛ Gold frames mark the royal family ♛</div></div>`:'')+`<p class="hint">Click anyone to view their own family tree.</p>`;
+  FT_ROYAL=null;
   return h;
 }
 function animalPanel(u){
@@ -6702,7 +6744,8 @@ function countryPanel(k,P){
   const vassals=[...G.countries.values()].filter(o=>o.alive&&o.overlord===k.id);
   let after=null;
   if(tab==='overview'){
-    h+=`<div class="kv"><span>Flag</span><span><i class="sw" style="background:${k.color};width:28px;height:16px"></i> ${k.gov}</span>`;
+    h+=flagEditor(k);
+    h+=`<div class="kv"><span>Government</span><span>${k.gov}</span>`;
     h+=`<span>Ruler</span><span>${r&&!r.dead&&k.ruler?personLink(r.id):'Vacant'}</span>`;
     h+=pastNames(k);
     h+=`<span>State religion</span><span>${faithLink(k.stateRel)}</span>`;
@@ -6894,7 +6937,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -7007,6 +7050,8 @@ function bindUI(){
       case 'religion':openPanel('religion',+id);break;
       case 'fav':{const [k,i]=id.split(':');const o=favObj(k,+i);if(!o)break;if(k==='s'){openPanel('ship',o.id);centerOn(o.x,o.y);}else{openPanel(o.sp==='human'?'human':'animal',o.id);if(!o.dead)centerOn(o.x,o.y);}break;}
       case 'unfav':{const [k,i]=id.split(':');toggleFav(k,+i);renderPanel(true);break;}
+      case 'flagrnd':{const k=G.countries.get(+id);if(k){const keep=k.color;k.flag=randomFlag(k);k.color=keep;renderPanel(true);}break;}
+      case 'flagmap':{const k=G.countries.get(+id);if(k){k.color=flagOf(k).c1;G.ovDirty=true;renderPanel(true);}break;}
       case 'army':{const a=G.armies&&G.armies.get(+id);if(a){openPanel('army',a.id);centerOn(a.ax,a.ay);}break;}
       case 'ship':{const s=(G.navy||[]).find(x=>x.id===+id);if(s){openPanel('ship',s.id);centerOn(s.x,s.y);}break;}
       case 'wars':setWorldWars(!WORLD_RULES.wars);renderPanel(true);break;
@@ -7044,6 +7089,7 @@ function bindUI(){
   $('panelBody').addEventListener('input',e=>{
     const P=UI.panel;if(!P)return;
     if(e.target.id==='chronQ'){P.q=e.target.value;P.lim=150;const box=$('chronList');if(box)box.innerHTML=chronList(P,P.kind==='country'?countryNames(G.countries.get(P.id)):null);return;}
+    if(e.target.dataset&&e.target.dataset.flag&&P.kind==='country'){const k=G.countries.get(P.id);if(k)flagInput(e.target,k);return;}
     if(e.target.id==='kName'){const k=G.countries.get(P.id);const v=e.target.value.trim();if(k&&v){k.name=v;$('panelTitle').textContent=v;}}
     if(e.target.id==='curName'){const k=G.countries.get(P.id);const v=e.target.value.trim();if(k&&k.cur&&v){k.cur.name=v;k.cur.sym=v.slice(0,3);}}
     if(e.target.id==='vName'){const vv=G.villages.get(P.id);const v=e.target.value.trim();if(vv&&v){vv.name=v;$('panelTitle').textContent=v;}}
@@ -7259,6 +7305,8 @@ function migrateSave(ver){
       if(v.craftNeed&&v.craftNeed.kind==='w')v.craftNeed.tier=WEAPON_V1[v.craftNeed.tier]??0;
     }
   }
+  /* countries from before flags get one (drawn now, so the map never draws a random one) */
+  for(const k of G.countries.values())if(!k.flag)k.flag=randomFlag(k);
   /* people from before traits and happiness */
   for(const u of G.people.values()){
     if(!u.traits)u.traits=fillTraits(u.trait?[u.trait]:[]);
@@ -7853,7 +7901,7 @@ function renderLegend(){
   if(m==='none'||!UI.legend||!UI.legend.length){el.hidden=true;return;}
   const rows=UI.legend,tot=rows.reduce((a,r)=>a+r.n,0)||1,max=window.innerWidth<700?5:9;
   let h=`<div class="lgTitle">${esc(VIEW_TITLE[m]||'')}</div>`;
-  h+=rows.slice(0,max).map(r=>`<div class="lgRow"${r.act?` data-lg="${r.act[0]}" data-id="${r.act[1]}"`:''}><i style="background:${r.col}"></i><span>${esc(r.label)}</span><b>${Math.round(r.n/tot*100)}%</b></div>`).join('');
+  h+=rows.slice(0,max).map(r=>`<div class="lgRow"${r.act?` data-lg="${r.act[0]}" data-id="${r.act[1]}"`:''}>${r.act&&r.act[0]==='country'&&G.countries.get(r.act[1])?`<img class="lgflag" src="${flagURL(G.countries.get(r.act[1]))}" alt="">`:`<i style="background:${r.col}"></i>`}<span>${esc(r.label)}</span><b>${Math.round(r.n/tot*100)}%</b></div>`).join('');
   if(rows.length>max)h+=`<div class="lgMore">+${rows.length-max} more</div>`;
   if(el.innerHTML!==h)el.innerHTML=h;el.hidden=false;
 }
@@ -8198,7 +8246,7 @@ function drawArmyMarkers(ctx,z,ox,oy){
     const sx=Math.round(a.ax*T*z+ox),sy=Math.round((a.ay-(far?0:2.2))*T*z+oy);
     if(sx<-150||sy<-40||sx>view.width+150||sy>view.height+40)continue;
     const label=far?`${a.name} ${a.mem.length}`:`${a.name} · ${FORMATIONS[a.form].name} · ${STANCES[a.stance].name}${a.state==='battle'?' · '+MOVES[a.move]:''}`;
-    const tw=ctx.measureText(label).width,fw=Math.round(9*DPR),pad=Math.round(3*DPR),bh=fs+pad;
+    const tw=ctx.measureText(label).width,pad=Math.round(3*DPR),bh=fs+pad,fw=Math.round((bh-pad*1.5)*1.5);
     const x0=sx-Math.round((tw+fw+pad*3)/2),W2=tw+fw+pad*3;
     let y0=sy-Math.round(bh/2);
     /* banners that would overlap stack downward */
@@ -8210,8 +8258,7 @@ function drawArmyMarkers(ctx,z,ox,oy){
     ctx.fillStyle='rgba(10,10,20,.82)';ctx.fillRect(x0,y0,W2,bh);
     ctx.fillStyle=a.state==='battle'?'#ff5a4a':a.state==='siege'?'#ffb02a':a.state==='march'?'#ffe14a':'#8a8a9a';ctx.fillRect(x0,y0+bh-DPR,W2,DPR);
     /* the flag */
-    ctx.fillStyle='#d8c8a0';ctx.fillRect(x0+pad,y0+pad-DPR,DPR,bh-pad*2+2*DPR);
-    ctx.fillStyle=k.color;ctx.fillRect(x0+pad+DPR,y0+pad-DPR,fw-DPR,Math.round((bh-pad*2)*.65));
+    {const fh=Math.round(bh-pad*1.5),fwid=Math.round(fh*1.5);ctx.imageSmoothingEnabled=false;ctx.fillStyle='#000';ctx.fillRect(x0+pad-DPR,y0+Math.round(pad*.75)-DPR,fwid+2*DPR,fh+2*DPR);ctx.drawImage(flagCanvas(k),x0+pad,y0+Math.round(pad*.75),fwid,fh);}
     ctx.fillStyle='#ffffff';ctx.fillText(label,x0+fw+pad*2,y0+Math.round(bh/2)+DPR);
     ARMY_HITS.push({x0:(x0-ox)/z/T,y0:(y0-oy)/z/T,x1:(x0+W2-ox)/z/T,y1:(y0+bh-oy)/z/T,id:a.id});
   }
@@ -8232,11 +8279,149 @@ function drawOccupation(ctx,v,sx,sy,fs){
 /* a little banner over every general */
 function drawGeneralFlag(ctx,u,px,py,w){
   const a=armyOf(u),k=a&&G.countries.get(a.k);if(!k)return;
-  const x=Math.round(px+w/2)+3,y=py-8;
-  ctx.fillStyle='#3a2a1a';ctx.fillRect(x,y,1,9);
-  ctx.fillStyle='#000';ctx.fillRect(x+1,y-1,7,6);
-  ctx.fillStyle=k.color;ctx.fillRect(x+1,y,6,4);
-  ctx.fillStyle='#ffe14a';ctx.fillRect(x+3,y+1,2,2);
+  const x=Math.round(px+w/2)+3,y=py-9;
+  ctx.fillStyle='#3a2a1a';ctx.fillRect(x,y,1,11);
+  ctx.fillStyle='#000';ctx.fillRect(x+1,y-.5,13,9);
+  ctx.drawImage(flagCanvas(k),x+1.5,y,12,8);
+}
+
+/* =====================================================================
+   FLAGS & ROYAL CLANS
+   - Every country flies a pixel flag: a background pattern in up to three colours and a
+     symbol. Countries get one when founded; the player can redesign it in the country panel.
+   - The family of a reigning monarch is a Royal Clan: their family trees are drawn in gold.
+   ===================================================================== */
+const FLAG_W=24,FLAG_H=16;
+const FLAG_BG=[['solid','Solid'],['hbi','Two bands'],['vbi','Two pales'],['htri','Three bands'],['vtri','Three pales'],['band','Centre band'],
+  ['diag','Diagonal'],['cross','Nordic cross'],['plus','Cross'],['saltire','Saltire'],['border','Border'],['canton','Canton'],['chevron','Chevron'],['quarters','Quartered']];
+const FLAG_SYM_ART={
+  star:['....#....','....#....','...###...','#########','.#######.','..#####..','..##.##..','.##...##.','.#.....#.'],
+  sun:['#...#...#','.#..#..#.','..#####..','..#####..','#########','..#####..','..#####..','.#..#..#.','#...#...#'],
+  moon:['...###...','.###.....','.##......','##.......','##.......','##.......','.##......','.###.....','...###...'],
+  moonstar:['..###....','.##......','##.....#.','##....###','##.....#.','##.......','.##......','..###....','.........'],
+  disc:['...###...','.#######.','.#######.','#########','#########','#########','.#######.','.#######.','...###...'],
+  cross:['...###...','...###...','#########','#########','...###...','...###...','...###...','...###...','...###...'],
+  crown:['.........','#...#...#','#..###..#','##.###.##','#########','#########','#########','#########','.........'],
+  sword:['....#....','...###...','...###...','...###...','...###...','...###...','.#######.','....#....','...###...'],
+  swords:['#.......#','##.....##','.##...##.','..##.##..','...###...','..##.##..','.##...##.','##.....##','#.......#'],
+  tree:['....#....','...###...','..#####..','...###...','..#####..','.#######.','#########','....#....','...###...'],
+  wheel:['..#####..','.#..#..#.','#.#.#.#.#','#..###..#','#########','#..###..#','#.#.#.#.#','.#..#..#.','..#####..'],
+  diamond:['....#....','...###...','..#####..','.#######.','#########','.#######.','..#####..','...###...','....#....'],
+  eagle:['....#....','...##....','#..##...#','##.###.##','#########','.#######.','...###...','..#.#.#..','.##...##.'],
+  mountain:['.........','....#....','...###...','..#####..','.###.###.','##.....##','#########','#########','.........'],
+  flower:['....#....','...###...','.#.###.#.','###.#.###','.#######.','..#####..','...###...','....#....','...###...'],
+  anchor:['...###...','...#.#...','...###...','....#....','.#######.','....#....','#...#...#','##..#..##','.#######.'],
+  hammer:['.#####...','.######..','.#####...','...##....','...##....','...##....','...##....','...##....','...##....'],
+  stars:['.#.....#.','###...###','.#.....#.','....#....','...###...','....#....','.#.....#.','###...###','.#.....#.'],
+};
+const FLAG_SYM=[['none','None'],['star','Star'],['stars','Five stars'],['sun','Sun'],['moon','Crescent'],['moonstar','Crescent and star'],['disc','Disc'],['cross','Cross'],
+  ['crown','Crown'],['eagle','Eagle'],['sword','Sword'],['swords','Crossed swords'],['tree','Tree'],['mountain','Mountain'],['flower','Flower'],['wheel','Wheel'],['diamond','Diamond'],['anchor','Anchor'],['hammer','Hammer']];
+const FLAG_COLS=['#ffffff','#f4e2a0','#ffd23a','#e8a030','#d94848','#a82a3a','#3a8a3a','#1f5a2e','#3277b8','#1a3a7a','#7a3ab8','#111111','#5ac8e8','#c86a2a'];
+function flagSymFor(k){
+  const c=G.cultures.get(k.culture),eth=c&&c.eth;
+  if(k.gov==='Sultanate')return pick(['moon','moonstar','star']);
+  if(eth==='japanese'&&chance(.5))return 'disc';
+  if(eth==='jewish'&&chance(.5))return 'star';
+  const royal=!ELECTED.has(k.gov);
+  return pick(royal?['crown','eagle','crown','sword','swords','tree','sun','none','cross','diamond']:['star','stars','sun','wheel','tree','mountain','none','flower','hammer','anchor']);
+}
+function randomFlag(k){
+  const c1=k.color,other=FLAG_COLS.filter(x=>x!==c1);
+  const c2=pick(['#ffffff','#ffd23a','#111111',...other]),c3=pick(other.filter(x=>x!==c2));
+  const bg=pick(['solid','hbi','vbi','htri','vtri','band','diag','cross','plus','saltire','border','canton','chevron','quarters']);
+  const sym=flagSymFor(k);
+  const light=x=>{const r=parseInt(x.slice(1,3),16),g=parseInt(x.slice(3,5),16),b=parseInt(x.slice(5,7),16);return r*.3+g*.59+b*.11>150;};
+  const sc=light(c1)?pick(['#111111','#d94848','#1a3a7a']):pick(['#ffffff','#ffd23a']);
+  return {bg,c1,c2,c3,sym,sc};
+}
+function flagOf(k){if(!k.flag)k.flag=randomFlag(k);return k.flag;}
+const flagCache=new Map();
+/* the flag as a 24×16 pixel canvas */
+function flagCanvas(k){
+  const f=flagOf(k),key=`${f.bg}|${f.c1}|${f.c2}|${f.c3}|${f.sym}|${f.sc}`;
+  let cv=flagCache.get(key);if(cv)return cv;
+  cv=makeCanvas(FLAG_W,FLAG_H);const x=cv.getContext('2d');
+  const R=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(a,b,w,h);};
+  R(0,0,FLAG_W,FLAG_H,f.c1);
+  let sx=8,sy=4;
+  switch(f.bg){
+    case 'hbi':R(0,8,24,8,f.c2);break;
+    case 'vbi':R(12,0,12,16,f.c2);break;
+    case 'htri':R(0,5,24,6,f.c2);R(0,11,24,5,f.c3);break;
+    case 'vtri':R(8,0,8,16,f.c2);R(16,0,8,16,f.c3);break;
+    case 'band':R(0,5,24,6,f.c2);break;
+    case 'diag':for(let y=0;y<16;y++)R(Math.round(y*1.5),y,24,1,f.c2);break;
+    case 'cross':R(0,6,24,4,f.c2);R(6,0,4,16,f.c2);R(0,7,24,2,f.c3);R(7,0,2,16,f.c3);sx=-99;break;
+    case 'plus':R(0,6,24,4,f.c2);R(10,0,4,16,f.c2);break;
+    case 'saltire':for(let y=0;y<16;y++){const a=Math.round(y*1.5);R(a-1,y,3,1,f.c2);R(22-a,y,3,1,f.c2);}break;
+    case 'border':R(0,0,24,2,f.c2);R(0,14,24,2,f.c2);R(0,0,2,16,f.c2);R(22,0,2,16,f.c2);break;
+    case 'canton':R(0,8,24,8,f.c2);R(0,0,11,8,f.c3);sx=1;sy=-1;break;
+    case 'chevron':for(let y=0;y<16;y++){const w=y<8?y+1:16-y;R(0,y,w*1.2|0,1,f.c2);}sx=1;sy=4;R(0,0,0,0,f.c1);break;
+    case 'quarters':R(12,0,12,8,f.c2);R(0,8,12,8,f.c2);R(0,0,12,8,f.c3);R(12,8,12,8,f.c1);break;
+  }
+  const art=FLAG_SYM_ART[f.sym];
+  if(art&&sx>-99){
+    if(f.bg==='canton'){sx=1;sy=0;}
+    for(let r=0;r<9;r++)for(let q=0;q<9;q++){if(art[r][q]!=='#')continue;const px=sx+q,py=sy+r;if(px>=0&&py>=0&&px<FLAG_W&&py<FLAG_H)R(px,py,1,1,f.sc);}
+  }else if(art){/* a Nordic cross takes the symbol in its upper hoist */for(let r=0;r<9;r+=1)for(let q=0;q<9;q++){if(art[r][q]!=='#'||(q&1)||(r&1))continue;R(1+(q>>1),1+(r>>1),1,1,f.sc);}}
+  if(flagCache.size>400)flagCache.clear();
+  flagCache.set(key,cv);return cv;
+}
+const flagUrlCache=new Map();
+function flagURL(k){
+  const cv=flagCanvas(k);let u=flagUrlCache.get(cv);if(u)return u;
+  const big=makeCanvas(FLAG_W*2,FLAG_H*2),x=big.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(cv,0,0,FLAG_W*2,FLAG_H*2);
+  u=big.toDataURL();if(flagUrlCache.size>400)flagUrlCache.clear();flagUrlCache.set(cv,u);return u;
+}
+function flagImg(k,h){h=h||14;return `<img class="flag" src="${flagURL(k)}" width="${Math.round(h*1.5)}" height="${h}" alt="Flag of ${esc(k.name)}">`;}
+/* the editor on a country's overview tab */
+function flagEditor(k){
+  const f=flagOf(k);
+  const sel=(id,opts,v,lab)=>`<select data-flag="${id}" aria-label="${lab}">${opts.map(([o,l])=>`<option value="${o}"${o===v?' selected':''}>${l}</option>`).join('')}</select>`;
+  const col=(id,v,lab)=>`<input type="color" data-flag="${id}" value="${v}" aria-label="${lab}" title="${lab}">`;
+  return `<div class="flagbox"><img class="flagbig" src="${flagURL(k)}" alt="Flag of ${esc(k.name)}">`+
+    `<div class="flagform"><label>Background ${sel('bg',FLAG_BG,f.bg,'Flag background')}</label>`+
+    `<label>Colours ${col('c1',f.c1,'First colour')}${col('c2',f.c2,'Second colour')}${col('c3',f.c3,'Third colour')}</label>`+
+    `<label>Symbol ${sel('sym',FLAG_SYM,f.sym,'Flag symbol')} ${col('sc',f.sc,'Symbol colour')}</label>`+
+    `<label>Map colour ${col('map',k.color,'Country colour on the map')}</label>`+
+    `<div class="btns"><button data-act="flagrnd" data-id="${k.id}">Random flag</button><button data-act="flagmap" data-id="${k.id}" title="Use the flag's first colour on the map">Map = flag colour</button></div></div></div>`;
+}
+function flagInput(el,k){
+  const f=flagOf(k),key=el.dataset.flag;
+  if(key==='map'){k.color=el.value;G.ovDirty=true;if(typeof renderLegend==='function')renderLegend();}
+  else f[key]=el.value;
+  const img=document.querySelector('#panelBody .flagbig');if(img)img.src=flagURL(k);
+}
+
+/* ---------------- royal clans ---------------- */
+/* the reigning monarch, their living close family, and past monarchs of the same house in that realm */
+function royalClanOf(u){
+  if(!u||u.sp!=='human')return null;
+  for(const k of G.countries.values()){
+    if(!k.alive||ELECTED.has(k.gov)||!k.ruler)continue;
+    const r=G.people.get(k.ruler);if(!r||r.dead)continue;
+    if(r.id===u.id)return {k,r,rank:'monarch'};
+    if(u.reign&&u.reign.k===k.id&&u.last&&u.last===r.last)return {k,r,rank:'former'};
+    if(u.dead)continue;
+    if(r.spouse===u.id)return {k,r,rank:'consort'};
+    if(r.kids.includes(u.id))return {k,r,rank:'heir'};
+    if(familyOf(r).some(([p])=>p.id===u.id))return {k,r,rank:'kin'};
+  }
+  return null;
+}
+function royalSet(R){const s=new Set([R.r.id]);for(const [p] of familyOf(R.r))s.add(p.id);return s;}
+const ROYAL_RANK={monarch:'The reigning monarch',former:'A former monarch of the house',consort:'Royal consort',heir:'Prince or princess of the blood',kin:'Member of the royal family'};
+function royalRankText(u,R){
+  if(R.rank==='heir')return u.sex?'Prince of the '+R.k.name:'Princess of the '+R.k.name;
+  if(R.rank==='monarch')return displayName(u)+', reigning';
+  return ROYAL_RANK[R.rank];
+}
+function royalHeader(u,R){
+  const house=R.r.last||R.r.first,since=R.k.rulerHist&&R.k.rulerHist.length?R.k.rulerHist[R.k.rulerHist.length-1].from:R.k.founded;
+  return `<div class="royalhead"><div class="crownrow">♛</div><div class="rtitle">ROYAL CLAN</div>`+
+    `<div class="rhouse">${flagImg(R.k,16)} House of ${esc(house)}</div>`+
+    `<div class="rsub">${esc(displayName(R.r))} reigns over the ${lnk('country',R.k.id,R.k.name)} since Year ${since}</div>`+
+    `<div class="rrank">${esc(royalRankText(u,R))}</div></div>`;
 }
 
 /* =====================================================================
