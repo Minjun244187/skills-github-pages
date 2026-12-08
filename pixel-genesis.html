@@ -1018,18 +1018,61 @@ function displaceUnits(cx,cy,r){
 }
 
 /* ---------------- territory ---------------- */
-function computeTerritory(){
-  owner.fill(0);
-  const vs=[...G.villages.values()].filter(v=>v.alive).sort((a,b)=>a.id-b.id);
-  for(const v of vs){
-    const r=v.radius,r2=r*r+r;
-    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
-      if(dx*dx+dy*dy>r2)continue;const x=v.x+dx,y=v.y+dy;
-      if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;
-      if(owner[i]||ter[i]===DEEP)continue;owner[i]=v.id;
-    }
+/* Land belongs to the town whose people have walked it. A new town holds a small, uneven
+   patch around its hearth; afterwards its land grows only where its people go — tile by tile,
+   next to land it already holds — and never into another town's land, so where two borders
+   meet both stop growing. How much land a town can hold grows with its size. The player can
+   draw or erase any town's border; a town never reclaims land the player erased from it. */
+function landCap(v){return Math.round(Math.PI*v.radius*v.radius*.8);}
+function landReach(v){return v.radius+5;}
+function touchesLand(v,i){const x=i%W,y=(i/W)|0;
+  return (x>0&&owner[i-1]===v.id)||(x<W-1&&owner[i+1]===v.id)||(y>0&&owner[i-W]===v.id)||(y<H-1&&owner[i+W]===v.id);}
+function claimable(v,i){return !owner[i]&&ter[i]!==DEEP&&!(v.ban&&v.ban.has(i));}
+function claimTile(v,i){owner[i]=v.id;v.land=(v.land||0)+1;G.ovDirty=true;landVer++;}
+let landVer=0;
+/* the first patch: roughly round, but each town's outline is its own */
+function claimStart(v){
+  const ph=[rand(0,6.28),rand(0,6.28)],a1=rand(.35,.8),a2=rand(.2,.5),R=rand(2.2,2.9);
+  for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
+    const x=v.x+dx,y=v.y+dy;if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;
+    const ang=Math.atan2(dy,dx),lim=R+a1*Math.sin(2*ang+ph[0])+a2*Math.sin(3*ang+ph[1]);
+    if(Math.hypot(dx,dy)<=lim&&claimable(v,i))claimTile(v,i);
   }
-  G.territoryDirty=false;G.ovDirty=true;
+  if(owner[v.c]!==v.id){if(owner[v.c]){const o=G.villages.get(owner[v.c]);if(o)o.land--;}owner[v.c]=0;claimTile(v,v.c);}
+}
+/* a townsperson standing at the edge of the town's land adds the ground around them */
+function discoverLand(u,v){
+  if((v.land||0)>=landCap(v))return;
+  const x0=u.x|0,y0=u.y|0,R=landReach(v),R2=R*R;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;
+    if(!claimable(v,i)||(x-v.x)*(x-v.x)+(y-v.y)*(y-v.y)>R2||!touchesLand(v,i))continue;
+    claimTile(v,i);
+  }
+}
+/* once a year, small gaps and inlets enclosed by a town's land fill in */
+function fillLandGaps(){
+  for(let i=0;i<N;i++){
+    if(owner[i]||ter[i]===DEEP)continue;
+    const x=i%W,y=(i/W)|0;let o=0,n=0,cnt=0;
+    for(let k=0;k<4;k++){const X=x+DX[k],Y=y+DY[k];if(X<0||Y<0||X>=W||Y>=H)continue;const p=owner[Y*W+X];if(!p)continue;if(!o)o=p;if(p===o)n++;else{cnt=-9;break;}}
+    if(n+cnt<3)continue;
+    const v=G.villages.get(o);if(!v||!v.alive||(v.ban&&v.ban.has(i))||(v.land||0)>=landCap(v)*1.1)continue;
+    claimTile(v,i);
+  }
+}
+function releaseLand(v){for(let i=0;i<N;i++)if(owner[i]===v.id)owner[i]=0;v.land=0;G.ovDirty=true;landVer++;}
+/* keeps the land map consistent: no land under deep water or for towns that are gone */
+function computeTerritory(){
+  for(const v of G.villages.values())v.land=0;
+  for(let i=0;i<N;i++){
+    const o=owner[i];if(!o)continue;
+    const v=G.villages.get(o);
+    if(!v||!v.alive||ter[i]===DEEP){owner[i]=0;continue;}
+    v.land++;
+  }
+  for(const v of G.villages.values())if(v.alive&&!owner[v.c]&&ter[v.c]!==DEEP)claimTile(v,v.c);
+  G.territoryDirty=false;G.ovDirty=true;landVer++;
 }
 function renderOverlay(){
   ovBuf.fill(0);
@@ -2464,6 +2507,7 @@ function humanTick(u){
   if(u.childCd>0)u.childCd--;
   u.lonely++;
   if((G.tick+u.id)%120===0)moodTick(u);
+  if((G.tick+u.id)%8===0&&u.village&&!u.veh&&u.age>=6){const v=villageOf(u);if(v)discoverLand(u,v);}
   /* soldiers inside an enemy town's land raid its buildings */
   if(u.soldier&&(G.tick+u.id)%20===0){const ov=G.villages.get(owner[idxOf(u)]);if(ov&&ov.alive&&ov.country&&ov.country!==countryOf(u)){const k=G.countries.get(countryOf(u));if(k&&k.wars.has(ov.country))raidBuilding(u,ov);}}
   /* safety net: nobody stands on water without a boat */
@@ -3403,7 +3447,12 @@ function researchTick(c,ticks){
 }
 
 /* ---------------- villages ---------------- */
-function validCenter(i){return walkable(i)&&!bldAt[i]&&!owner[i]&&ter[i]!==HILLS;}
+function validCenter(i){
+  if(!walkable(i)||bldAt[i]||owner[i]||ter[i]===HILLS)return false;
+  /* a new hearth keeps a little distance from every other town's */
+  const x=i%W,y=(i/W)|0;for(const v of G.villages.values())if(v.alive&&Math.abs(v.x-x)<7&&Math.abs(v.y-y)<7)return false;
+  return true;
+}
 function siteScore(x,y){
   let s=0,water=0;
   for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
@@ -3438,13 +3487,14 @@ function createVillage(x,y,cid,countryId,founder){
   if(tree[v.c]){tree[v.c]=0;}
   const b=addBuilding(v,'campfire',x,y);b.done=true;v.centerB=b.id;
   renderTileN(v.c);
-  computeTerritory();
+  claimStart(v);
   return v;
 }
 function addBuilding(v,type,x,y){
   const i=y*W+x;
   const b={id:G.ids.b++,type,x,y,v:v.id,done:false,prog:0,need:BUILD[type].time,busy:0,builders:0,harvest:0};
   G.buildings.set(b.id,b);bldAt[i]=b.id;v.bids.push(b.id);
+  if(v.alive!==false&&claimable(v,i))claimTile(v,i);
   if(tree[i]){tree[i]=0;v.stock.wood=Math.min(v.stockCap,v.stock.wood+2);}
   road[i]=0;renderTileN(i);
   return b;
@@ -3473,7 +3523,7 @@ function destroyBuilding(b,silent){
   refreshVillageFlags(v);
   if(v.centerB===b.id&&v.alive){
     const ni=findTile(v.x,v.y,6,i=>walkable(i)&&!bldAt[i]&&(owner[i]===v.id||!owner[i]));
-    if(ni>=0){v.x=ni%W;v.y=(ni/W)|0;v.c=ni;const nb=addBuilding(v,'campfire',v.x,v.y);nb.done=true;v.centerB=nb.id;}
+    if(ni>=0){v.x=ni%W;v.y=(ni/W)|0;v.c=ni;if(!owner[ni])claimTile(v,ni);const nb=addBuilding(v,'campfire',v.x,v.y);nb.done=true;v.centerB=nb.id;}
     else abandonVillage(v,'destroyed');
   }
 }
@@ -3525,7 +3575,7 @@ function abandonVillage(v,how){
   for(const id of v.bids.slice()){const b=G.buildings.get(id);if(!b)continue;if(b.type==='campfire')destroyBuilding(b,true);else{b.ruin=true;b.fire=0;b.busy=0;}}
   for(const u of G.units)if(!u.dead&&u.sp==='human'&&u.village===v.id){u.village=0;u.job='idle';u.soldier=false;}
   log(`${v.name} was ${how||'abandoned'}`,'abandon',v.x,v.y);
-  G.territoryDirty=true;
+  releaseLand(v);G.territoryDirty=true;
 }
 /* ---------------- mines ---------------- */
 function canMine(c,type){return type===1?has(c,'tools'):type===2?has(c,'bronze'):has(c,'mining');}
@@ -4235,6 +4285,7 @@ function yearly(){
   buildRailways();
   navyYear();
   ruinsYear();
+  fillLandGaps();
   faithYear();
   weatherYear();
   marketYear();
@@ -5548,10 +5599,11 @@ function render(){
   const sel=G.selected;
   if(sel){
     if(sel.kind==='unit'){const u=G.byId.get(sel.id);if(u&&u._box){const [x,y,w,h]=u._box;drawSelection(ctx,Math.round(x),Math.round(y),w,h);}}
-    else if(sel.kind==='village'){const v=G.villages.get(sel.id);if(v&&v.alive){ctx.strokeStyle='rgba(255,225,74,.9)';ctx.lineWidth=Math.max(1,DPR)/z;ctx.setLineDash([6,6]);ctx.beginPath();ctx.arc(v.x*T+T/2,v.y*T+T/2,(v.radius+.5)*T,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}}
+    else if(sel.kind==='village'&&!(isBorderTool(UI.tool)&&UI.bTown)){const v=G.villages.get(sel.id);if(v&&v.alive)drawLandOutline(ctx,v,'rgba(255,225,74,.9)',z);}
   }
   drawFx(ctx);
   drawPick(ctx);
+  if(isBorderTool(UI.tool)){const v=borderTown();if(v){drawLandOutline(ctx,v,UI.tool==='b_draw'?'rgba(255,255,255,.95)':'rgba(255,110,90,.95)',z);}}
   drawFamily(ctx);
   // brush outline
   if(hover.in&&UI.tool&&BRUSH_TOOLS.has(UI.tool)){
@@ -5795,7 +5847,7 @@ function buildToolbar(){
   for(let d=1;d<=4;d++)toolIcons['dep'+d]=depositIcon(d);
   for(const k of ['raise','lower','forest','axe','inspect','lightning','meteor','bless','rain','fire','plague'])toolIcons[k]=rowIcon(k);
   for(const a of ANIMALS)toolIcons[a]=animalIcon(a);
-  for(const id of [...Object.keys(NATION_TOOLS),...VIEW_TOOLS.map(v=>v[0]),'f_family','f_favs','breed'])toolIcons[id]=nationIcon(id);
+  for(const id of [...Object.keys(NATION_TOOLS),...VIEW_TOOLS.map(v=>v[0]),'f_family','f_favs','breed','b_draw','b_erase'])toolIcons[id]=nationIcon(id);
   for(const h of HERITAGE_IDS){toolIcons['h_'+h]=humanIcon(h);TOOL_HINT['h_'+h]=`${HERITAGE[h].name} people — ${HERITAGE[h].perkText}. They join a culture or found their own.`;TOOL_SOUND['h_'+h]='pop';}
   const cats=$('cats');cats.innerHTML='';
   for(const c in TOOL_DEFS){const b=document.createElement('button');b.textContent=CAT_NAMES[c];b.dataset.cat=c;b.setAttribute('role','tab');b.onclick=()=>{UI.cat=c;renderTools();};cats.appendChild(b);}
@@ -5818,9 +5870,14 @@ function renderTools(){
     b.appendChild(c);const s=document.createElement('span');s.textContent=name;b.appendChild(s);
     b.onclick=()=>{
       if(id==='f_favs'){openPanel('favs',0);return;}
-      UI.pick=null;UI.hoverName='';
-      if(id.startsWith('v_')){setViewMode(id.slice(2));if(!NATION_TOOLS[UI.tool])UI.tool='inspect';}
-      else UI.tool=id;
+      UI.pick=null;UI.hoverName='';UI.bTown=0;
+      if(id.startsWith('v_')){UI.borderPrevView=null;setViewMode(id.slice(2));if(!NATION_TOOLS[UI.tool]&&!isBorderTool(UI.tool))UI.tool='inspect';}
+      else{
+        UI.tool=id;
+        /* border tools show every settlement's own land; the old view returns afterwards */
+        if(isBorderTool(id)){if(UI.viewMode!=='villages'){UI.borderPrevView=UI.borderPrevView||UI.viewMode;setViewMode('villages');}}
+        else if(UI.borderPrevView){setViewMode(UI.borderPrevView);UI.borderPrevView=null;}
+      }
       renderTools();updateHint();
     };
     tl.appendChild(b);
@@ -5839,6 +5896,7 @@ function applyTool(tx,ty,isDown){
   toolSound(tool,tx,ty);
   /* the heritage buttons all spawn people, each of their own heritage */
   if(tool.startsWith('h_')){UI.spawnEth=tool.slice(2);tool='human';}
+  if(isBorderTool(tool)){borderPaint(tx,ty,isDown);return;}
   if(tool[0]==='t'&&tool.length===2){
     const tt=+tool[1];
     brushTiles(tx,ty,r,i=>{setHeight(i,PAINT_H[tt]+rand(-.012,.012));if(tt===GRASS&&tree[i])tree[i]=0;if(tt<=SAND)grass[i]=0;else grass[i]=1;});
@@ -6198,7 +6256,7 @@ function villagePanel(v){
   {const f=townFaith(v);h+=`<span>Faith</span><span>${f.id?faithLink(f.id)+` <span class="dim">${Math.round(f.share*100)}%</span>`:'None'}${v.drought>G.tick?' · <span style="color:#e8a040">drought</span>':''}</span>`;}
   h+=`<span>Country</span><span>${k&&k.alive?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'Independent tribe'}</span>`;
   h+=`<span>Leader</span><span>${v.leader?personLink(v.leader):'—'}</span>`;
-  h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing</span><span>Economy</span><span>${Math.round(v.gdp||0)} gold/yr</span><span>Founded</span><span>Year ${v.founded}</span>`;
+  h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing</span><span>Land</span><span>${v.land||0} tiles${(v.land||0)>=landCap(v)?' (full for its size)':` · room for ${landCap(v)}`}</span><span>Economy</span><span>${Math.round(v.gdp||0)} gold/yr</span><span>Founded</span><span>Year ${v.founded}</span>`;
   if(v.happy!==undefined){h+=`<span>Happiness</span><span class="barrow">${bar(v.happy,moodCol(v.happy))}<span class="dim">${Math.round(v.happy)} · ${moodLabel(v.happy)}</span></span>`;
     h+=`<span>Unrest</span><span class="barrow">${bar(v.unrest||0,'#e0524a')}<span class="dim"${(v.unrestT||0)>=TPY*.6?' style="color:#ff6a5a"':''}>${unrestLabel(v)}</span></span>`;}
   if(v.captureT>0)h+=`<span>Status</span><span style="color:#ff6a5a">Under siege!</span>`;
@@ -6443,7 +6501,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -6651,7 +6709,7 @@ function bindUI(){
   });
   view.addEventListener('pointermove',e=>{
     const t=screenToTile(e.clientX,e.clientY);hover.x=t.x;hover.y=t.y;hover.in=true;
-    if(NATION_TOOLS[UI.tool])hoverNation(t.x,t.y);
+    if(NATION_TOOLS[UI.tool]||isBorderTool(UI.tool))hoverNation(t.x,t.y);
     if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch&&ptrs.size===2){
       const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
@@ -6687,7 +6745,7 @@ function bindUI(){
     if(k>='1'&&k<='6'){setSpeed(SPEEDS[+k]);return;}
     if(k==='+'||k==='='){setZoom(cam.zi+1);return;}
     if(k==='-'||k==='_'){setZoom(cam.zi-1);return;}
-    if(k==='escape'){if(UI.pick)cancelPick();else closePanel();return;}
+    if(k==='escape'){if(UI.pick||UI.bTown)cancelPick();else closePanel();return;}
     if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);if(k.startsWith('arrow'))e.preventDefault();}
   });
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -7426,7 +7484,10 @@ const NATION_TOOLS={
 const VIEW_TOOLS=[['v_countries','Countries'],['v_villages','Settlements'],['v_heritage','Heritage'],['v_cultures','Cultures'],['v_faith','Religions'],['v_mood','Happiness'],['v_none','Plain']];
 /* the two new toolbar tabs */
 TOOL_DEFS.nations=Object.keys(NATION_TOOLS).map(id=>[id,NATION_TOOLS[id].name]);
-TOOL_DEFS.map=[...VIEW_TOOLS,['f_family','Family Tree'],['f_favs','Favorites']];
+TOOL_DEFS.map=[...VIEW_TOOLS,['b_draw','Draw Border'],['b_erase','Erase Border'],['f_family','Family Tree'],['f_favs','Favorites']];
+BRUSH_TOOLS.add('b_draw');BRUSH_TOOLS.add('b_erase');
+TOOL_HINT.b_draw='Click a town to choose it, then paint land into its border';
+TOOL_HINT.b_erase='Click a town to choose it, then paint over its land to remove it from its border';
 TOOL_HINT.f_favs='Open your list of favorite people, animals and ships';
 TOOL_HINT.f_family='Click a person to see their family tree and find their relatives on the map';
 CAT_NAMES.nations='Nations';CAT_NAMES.map='Map';
@@ -7443,6 +7504,9 @@ function toolHint(){
   if(N){const s=UI.pick?1:0;let h=`<b>${N.name}</b> — ${N.steps[s]}`;
     if(UI.pick){const o=UI.pick.kind==='k'?G.countries.get(UI.pick.id):G.villages.get(UI.pick.id);if(o)h+=` <span class="dim">(chosen: ${esc(o.name)} — Esc, right-click or tap the tool again to cancel)</span>`;}
     if(UI.hoverName)h+=` <span class="hv">▸ ${esc(UI.hoverName)}</span>`;return h;}
+  if(t==='b_draw'||t==='b_erase'){const v=borderTown(),nm=t==='b_draw'?'Draw Border':'Erase Border';
+    if(!v)return `<b>${nm}</b> — click a town or its land to choose it${UI.hoverName?` <span class="hv">▸ ${esc(UI.hoverName)}</span>`:''}`;
+    return `<b>${nm}</b> — ${t==='b_draw'?'paint land into':'paint over land to take it from'} <b>${esc(v.name)}</b> (${v.land||0} tiles) <span class="dim">— Esc, right-click or tap the tool again to choose another town</span>`;}
   if(t==='inspect')return `<b>Inspect</b> — click anyone, any town or any ship. Drag to move the map.`;
   if(t==='f_family'){const p=UI.famFocus&&G.people.get(UI.famFocus);
     return `<b>Family Tree</b> — ${p&&!p.dead?`${esc(p.name)}'s family: ${familyOf(p).length} living relatives`:'click a person'}. <span style="color:#ff6aa8">■</span> spouse <span style="color:#ffd23a">■</span> parents <span style="color:#6cc04a">■</span> children <span style="color:#4aa8e0">■</span> siblings <span style="color:#c8b8f0">■</span> grandparents & grandchildren`;}
@@ -7453,9 +7517,60 @@ function updateHint(){const el=$('hint');if(!el)return;const h=toolHint();if(el.
 function hoverNation(tx,ty){
   const N=NATION_TOOLS[UI.tool];let name='';
   if(N){const need=N.pick[UI.pick?1:0];const o=need==='k'?countryAt(tx,ty):townAt(tx,ty);name=o?o.name:'';}
+  else if(isBorderTool(UI.tool)&&!borderTown()){const o=townAt(tx,ty);name=o?o.name:'';}
   if(name!==UI.hoverName){UI.hoverName=name;updateHint();}
 }
-function cancelPick(){if(UI.pick){UI.pick=null;updateHint();}}
+function cancelPick(){if(UI.pick||UI.bTown){UI.pick=null;UI.bTown=0;UI.hoverName='';updateHint();}}
+
+/* ---------------- border tools ----------------
+   Draw Border paints land into the chosen town (taking it from other towns, but never their
+   hearth); Erase Border removes land from it, and the town will not grow back into it. */
+function isBorderTool(t){return t==='b_draw'||t==='b_erase';}
+function borderTown(){const v=UI.bTown?G.villages.get(UI.bTown):null;if(v&&v.alive)return v;UI.bTown=0;return null;}
+function borderPaint(tx,ty,isDown){
+  let v=borderTown();
+  if(!v){
+    if(!isDown)return;
+    v=townAt(tx,ty);
+    if(!v){nationNote('Click on a town or its land to choose it.');return;}
+    UI.bTown=v.id;UI.bJust=true;UI.hoverName='';sfx('click');updateHint();return;
+  }
+  if(isDown)UI.bJust=false;else if(UI.bJust)return;
+  const r=UI.brush;let n=0;
+  if(UI.tool==='b_draw'){
+    brushTiles(tx,ty,r,i=>{
+      if(ter[i]===DEEP||owner[i]===v.id)return;
+      const o=owner[i]?G.villages.get(owner[i]):null;
+      if(o&&o.alive&&o.c===i)return;
+      if(o)o.land=Math.max(0,(o.land||0)-1);
+      owner[i]=0;claimTile(v,i);if(v.ban)v.ban.delete(i);n++;
+    });
+  }else{
+    brushTiles(tx,ty,r,i=>{
+      if(owner[i]!==v.id||i===v.c)return;
+      owner[i]=0;v.land=Math.max(0,(v.land||0)-1);
+      if(!v.ban)v.ban=new Set();v.ban.add(i);n++;
+    });
+    if(n){G.ovDirty=true;landVer++;}
+  }
+  if(n){updateHint();if(isDown)sfx(UI.tool==='b_draw'?'build':'dig');}
+}
+/* the outline of one town's land, cached until any land changes */
+let landPath={id:0,ver:-1,p:null};
+function drawLandOutline(ctx,v,col,z){
+  if(landPath.id!==v.id||landPath.ver!==landVer){
+    const p=new Path2D();
+    for(let i=0;i<N;i++){
+      if(owner[i]!==v.id)continue;const x=i%W,y=(i/W)|0,X=x*T,Y=y*T;
+      if(y===0||owner[i-W]!==v.id){p.moveTo(X,Y);p.lineTo(X+T,Y);}
+      if(y===H-1||owner[i+W]!==v.id){p.moveTo(X,Y+T);p.lineTo(X+T,Y+T);}
+      if(x===0||owner[i-1]!==v.id){p.moveTo(X,Y);p.lineTo(X,Y+T);}
+      if(x===W-1||owner[i+1]!==v.id){p.moveTo(X+T,Y);p.lineTo(X+T,Y+T);}
+    }
+    landPath={id:v.id,ver:landVer,p};
+  }
+  ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.5,2*DPR)/z;ctx.setLineDash([6/z*DPR,4/z*DPR]);ctx.stroke(landPath.p);ctx.setLineDash([]);
+}
 function nationNote(msg){toast({msg});sfx('bang');}
 function nationClick(tx,ty){
   const t=UI.tool,N=NATION_TOOLS[t];if(!N)return;
@@ -7599,6 +7714,8 @@ function nationIcon(id){
       case 'f_favs':{const pts=[[7,1,2,3],[6,4,4,2],[1,5,14,2],[3,7,10,2],[4,9,8,2],[3,11,4,2],[9,11,4,2],[2,13,3,2],[11,13,3,2]];for(const [a,b2,w,h] of pts)r(a,b2,w,h,'#ffd23a');r(7,6,2,2,'#fff27a');break;}
       case 'v_faith':r(7,1,2,14,'#ffd23a');r(3,5,10,2,'#ffd23a');r(6,0,4,1,'#fff27a');break;
       case 'n_faith':r(2,2,12,12,'#e8dcc0');r(7,4,2,8,'#b8322a');r(4,6,8,2,'#b8322a');r(2,2,12,1,'#b89a6a');r(2,13,12,1,'#b89a6a');break;
+      case 'b_draw':r(0,0,16,16,'#5a8a3a');for(let k=0;k<14;k+=3)r(1+k,12,2,1,'#ffffff');r(1,2,1,10,'#ffffff');r(9,2,5,1,'#ffffff');r(13,3,1,6,'#ffffff');r(4,4,2,7,'#e8c060');r(4,3,2,1,'#f4a0a0');r(4,11,2,1,'#3a2614');break;
+      case 'b_erase':r(0,0,16,16,'#5a8a3a');for(let k=0;k<14;k+=3)r(1+k,12,2,1,'#ffffff');r(1,2,1,10,'#ffffff');r(6,4,7,5,'#f08aa0');r(6,8,7,2,'#e8e8e8');r(6,4,7,1,'#f8b0c0');for(let k=0;k<4;k++)r(2+k*3,14,2,1,'#d0d0d0');break;
       case 'v_none':r(0,0,16,16,'#3277b8');r(0,7,16,9,'#5a8a3a');r(4,4,8,4,'#8a8a8a');r(6,2,4,2,'#e8e8e8');r(0,13,16,3,'#3d8f35');break;
     }
     x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(.5,.5,15,15);
