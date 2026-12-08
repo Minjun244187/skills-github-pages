@@ -1168,29 +1168,33 @@ function dressHead(p,H,f,hair,cloth){
     case 'wrap':if(f){p.px(3,3,A);p.px(3,2,B);}break;
   }
 }
-function humanSprite(u,frame){
-  frame=frame||0;
+function humanSprite(u,frame,pose){
+  frame=frame||0;const po=u.age<12?'':(pose||'');
   const child=u.age<12,elder=u.age>=58,crown=G.rulers.has(u.id)&&!child,merchant=u.job==='merchant'&&!child;
   const cloth=clothOf(u),hair=elder?'#d2d2d2':HAIRS[u.hair],skin=SKINS[u.skin];
   const ar=child?0:u.armor,wp=child?0:u.weapon,f=u.sex===0;
   const H=child?null:heritageOf(u.eth);
   const own=child?null:u.own,fine=own?(own.clothes&&G.year-own.clothes<8?1:0)+(own.jewel?2:0):0;
-  const key=[child?1:0,f?1:0,cloth,hair,u.skin,ar,wp,crown?1:0,merchant?1:0,frame,u.dir<0?1:0,u.id%5,H?u.eth:'',fine,child?'':u.job==='clergy'?'c':u.job==='writer'?'w':''].join('|');
+  const key=[child?1:0,f?1:0,cloth,hair,u.skin,ar,wp,crown?1:0,merchant?1:0,frame,u.dir<0?1:0,u.id%5,H?u.eth:'',fine,child?'':u.job==='clergy'?'c':u.job==='writer'?'w':'',po].join('|');
   let c=humanCache.get(key);if(c)return c;
-  const p=painter(11,16),skS=sh(skin,.82),clD=sh(cloth,.68),clL=sh(cloth,1.18),hairL=sh(hair,1.25),pants=PANTS[u.id%5],boot='#33261b';
-  const swing=frame===1?1:frame===3?-1:0;
+  const wide=po==='melee'||po==='shoot',base=painter(wide?15:11,16);let p=base;const skS=sh(skin,.82),clD=sh(cloth,.68),clL=sh(cloth,1.18),hairL=sh(hair,1.25),pants=PANTS[u.id%5],boot='#33261b';
+  const ph=frame&1,swing=po&&po!=='flee'?0:frame===1?1:frame===3?-1:0;
   if(child){
     p.rect(4,7,4,1,hair);p.rect(3,8,1,2,hair);p.rect(4,8,4,3,skin);p.px(6,9,'#2a1a10');p.rect(4,10,4,1,skS);p.rect(4,8,4,1,hair);
     p.rect(4,11,4,3,cloth);p.rect(7,11,1,3,clD);p.rect(4,11,4,1,clL);
     p.px(3+(swing>0?1:0),12,skin);p.px(8-(swing<0?1:0),12,skin);
     const ly=14;if(swing===0){p.rect(4,ly,1,2,pants);p.rect(6,ly,1,2,pants);}else{p.rect(4-swing,ly,1,2,pants);p.rect(6+swing,ly,1,2,pants);}
   }else{
+    /* kneeling to pray: legs folded, the body lower */
+    const kneel=po==='pray';
+    if(kneel){if(f){base.rect(2,14,7,2,cloth);base.rect(2,15,7,1,clD);base.px(1,15,boot);}else{base.rect(3,14,5,1,pants);base.rect(5,15,4,1,pants);base.rect(1,15,3,1,boot);}p=offP(base,0,2);}
     // cape for rulers, pack for merchants (behind the body)
     if(crown){p.rect(2,8,2,7,'#b8243a');p.rect(2,14,2,1,'#7e1428');}
     if(merchant){p.rect(1,8,2,5,'#7a5230');p.rect(1,8,2,1,'#9a7048');p.px(2,10,'#5a3a20');}
     // legs (or skirt)
     const legY=13;
-    if(f){
+    if(kneel){}
+    else if(f){
       p.rect(3,12,5,2,cloth);p.rect(3,13,5,1,clD);p.rect(2,13,1,1,clD);p.rect(8,13,1,1,clD);
       p.rect(4-swing,14,1,1,skS);p.rect(6+swing,14,1,1,skS);
       p.rect(4-swing,15,2,1,boot);p.rect(6+swing,15,2,1,boot);
@@ -1200,7 +1204,10 @@ function humanSprite(u,frame){
       drawLegArmor(p,ar,swing,legY);
     }
     // back arm
-    p.rect(2,8,1,4,clD);p.px(2+(swing<0?1:0),12,skS);
+    if(po==='happy'&&!ph||po==='flee'){p.rect(2,6,1,2,clD);p.px(1,5,clD);p.px(1,4,skS);}
+    else if(po==='preach'){p.rect(1,7-ph,1,3,clD);p.px(1,6-ph,skS);}
+    else if(po==='pray'||po==='read'||po==='write'){p.rect(2,8,1,2,clD);}
+    else{p.rect(2,8,1,4,clD);p.px(2+(swing<0?1:0),12,skS);}
     // torso
     p.rect(3,8,5,4+(f?0:1),cloth);p.rect(7,8,1,4+(f?0:1),clD);p.rect(3,8,4,1,clL);p.px(5,8,clD);
     if(!f){p.rect(3,12,5,1,'#4a3220');p.px(5,12,'#e0b84a');}
@@ -1211,6 +1218,11 @@ function humanSprite(u,frame){
     // neck & head
     p.px(5,7,skS);p.px(6,7,skS);
     p.rect(4,3,4,4,skin);p.rect(7,4,1,3,skS);p.px(8,5,skin);p.px(6,4,'#2a1a10');p.px(7,6,sh(skin,.7));p.rect(4,6,4,1,skS);
+    /* faces: eyes cast down, tears, smiles, chewing */
+    if(po==='read'||po==='write'||po==='pray'||po==='sad'){p.px(6,4,skin);p.px(6,5,'#2a1a10');}
+    if(po==='sad'){p.px(7,6,'#4a1a1a');if(ph)p.px(6,6,'#6ab4ff');}
+    if(po==='happy'||po==='talk'&&ph||po==='preach'){p.px(7,6,'#7a1a1a');p.px(6,6,po==='happy'?'#7a1a1a':skS);}
+    if(po==='eat'&&ph)p.px(7,6,'#5a1a1a');
     // hair
     p.rect(3,2,5,1,hair);p.rect(4,1,3,1,hair);p.px(5,1,hairL);p.rect(3,3,2,1,hair);p.rect(3,3,1,3,hair);
     if(f){p.rect(2,3,1,5,hair);p.rect(3,6,1,3,hair);p.px(7,3,hair);}
@@ -1219,13 +1231,18 @@ function humanSprite(u,frame){
     if(ar)drawHelm(p,ar,HELM_STYLE[u.eth]);
     if(crown){p.rect(3,1,5,1,'#ffd23a');p.px(3,0,'#ffd23a');p.px(5,0,'#ffd23a');p.px(7,0,'#ffd23a');p.px(5,1,'#e03a4a');}
     // front arm & hand
-    const hx=8+(swing>0?1:0),hy=swing<0?11:12;
-    p.rect(8,8,1,3,H&&ar<2&&H.wear==='wrap'&&!f?skin:cloth);drawArmorArm(p,ar,MAIL_STYLE[u.eth]);p.px(hx,hy,skin);
-    // weapon held in the front hand
-    drawWeapon(p,wp,u.eth);
-    if(!wp&&u.job==='writer'){p.rect(8,10,2,2,'#7a2a2a');p.px(9,10,'#f4efe2');p.px(10,9,'#f4efe2');}
+    const slv=H&&ar<2&&H.wear==='wrap'&&!f?skin:cloth;
+    if(po&&po!=='sad')drawPoseArm(p,po,ph,slv,skin,wp,u.eth);
+    else{
+      const hx=8+(swing>0?1:0),hy=swing<0?11:12;
+      p.rect(8,8,1,3,slv);drawArmorArm(p,ar,MAIL_STYLE[u.eth]);p.px(hx,hy,skin);
+      // weapon held in the front hand
+      drawWeapon(p,wp,u.eth);
+      if(!wp&&u.job==='writer'){p.rect(8,10,2,2,'#7a2a2a');p.px(9,10,'#f4efe2');p.px(10,9,'#f4efe2');}
+    }
   }
-  c=p.c;if(u.dir<0)c=flipped(c);
+  c=base.c;if(u.dir<0)c=flipped(c);
+  c.ax=wide&&u.dir<0?4:0;
   if(humanCache.size>4000)humanCache.clear();
   humanCache.set(key,c);return c;
 }
@@ -1933,6 +1950,104 @@ function vehicleSprite2(kind,col,frame){
   return p;
 }
 
+/* ---------------- poses ----------------
+   People are drawn in a pose that shows what they are doing: eating, fighting, shooting,
+   working with a tool, reading, writing, praying, preaching, talking, cheering or grieving. */
+const RANGED_KIND=new Set(['bow','crossbow','musket','rifle','mg','laser','plasma']);
+function offP(p,dx,dy){return {c:p.c,x:p.x,px:(X,Y,c)=>p.px(X+dx,Y+dy,c),rect:(X,Y,w,h,c)=>p.rect(X+dx,Y+dy,w,h,c),clear:(X,Y)=>p.clear(X+dx,Y+dy)};}
+function armUp(p,slv,skin){p.px(8,8,slv);p.px(9,7,slv);p.px(9,6,slv);p.px(9,5,skin);}
+function drawPoseArm(p,po,ph,slv,skin,wp,eth){
+  const tool=po.startsWith('work:')?po.slice(5):'';
+  switch(tool?'work':po){
+    case 'happy':case 'flee':if(po==='happy'&&ph){p.rect(8,8,1,3,slv);p.px(8,11,skin);}else armUp(p,slv,skin);return;
+    case 'preach':p.px(8,8,slv);p.px(9,7-ph,slv);p.px(10,6-ph,skin);return;
+    case 'talk':if(ph){p.rect(8,8,1,2,slv);p.px(9,9,slv);p.px(10,8,skin);}else{p.rect(8,8,1,3,slv);p.px(8,11,skin);}return;
+    case 'pray':p.px(8,8,slv);p.px(8,7,skin);p.px(7,7,skin);return;
+    case 'eat':if(!ph){p.px(8,8,slv);p.px(8,7,skin);p.px(8,6,'#d8a050');p.px(9,6,'#c86a2a');}
+      else{p.rect(8,8,1,2,slv);p.px(9,10,skin);p.px(10,9,'#d8a050');p.px(10,10,'#c86a2a');}return;
+    case 'read':p.rect(8,8,1,2,slv);p.rect(7,10,3,2,ph?'#ece6d6':'#f4efe2');p.px(8,10,'#7a2a2a');p.px(8,11,'#7a2a2a');p.px(9,10,skin);return;
+    case 'write':p.rect(8,8,1,2,slv);p.rect(6,11,4,1,'#f4efe2');p.px(7+ph,10,skin);p.px(8+ph,9,'#f4f4f4');p.px(9+ph,8,'#f4f4f4');return;
+    case 'work':drawToolSwing(p,tool,ph,slv,skin);return;
+    case 'melee':drawMelee(p,wp,eth,ph,slv,skin);return;
+    case 'shoot':drawShoot(p,wp,ph,slv,skin);return;
+  }
+  p.rect(8,8,1,3,slv);p.px(8,11,skin);
+}
+const TOOL_HEAD={axe:'#b8c0c8',pick:'#9aa0a8',hoe:'#7a7a80',hammer:'#5a5a60',sickle:'#c8ccd4'};
+function drawToolSwing(p,tool,ph,slv,skin){
+  const wood='#8a6234',M=TOOL_HEAD[tool]||'#9aa0a8';
+  if(tool==='rod'){p.rect(8,8,1,2,slv);p.px(9,10,skin);p.px(9,9,wood);p.rect(10,2,1,7,wood);p.px(10,1,'#c8a070');p.px(10,9+ph,'#e8e8e8');return;}
+  if(!ph){armUp(p,slv,skin);p.rect(9,1,1,4,wood);
+    if(tool==='axe')p.rect(10,1,1,2,M);else if(tool==='pick')p.rect(8,1,3,1,M);else if(tool==='hammer')p.rect(8,0,3,2,M);
+    else if(tool==='hoe'){p.px(10,1,M);p.px(10,2,M);}else{p.px(10,2,M);p.px(10,3,M);p.px(9,0,M);}
+    return;}
+  p.rect(8,8,1,2,slv);p.px(9,10,skin);p.px(10,11,wood);p.px(10,12,wood);
+  if(tool==='axe')p.rect(9,13,2,1,M);else if(tool==='pick'){p.rect(9,13,2,1,M);p.px(10,14,M);}else if(tool==='hammer')p.rect(9,12,2,2,M);
+  else if(tool==='hoe')p.rect(9,14,2,1,M);else{p.px(10,13,M);p.px(9,14,M);}
+}
+function drawMelee(p,wp,eth,ph,slv,skin){
+  const W=WEAPONS[wp],k=W.kind,bs=BLADE_STYLE[eth]||'straight',club=bs==='club'||bs==='shark',wood=bs==='club'?'#5a3a1e':'#8a5a2a';
+  if(!ph){/* weapon raised, ready to strike */
+    armUp(p,slv,skin);
+    if(k==='spear'){p.rect(9,1,1,9,'#8a6234');p.px(9,0,'#b8b4aa');}
+    else if(k==='blade'){if(club){p.rect(9,0,1,5,wood);p.px(10,1,'#1a1a24');p.px(8,2,'#1a1a24');p.px(10,3,'#1a1a24');}else{p.rect(9,0,1,4,W.blade);p.px(9,0,sh(W.blade,1.25));p.rect(8,4,3,1,'#c9a040');}}
+    return;
+  }
+  /* the strike: arm thrust forward, a swoosh in the air */
+  p.rect(8,8,2,1,slv);p.px(10,8,skin);
+  if(k==='spear'){p.rect(5,8,8,1,'#8a6234');p.px(14,8,'#b8b4aa');p.px(13,7,'#8a8680');p.px(13,9,'#8a8680');p.px(13,8,'#a8a49c');}
+  else if(k==='blade'){
+    if(club){p.rect(11,8,4,1,wood);p.px(12,7,'#1a1a24');p.px(14,7,'#1a1a24');p.px(13,9,'#1a1a24');}
+    else{p.rect(11,7,1,3,'#c9a040');p.rect(12,8,3,1,W.blade);if(bs==='katana'||bs==='curved'||bs==='hook'||bs==='khopesh')p.px(14,7,W.blade);if(bladeTier(wp)===2)p.px(14,8,sh(W.blade,1.25));}
+  }else p.px(11,8,skin);
+  p.px(12,5,'#ffffff');p.px(13,6,'#e8eef8');p.px(14,6,'#d0d8e8');
+}
+function drawShoot(p,wp,ph,slv,skin){
+  const k=WEAPONS[wp].kind;
+  p.rect(8,8,2,1,slv);p.px(10,8,skin);p.px(8,7,skin);
+  switch(k){
+    case 'bow':{const B='#8a5a2a';p.px(11,4,B);p.px(12,5,B);p.rect(12,6,1,5,B);p.px(12,11,B);p.px(11,12,B);
+      if(!ph){p.px(10,5,'#e8e0c8');p.px(9,6,'#e8e0c8');p.px(9,10,'#e8e0c8');p.px(10,11,'#e8e0c8');p.rect(9,8,5,1,'#c8a070');p.px(14,8,'#9aa0a8');}
+      else p.rect(11,5,1,7,'#e8e0c8');return;}
+    case 'crossbow':p.rect(7,8,6,1,'#6a4424');p.px(12,6,'#9aa0a8');p.px(12,7,'#9aa0a8');p.px(12,9,'#9aa0a8');p.px(12,10,'#9aa0a8');if(!ph)p.rect(10,7,4,1,'#c8a070');return;
+    case 'musket':p.rect(6,8,3,1,'#7a4a24');p.rect(9,7,5,1,'#3a3a40');p.px(14,7,'#d8dce2');p.px(10,8,'#c8a040');break;
+    case 'rifle':p.rect(6,8,3,2,'#5a3a20');p.rect(9,7,5,1,'#26262c');p.rect(10,6,2,1,'#101014');p.px(12,8,'#26262c');break;
+    case 'mg':p.rect(6,8,3,2,'#3a3a40');p.rect(9,7,5,2,'#1e1e22');p.px(9,9,'#c8a040');p.px(8,10,'#c8a040');p.px(7,10,'#c8a040');break;
+    case 'laser':p.rect(7,7,7,2,'#e4e8f0');p.rect(7,8,3,1,'#b8c0cc');p.px(13,7,'#ff3a3a');break;
+    case 'plasma':p.rect(7,7,7,2,'#d0d6e0');p.px(10,7,'#3af0ff');p.px(13,7,'#3af0ff');break;
+  }
+  if(ph){const fc=k==='laser'?'#ff5050':k==='plasma'?'#7af8ff':'#ffe14a';p.px(14,6,fc);p.px(14,8,fc);if(k!=='musket')p.px(14,7,'#fff8c0');}
+}
+function toolOf(u,t){
+  switch(t.type){
+    case 'gather':return t.res==='wood'?'axe':t.res==='fish'?'rod':'sickle';
+    case 'mine':case 'prospect':return 'pick';
+    case 'farm':return 'hoe';
+    case 'build':case 'craft':return 'hammer';
+  }
+  return '';
+}
+function poseOf(u){
+  const t=u.task,tt=t&&t.type;
+  if(tt==='fight'||tt==='hunt'||G.tick-(u.atkT??-1e9)<20){if(u.moving&&G.tick-(u.atkT??-1e9)>=6)return '';return RANGED_KIND.has(WEAPONS[u.weapon].kind)?'shoot':'melee';}
+  if(tt==='flee'&&u.moving)return 'flee';
+  if(u.moving)return '';
+  if(G.tick<(u.eatT||0))return 'eat';
+  if(u.working&&tt){const tl=toolOf(u,t);if(tl)return 'work:'+tl;}
+  if(t&&t.arrived&&(tt==='read'||tt==='write'||tt==='preach'||tt==='pray'))return tt;
+  if((tt==='chat'&&t.met)||tt==='chatp')return 'talk';
+  const idle=!t||tt==='idle';
+  if(G.tick<(u.joyT||0)||(idle&&(u.happy??60)>=85))return 'happy';
+  if(G.tick<(u.sadT||0)||(idle&&(u.happy??60)<22))return 'sad';
+  return '';
+}
+function posePhase(u,po){
+  if(po==='melee')return G.tick-(u.atkT??-1e9)<7?1:0;
+  if(po==='shoot')return G.tick-(u.atkT??-1e9)<4?1:0;
+  if(po==='eat'||po==='happy'||po.startsWith('work:'))return ((G.frame>>3)+u.id)&1;
+  return ((G.frame>>4)+u.id)&1;
+}
+
 /* =====================================================================
    PATHFINDING (budgeted A*) & SPATIAL QUERIES
    ===================================================================== */
@@ -2190,7 +2305,7 @@ function diseaseTick(u){
 /* ---------------- combat ---------------- */
 function attack(a,b){
   if(a.cd>0||b.dead)return;
-  a.cd=a.sp==='human'?18:22;
+  a.cd=a.sp==='human'?18:22;a.atkT=G.tick;
   let dmg=a.sp==='human'?2+WEAPONS[a.weapon].dmg+(a.bDmg||0):(SPECIES[a.sp].dmg||1);
   if(a.sp==='human'&&a.soldier){const v=G.villages.get(a.village);if(v&&v.hasBarracks)dmg*=1.2;}
   if(b.sp==='human')dmg=Math.max(.6,dmg-ARMORS[b.armor].def-(b.bDef||0));
@@ -2287,7 +2402,7 @@ function runAnimalTask(u,S){
       if(dist(u.x,u.y,p.x,p.y)<.9){
         attack(u,p);
         if(p.dead){
-          const meat=(SPECIES[p.sp].meat||5)*9;u.food=Math.min(100,u.food+meat);u.task=null;
+          const meat=(SPECIES[p.sp].meat||5)*9;u.food=Math.min(100,u.food+meat);u.eatT=G.tick+36;u.task=null;
           forNear(p.x,p.y,4,o=>{if(o!==u&&o.sp===u.sp&&o.food<80){o.food=Math.min(100,o.food+meat*.7);if(o.task&&o.task.type==='hunt'&&o.task.target===p.id)o.task=null;}});
         }
       }else if(!chase(u,p,1.45)){giveUp(u,p.id);u.task=null;}
@@ -2377,7 +2492,7 @@ function humanThink(u){
   if(pred){if(u.weapon>0&&u.hp>u.maxHp*.5)u.task={type:'fight',target:pred.id,t:0};else fleeFrom(u,pred);return;}
   if(u.carry){
     if(v){u.task={type:'deliver'};return;}
-    if(u.carry.t==='food')u.food=Math.min(100,u.food+u.carry.n*8);
+    if(u.carry.t==='food'){u.food=Math.min(100,u.food+u.carry.n*8);u.eatT=G.tick+36;}
     u.carry=null;
   }
   if(!u.culture){culturelessThink(u);return;}
@@ -2430,6 +2545,10 @@ function wanderAround(u,cx,cy,r){
 }
 const HOMES=new Set(['tent','hut','house','castle','townhouse','apartment','skyscraper','manor','palace']);
 function idleWander(u,v){
+  if(u.rel&&u.age>=12&&chance(has4(u,'devout')?.3:.07)){
+    const tb=v.hasTemple?workPlace(v,['temple']):null;
+    u.task=tb?{type:'pray',bid:tb.id,t:randi(80,140)}:{type:'pray',bid:0,arrived:true,t:randi(50,90)};return;
+  }
   if(u.age>=12&&chance(.25)&&startReading(u,v))return;
   if(chance(.45)){
     const homes=v.bids.filter(id=>{const b=G.buildings.get(id);return b&&b.done&&HOMES.has(b.type);});
@@ -2506,7 +2625,7 @@ function finishGather(u,t){
     case 'food':{
       const B=bonusOf(u.culture),amt=(tree[t.tile]?3:2)*m*(1+(B.food||0)+(B.forage||0));
       if(!tree[t.tile])grass[t.tile]=Math.max(0,grass[t.tile]-.45);
-      if(t.eat){u.food=Math.min(100,u.food+40);mood(u,.3,'','food');}else u.carry={t:'food',n:amt};
+      if(t.eat){u.food=Math.min(100,u.food+40);u.eatT=G.tick+36;mood(u,.3,'','food');}else u.carry={t:'food',n:amt};
       break;
     }
     case 'fish':{let bonus=0;if(v&&v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='dock';}))bonus=2;const B=bonusOf(u.culture);u.carry={t:'food',n:(4+bonus)*m*(1+(B.food||0)+(B.fish||0))};break;}
@@ -2710,6 +2829,11 @@ function runHumanTask(u){
       u.working=true;if(--t.work>0)return;
       if(t.type==='write')writeSession(u,v);else preachSession(u,v);
       endTask(u);return;
+    }
+    case 'pray':{
+      if(!t.arrived){const b=G.buildings.get(t.bid);if(!b||!b.done){endTask(u);return;}const r=goTo(u,b.y*W+b.x,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+      if(--t.t>0)return;
+      mood(u,has4(u,'devout')?5:2,t.bid?'prayed at the temple':'said a prayer','faith');endTask(u);return;
     }
     case 'read':{
       const b=G.buildings.get(t.bid);if(!b||!b.done){endTask(u);return;}
@@ -3076,6 +3200,8 @@ function mood(u,d,why,cat){
   const v=d*moodMult(u,cat,d);
   if(!v)return;
   u.happy=clamp(u.happy+v,0,100);
+  /* strong feelings show: cheering for joy, head bowed in grief */
+  if(v>=8)u.joyT=G.tick+120;else if(v<=-8)u.sadT=G.tick+180;
   if(Math.abs(v)>=4&&why){
     const M=u.moods||(u.moods=[]);
     /* the same feeling twice in a year is one memory */
@@ -4197,7 +4323,7 @@ function earn(u,v,gold){
 }
 /* eating from the communal stores costs a little; the poor are fed for free */
 function eatFromStock(u,v){
-  v.stock.food-=1;u.food=Math.min(100,u.food+55);mood(u,.5,'','food');
+  v.stock.food-=1;u.food=Math.min(100,u.food+55);u.eatT=G.tick+36;mood(u,.5,'','food');
   if(u.age<16)return;
   syncMoney(u);const price=PRICE.food*.6,local=price/rateOf(u.cur);
   if(u.money>=local){u.money-=local;const kid=countryOf(u),k=kid?G.countries.get(kid):null;
@@ -4942,7 +5068,7 @@ function buyGood(u,v,gid){
   v.gdpAcc=(v.gdpAcc||0)+price;
   if(!u.own)u.own={};const own=u.own;let extra='';
   switch(gid){
-    case 'meal':u.food=Math.min(100,u.food+60);mood(u,2,'enjoyed a meal at the market','food');break;
+    case 'meal':u.food=Math.min(100,u.food+60);u.eatT=G.tick+36;mood(u,2,'enjoyed a meal at the market','food');break;
     case 'clothes':own.clothes=G.year;mood(u,has4(u,'proud')?6:4,'bought fine clothes','money');break;
     case 'furniture':own.furniture=1;mood(u,4,'furnished the home','money');break;
     case 'tools':own.tools=1;mood(u,2,'bought good tools','work');break;
@@ -5354,14 +5480,15 @@ function drawUnit(ctx,u,z){
     const bob=Math.round(Math.sin((G.frame+u.id*7)*.1));
     ctx.drawImage(rb,snap(bx-rb.width/2),snap(by-rb.height+3)+bob);u._box=[bx-7,by-6,14,7];return;
   }
-  const frame=unitFrame(u);
+  const po=u.sp==='human'&&u.age>=12?poseOf(u):'';
+  const frame=po&&po!=='flee'?posePhase(u,po):unitFrame(u);
   let spr,sc=1;
-  if(u.sp==='human')spr=humanSprite(u,frame);
+  if(u.sp==='human')spr=humanSprite(u,frame,po);
   else{const S=SPECIES[u.sp];spr=animalSprite(u.sp,frame,u.dir,u.sex===1);if(u.age<S.adult*.5)sc=.6;else if(u.age<S.adult)sc=.8;}
   const w=Math.max(1,Math.round(spr.width*sc)),h=Math.max(1,Math.round(spr.height*sc));
   const love=u.matingUntil>=G.tick;
-  const bob=(u.working&&((G.frame>>2)+u.id)&1?1:0)+(love&&(((G.frame>>2)+(u.sex?1:0))&1)?2:0);
-  const px=snap(ux*T-w/2),py=snap(uy*T-h+3)-bob;
+  const bob=(u.working&&!po&&((G.frame>>2)+u.id)&1?1:0)+(love&&(((G.frame>>2)+(u.sex?1:0))&1)?2:0)+(po==='happy'&&!frame?2:0);
+  const px=snap(spr.ax!==undefined?ux*T-5.5-spr.ax:ux*T-w/2),py=snap(uy*T-h+3)-bob;
   ctx.drawImage(spr,px,py,w,h);
   if(u.sick){ctx.fillStyle='#7ad04a';const f=((G.frame>>3)+u.id)&1;ctx.fillRect(px+w-3,py+2+f,2,2);ctx.fillRect(px+1,py+Math.round(h/2)-f,2,2);ctx.fillStyle='#3a7a2a';ctx.fillRect(px+w-2,py+3+f,1,1);}
   u._box=[px,py,w,h];
@@ -5922,6 +6049,7 @@ function activityOf(u){
     case 'gohome':return 'Going home to eat';case 'equip':return 'Collecting equipment';
     case 'write':return (t.arrived?'Writing ':'Going to write ')+(u.ms?`"${u.ms.title}" (${Math.round(u.ms.prog*100)}%)`:'');
     case 'preach':return (t.arrived?'Preaching at the temple':'Going to the temple to preach')+(u.ms?` · writing "${u.ms.title}" (${Math.round(u.ms.prog*100)}%)`:'');
+    case 'pray':return t.bid?(t.arrived?'Praying at the temple':'Going to the temple to pray'):'Praying';
     case 'read':{const bk=bookById(G.cultures.get(t.cult),t.book);return (t.arrived?'Reading ':'Going to read ')+(bk?`"${bk.title}"`:'a book')+(t.lib?' at the library':' at home');}
     case 'shop':return (t.arrived?'Buying ':'Going to the market for ')+(GOOD[t.good]?goodName(GOOD[t.good],cult(u)).toLowerCase():'goods');
     case 'farm':return 'Tending the fields';
