@@ -3995,8 +3995,7 @@ function arriveColony(u){
 }
 function foundCulture(u){
   const group=[u];
-  forNear(u.x,u.y,10,o=>{if(o!==u&
-&o.sp==='human'&&!o.culture&&!o.migr)group.push(o);});
+  forNear(u.x,u.y,10,o=>{if(o!==u&&o.sp==='human'&&!o.culture&&!o.migr)group.push(o);});
   const site=findSite(u.x,u.y,8);
   if(site<0){wanderAround(u,u.x,u.y,10);return;}
   const c=createCulture(u,null);
@@ -8919,3 +8918,4 @@ boot();
 </script>
 </body>
 </html>
+
