@@ -388,6 +388,8 @@ const SPECIES={
   wolf:   {name:'Wolf',   hp:20, speed:.08, adult:1.5,life:[9,14], decay:.16, diet:'meat', litter:[1,2],gest:120,mateCd:360,meat:4, dmg:4, pack:true,eats:['sheep','deer','rabbit','chicken','cow']},
   bear:   {name:'Bear',   hp:45, speed:.065,adult:3,  life:[20,30],decay:.12,diet:'meat', litter:[1,2],gest:160,mateCd:480,meat:12,dmg:8, eats:['deer','sheep','cow','rabbit']},
 };
+/* everything walks, sails and flies at twice its base pace */
+const MOVE_MULT=2;for(const k in SPECIES)SPECIES[k].speed*=MOVE_MULT;
 const ANIMALS=['sheep','cow','deer','rabbit','chicken','wolf','bear'];
 const ANIMAL_CAP=1000, SPECIES_CAP=200, PREDATOR_CAP={wolf:40,bear:16};
 /* the most people the world holds: a world law the player can change */
@@ -3193,7 +3195,7 @@ function runHumanTask(u){
    ===================================================================== */
 const VEH_SPEED={car:2.4,cart:1.1,train:4.5,boat:1.4,ship:2.1,steamship:3.0};
 const WATER_VEH=new Set(['boat','ship','steamship']);
-const PLANE_SPEED=.5;
+const PLANE_SPEED=.5*MOVE_MULT;
 /* what a culture can travel with */
 function travelOf(c){
   if(!c)return {};
@@ -5007,8 +5009,9 @@ function navyTick(){
       const ti=s.path[s.pi];
       if(!seaOk(ti)){s.path=null;continue;}
       const cx=ti%W+.5,cy=((ti/W)|0)+.5,dx=cx-s.x,dy=cy-s.y,d=Math.hypot(dx,dy);
-      if(d<=D.speed){s.x=cx;s.y=cy;s.pi++;if(s.pi>=s.path.length)s.path=null;}
-      else{s.x+=dx/d*D.speed;s.y+=dy/d*D.speed;}
+      const sv=D.speed*MOVE_MULT;
+      if(d<=sv){s.x=cx;s.y=cy;s.pi++;if(s.pi>=s.path.length)s.path=null;}
+      else{s.x+=dx/d*sv;s.y+=dy/d*sv;}
       if(Math.abs(dx)>.05)s.dir=dx>0?1:-1;
       if((G.tick+s.id)%24===0)addFx('splash',s.x-s.dir*.6,s.y+.2);
     }
@@ -6445,7 +6448,7 @@ function drawFortState(ctx,b,px,py,spr){
 }
 function unitFrame(u){
   if(!u.moving)return 0;
-  return u.sp==='human'?animStep(1.5,u.id)&3:animStep(.9,u.id)&1;
+  return u.sp==='human'?animStep(1.5*MOVE_MULT,u.id)&3:animStep(.9*MOVE_MULT,u.id)&1;
 }
 function drawShip(ctx,s,z){
   const k=G.countries.get(s.k),spr=navySprite(s.type,k?k.color:'#888',s.dir),snap=v=>Math.round(v*z)/z;
@@ -6457,7 +6460,7 @@ function drawShip(ctx,s,z){
   if(GFX.ambient&&s.type==='battleship'&&G.frame%30===s.id%30)addFx('smoke',s.x+s.dir*.1,s.y-1.1);
 }
 function drawVehicle(ctx,u,ux,uy,z){
-  const col=clothOf(u),fr=animStep(1.5,u.id)&1,snap=v=>Math.round(v*z)/z;
+  const col=clothOf(u),fr=animStep(1.5*MOVE_MULT,u.id)&1,snap=v=>Math.round(v*z)/z;
   if(u.veh==='plane'){
     const alt=(u.alt||0)*28;
     ctx.globalAlpha=.28;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(ux*T,uy*T+2,10,3,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
