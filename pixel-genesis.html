@@ -6,7 +6,7 @@
 <title>Pixel Genesis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Do+Hyeon&family=Nanum+Gothic+Coding&display=swap">
 <style>
 /* Pixel Genesis — single dark pixel-art look by design (a game screen, not a document) */
 :root{
@@ -20,6 +20,11 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--vt);font-size:19px;line-height:1.15;-webkit-font-smoothing:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+body.lang-ko{--vt:'VT323','Nanum Gothic Coding','Malgun Gothic','Apple SD Gothic Neo',monospace;--px:'Press Start 2P','Do Hyeon','Malgun Gothic','Apple SD Gothic Neo',sans-serif}
+body.lang-ko .sec{font-size:14px;letter-spacing:0}body.lang-ko #panelTitle,body.lang-ko .hero h3{font-size:15px}body.lang-ko #legend .lgTitle,body.lang-ko .ccent{font-size:13px}
+body.lang-ko .era{font-size:12px}body.lang-ko #paused{font-size:15px}body.lang-ko #modalBox h2{font-size:20px}body.lang-ko .rtitle{font-size:18px;letter-spacing:2px}body.lang-ko .tool{font-size:15px}
+#fxgl{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+body.gfx-low #view{image-rendering:pixelated}
 .pbox{background:var(--panel);border:3px solid #000;box-shadow:inset 0 0 0 2px var(--hi),4px 4px 0 rgba(0,0,0,.5)}
 button,select,input{font-family:var(--vt);font-size:19px;color:var(--text)}
 button{background:var(--panel2);border:2px solid #000;box-shadow:inset 0 0 0 1px var(--hi),inset -2px -2px 0 rgba(0,0,0,.4);padding:2px 8px;cursor:pointer;line-height:1.05;border-radius:0}
@@ -28,9 +33,13 @@ button:active{transform:translate(1px,1px)}
 button.on{background:#5c4518;box-shadow:inset 0 0 0 1px var(--gold),inset -2px -2px 0 rgba(0,0,0,.4);color:#fff6d8}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inset 0 0 0 1px var(--hi);padding:3px 6px;border-radius:0}
-#top{position:fixed;left:max(8px,var(--sal));right:max(8px,var(--sar));top:calc(8px + var(--sat));display:flex;align-items:center;gap:8px;padding:5px 8px;z-index:5;flex-wrap:wrap}
+#top{position:fixed;left:max(8px,var(--sal));right:max(8px,var(--sar));top:calc(8px + var(--sat));display:flex;align-items:center;gap:8px;padding:5px 8px;z-index:5;flex-wrap:nowrap}
+#topScroll{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--hi) transparent;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:2px}
+#topScroll .grp{flex-wrap:nowrap;flex:none}
+#topScroll button{white-space:nowrap;flex:none}
+#topScroll::-webkit-scrollbar{height:6px}#topScroll::-webkit-scrollbar-thumb{background:var(--hi)}
 .brand{font-family:var(--px);font-size:11px;color:var(--gold);text-shadow:2px 2px 0 #000;white-space:nowrap;letter-spacing:1px}
-#stats{flex:1;min-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:20px}
+#stats{flex:1 1 auto;min-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:20px}
 #stats b{color:var(--gold);font-weight:normal}
 .grp{display:flex;gap:3px;flex-wrap:wrap}
 #toolbar{position:fixed;left:max(8px,var(--sal));right:max(8px,var(--sar));bottom:calc(8px + var(--sab));z-index:5;padding:6px;display:flex;flex-direction:column;gap:5px}
@@ -239,7 +248,9 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
   html,body{font-size:18px}
   .brand,.lbl{display:none}
   button{font-size:17px;padding:1px 6px}
-  #top{gap:5px;padding:4px 6px}
+  #top{gap:5px;padding:4px 6px;flex-wrap:wrap}
+  #stats{flex:1 1 100%;min-width:0}
+  #topScroll{flex:1 1 100%;gap:5px}
   #panel{left:8px;right:8px;width:auto;top:auto;bottom:calc(var(--tb,100px) + var(--sab) + 14px);max-height:min(52%,calc(100% - var(--th,48px) - var(--tb,100px) - 36px))}
   #mini{display:none}
   #toasts{top:calc(var(--th,48px) + var(--sat) + 10px)}
@@ -254,6 +265,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 <header id="top" class="pbox">
   <div class="brand">PIXEL GENESIS</div>
   <div id="stats">Year 0</div>
+  <div id="topScroll">
   <div class="grp" id="speeds" role="group" aria-label="Simulation speed"></div>
   <div class="grp">
     <button id="bWorld" title="Countries, cultures, history and stats">World</button>
@@ -263,7 +275,9 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
     <button id="bNames" class="on" title="Toggle place names">Names</button>
     <button id="bSaves" title="Save, load, export or import worlds">Saves</button>
     <button id="bNew" title="Create a new world">New World</button>
+    <button id="bSettings" title="Language and graphics quality">⚙ Settings</button>
     <button id="bHelp" title="How to play">?</button>
+  </div>
   </div>
 </header>
 <div id="toasts" aria-live="polite"></div>
@@ -291,7 +305,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
    ===================================================================== */
 const T = 16;         // world pixels per tile (sprites are drawn at this resolution)
 const TPY = 240;      // simulation ticks per in-game year
-const TICK_HZ = 30;   // ticks per second at 1x speed
+const TICK_HZ = 2;    // ticks per second at 1x speed: one tick is a day and a half, so 1x shows 3 days a second
 
 let W = 192, H = 128, N = W * H;
 let rnd = Math.random;
@@ -634,6 +648,7 @@ const BUILD={
   palace:  {name:'Palace',   cost:{wood:40,stone:120}, time:450,cap:14,tech:'monarchy'},
   plantation:{name:'Plantation',cost:{wood:10},        time:80, tech:'trade'},
   statue:  {name:'Statue',   cost:{stone:40,ore:10},   time:160,tech:'philosophy'},
+  rubble:  {name:'Rubble',   cost:{},                 time:1},
 };
 /* homes, best first: towns build the best one their technology allows and can afford */
 const HOUSING=['skyscraper','apartment','townhouse','house','hut','tent'];
@@ -677,8 +692,8 @@ const MON3=MONTHS.map(m=>m.slice(0,3));
 const TPM=TPY/12;
 function calOf(t){t=Math.max(0,Math.floor(t||0));const r=t%TPY,m=Math.floor(r/TPM);return {y:Math.floor(t/TPY),m,d:1+Math.floor((r%TPM)*30/TPM)};}
 /* "14 March, Year 52" — the year comes from the record itself, the day and month from its tick */
-function gameDate(year,t,short){if(t===undefined||t===null)return `Year ${year}`;const c=calOf(t);return `${c.d} ${short?MON3[c.m]:MONTHS[c.m]}, Year ${year===undefined?c.y:year}`;}
-function dayMonth(t,short){const c=calOf(t);return `${c.d} ${short?MON3[c.m]:MONTHS[c.m]}`;}
+function gameDate(year,t,short){const ko=typeof LANG!=='undefined'&&LANG==='ko';if(t===undefined||t===null)return ko?`${year}년`:`Year ${year}`;const c=calOf(t),y=year===undefined?c.y:year;return ko?`${y}년 ${c.m+1}월 ${c.d}일`:`${c.d} ${short?MON3[c.m]:MONTHS[c.m]}, Year ${y}`;}
+function dayMonth(t,short){const c=calOf(t);return typeof LANG!=='undefined'&&LANG==='ko'?`${c.m+1}월 ${c.d}일`:`${c.d} ${short?MON3[c.m]:MONTHS[c.m]}`;}
 function seasonOf(t){const m=calOf(t).m;return m<2||m===11?'Winter':m<5?'Spring':m<8?'Summer':'Autumn';}
 function log(msg,kind,x,y){
   const e={year:G.year,t:G.tick,msg,kind:kind||'info',x,y};
@@ -2200,8 +2215,8 @@ function poseOf(u){
 function posePhase(u,po){
   if(po==='melee')return G.tick-(u.atkT??-1e9)<7?1:0;
   if(po==='shoot')return G.tick-(u.atkT??-1e9)<4?1:0;
-  if(po==='eat'||po==='happy'||po.startsWith('work:'))return ((G.frame>>3)+u.id)&1;
-  return ((G.frame>>4)+u.id)&1;
+  if(po==='eat'||po==='happy'||po.startsWith('work:'))return animStep(1.2,u.id)&1;
+  return animStep(.6,u.id)&1;
 }
 
 /* =====================================================================
@@ -2730,11 +2745,7 @@ function doJob(u,v,k){
     case 'stone':if(mineJob(u,v,[1]))return true;v.noSrc.stone=G.tick+TPY;return false;
     case 'ore':if(mineJob(u,v,[2,3,4]))return true;v.noSrc.ore=G.tick+TPY;return false;
     case 'gold':if(prospectJob(u,v))return true;v.noSrc.gold=G.tick+TPY/2;return false;
-    case 'build':{
-      let best=null,bd=1e9;
-      for(const id of v.bids){const b=G.buildings.get(id);if(!b||b.done)continue;const d=Math.abs(b.x-u.x)+Math.abs(b.y-u.y)+(b.builders||0)*6;if(d<bd){bd=d;best=b;}}
-      if(!best)return false;best.builders=(best.builders||0)+1;u.task={type:'build',bid:best.id,t:0};return true;
-    }
+    case 'build':return builderWork(u,v);
     case 'merchant':{
       const deal=planDeal(u,v);if(!deal)return false;
       v.stock[deal.r]-=deal.q;u.carry={t:deal.r,n:deal.q,trade:true};
@@ -2848,7 +2859,7 @@ function pickWarTarget(v,k){
 
 /* ---------------- social ---------------- */
 const NO_HUNGER_BREAK=new Set(['gohome','fight','flee','deliver']);
-const BUSY_TASKS=new Set(['army','garrison','fight','hunt','march','siege','migrate','chat','chatp','court','courtp','build','flee','join','craft','trade']);
+const BUSY_TASKS=new Set(['army','garrison','fight','hunt','march','siege','migrate','chat','chatp','court','courtp','build','clear','repair','flee','join','craft','trade']);
 function chatFree(o){return !o.trip&&!o.veh&&(!o.task||!BUSY_TASKS.has(o.task.type));}
 function startChat(u){
   const kid=u.age<14;let best=null,bs=-1;
@@ -2943,7 +2954,7 @@ function joinVillage(u,v){
 function leaveVillage(u){u.village=0;u.job='idle';u.soldier=false;u.homeFail=0;}
 
 /* ---------------- task runner ---------------- */
-function endTask(u){if(u.trip||u.veh)endTrip(u);u.boatAt=-1;const t=u.task;if(t&&t.res&&t.tile!==undefined)resv[t.tile]=0;if(t&&t.type==='build'){const b=G.buildings.get(t.bid);if(b&&b.builders>0)b.builders--;}u.task=null;u.path=null;}
+function endTask(u){if(u.trip||u.veh)endTrip(u);u.boatAt=-1;const t=u.task;if(t&&t.res&&t.tile!==undefined)resv[t.tile]=0;if(t&&(t.type==='build'||t.type==='clear'||t.type==='repair')){const b=G.buildings.get(t.bid);if(b&&b.builders>0)b.builders--;}u.task=null;u.path=null;}
 function runHumanTask(u){
   const t=u.task;
   switch(t.type){
@@ -3046,6 +3057,8 @@ function runHumanTask(u){
       if(++t.t>160)endTask(u);
       return;
     }
+    case 'clear':clearTask(u,t);return;
+    case 'repair':repairTask(u,t);return;
     case 'craft':{
       const v=villageOf(u),b=G.buildings.get(t.bid);if(!v||!b){endTask(u);return;}
       if(!t.arrived){const r=goTo(u,b.y*W+b.x,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
@@ -3684,17 +3697,7 @@ function refreshVillageFlags(v){
   v.hasBank=done('bank');v.hasHospital=done('hospital');v.hasSpaceport=done('spaceport');
   v.hasPalace=done('palace');v.hasStatue=done('statue');v.hasManor=done('manor');
 }
-/* ruins crumble slowly; a living town whose land covers them moves in */
-function ruinsYear(){
-  for(const b of [...G.buildings.values()]){
-    if(!b.ruin)continue;
-    if(chance(.02)){destroyBuilding(b,true);continue;}
-    const nv=G.villages.get(owner[b.y*W+b.x]);
-    if(!nv||!nv.alive)continue;
-    const ov=G.villages.get(b.v);if(ov)ov.bids=ov.bids.filter(id=>id!==b.id);
-    b.v=nv.id;b.ruin=false;nv.bids.push(b.id);refreshVillageFlags(nv);nv.cap=capacity(nv);
-  }
-}
+/* ruinsYear lives in 07j_ruins.js: ruins on a living town's land become its rubble to clear */
 /* soldiers besieging a town burn its buildings (Warfare) or blow them up (Gunpowder) */
 function raidBuilding(u,tv){
   const c=cult(u),burn=has(c,'warfare'),blast=has(c,'gunpowder');if(!burn&&!blast)return;
@@ -3702,9 +3705,9 @@ function raidBuilding(u,tv){
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
     const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;
     const b=G.buildings.get(bldAt[y*W+x]);
-    if(!b||b.v!==tv.id||b.id===tv.centerB||b.type==='campfire'||b.type==='fort')continue;
+    if(!b||b.v!==tv.id||b.id===tv.centerB||b.type==='campfire'||b.type==='fort'||b.type==='rubble')continue;
     const stone=b.type==='castle'||b.type==='tower'||b.type==='palace';
-    if(blast&&chance(.3)){addFx('boom',b.x+.5,b.y+.3,{r:.8});destroyBuilding(b);burnNote(tv);return;}
+    if(blast&&chance(.3)){addFx('boom',b.x+.5,b.y+.3,{r:.8});damageBuilding(b,stone?rand(.25,.45):rand(.45,.75));burnNote(tv);return;}
     if(burn&&!stone&&!b.fire&&chance(.4)){b.fire=G.tick+200;addFx('fire',b.x+.5,b.y+.3);return;}
   }
 }
@@ -3715,7 +3718,9 @@ function firesTick(v){
   for(const id of v.bids.slice()){
     const b=G.buildings.get(id);if(!b||!b.fire)continue;
     if(!k||!k.wars.size){b.fire=0;continue;}
-    if(G.tick>=b.fire){b.fire=0;destroyBuilding(b);burnNote(v);}
+    /* a fire eats away at the building until it collapses */
+    if(G.tick>=b.fire){b.fire=0;wreckBuilding(b);burnNote(v);}
+    else{b.dmg=Math.min(.95,(b.dmg||0)+.2);b.dmgT=G.tick;}
   }
 }
 function abandonVillage(v,how){
@@ -3790,7 +3795,8 @@ function manageVillage(v){
     if(foe){addFx('arrow',b.x+.5,b.y-.5,{tx:foe.x,ty:foe.y-.4});foe.hp-=6+(bonusOf(v.culture).tower||0);if(foe.hp<=0)killUnit(foe,'shot by a tower of '+v.name);}}}
 }
 function planBuilding(v,c){
-  let pending=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&!b.done)pending++;}
+  /* rubble must be cleared before the town starts anything new */
+  let pending=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&(!b.done||b.type==='rubble'))pending++;}
   if(pending>=(v.level>=2?2:1))return;
   v.want=null;
   let choice=null;
@@ -3906,7 +3912,7 @@ function assignJobs(v,c){
   if(n<4)sold=atWar?Math.min(sold,Math.max(0,n-2)):0;
   let rest=n-sold;
   const merch=Math.min(rest,(k&&k.cur||has(c,'trade'))&&v.level>=1&&n>=8?Math.min(6,Math.max(1,Math.round(n*.05))):0);rest-=merch;
-  let pending=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&!b.done)pending++;}
+  let pending=ruinWork(v);for(const id of v.bids){const b=G.buildings.get(id);if(b&&!b.done)pending++;}
   const build=pending?Math.min(rest,Math.max(1,Math.round(rest*.2)),pending*3):0;rest-=build;
   const craft=v.craftNeed&&rest>=4?(v.level>=2?2:1):0;rest-=craft;
   /* writers in literate towns (fewer in war), clergy where a temple serves the town's faith */
@@ -5029,7 +5035,7 @@ function fireShip(s,k,D,tx,ty,tShip){
   /* battleships knock down enemy buildings near the shore */
   if(s.type==='battleship'&&chance(.25)){
     const i=(ty|0)*W+(tx|0),b=G.buildings.get(bldAt[i]),v=b&&G.villages.get(b.v);
-    if(b&&b.id!==(v&&v.centerB)&&v&&v.country&&k.wars.has(v.country))destroyBuilding(b);
+    if(b&&b.id!==(v&&v.centerB)&&v&&v.country&&k.wars.has(v.country))damageBuilding(b,rand(.3,.6));
   }
 }
 function sinkShip(s,by){
@@ -5181,7 +5187,7 @@ function drawWeather(ctx){
     if(cx+r<cam.x||cy+r<cam.y||cx-r>cam.x+viewW()||cy-r>cam.y+viewH())continue;
     ctx.fillStyle=w.t==='rain'?'rgba(40,60,100,.16)':'rgba(210,150,60,.14)';
     ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
-    if(w.t==='rain'&&G.frame%6===0){const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*w.r*.8;addFx('rain',w.x+Math.cos(a)*d,w.y+Math.sin(a)*d,{r:2.5,quiet:true});}
+    if(w.t==='rain'&&G.frame%(GFX.ambient?6:24)===0){const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*w.r*.8;addFx('rain',w.x+Math.cos(a)*d,w.y+Math.sin(a)*d,{r:2.5,quiet:true});}
   }
 }
 
@@ -6036,11 +6042,172 @@ function fortFalls(b,by){
   if(v)log(`The ${fortName(b)} of ${v.name} fell${k?' to the '+k.name:''}!`,'fort',b.x,b.y);
   addFx('boom',b.x+.5,b.y+.4,{r:1.4,big:true});
   for(const m of v?v.members:[])if(m.fort===b.id){m.fort=0;if(m.task&&m.task.type==='garrison')endTask(m);}
-  destroyBuilding(b);
+  wreckBuilding(b);
   if(v){G.ovDirty=true;}
 }
 /* where besiegers should stand: next to the nearest standing fort */
 function siegeFortGoal(tv,x,y){const b=nearestFort(tv,x,y);return b?{b,x:b.x+.5,y:b.y+1.3}:null;}
+
+/* =====================================================================
+   DAMAGE & RUBBLE
+   Buildings crack, burn and collapse. A wrecked building leaves a pile of
+   rubble on its spot; the town's builders must clear it before anything new
+   can rise there. Damaged buildings that still stand are patched up in
+   quiet times.
+   ===================================================================== */
+/* how damaged a building looks: 0 sound, 1 cracked, 2 badly broken */
+function dmgStage(b){
+  if(b.type==='fort'){if(!fortStands(b))return 0;const f=(b.hp||0)/(b.maxHp||1);return f<.34?2:f<.67?1:0;}
+  if(b.ruin)return 2;
+  const d=b.dmg||0;return d>=.6?2:d>=.25?1:0;
+}
+function rubbleWork(was){const B=BUILD[was];return Math.round(clamp((B?B.time:80)*.35,30,140));}
+/* harm a building: amt is a share of its strength (1 knocks it down) */
+function damageBuilding(b,amt,silent){
+  if(!b||!G.buildings.has(b.id)||b.type==='rubble'||b.type==='campfire')return;
+  if(b.type==='fort'&&fortStands(b)){b.hp-=amt*b.maxHp;b.hitT=G.tick;if(b.hp<=0)fortFalls(b,null);return;}
+  if(!b.done){if(amt>=.5)wreckBuilding(b,silent);else b.prog=Math.max(0,b.prog-b.need*amt);return;}
+  b.dmg=(b.dmg||0)+amt;b.dmgT=G.tick;
+  if(b.dmg>=1)wreckBuilding(b,silent);
+}
+/* the building collapses into rubble that blocks its spot until cleared */
+function wreckBuilding(b,silent){
+  if(!b||!G.buildings.has(b.id)||b.type==='rubble')return;
+  const v=G.villages.get(b.v);
+  if(b.type==='campfire'||(v&&v.alive&&v.centerB===b.id)){destroyBuilding(b,silent);return;}
+  for(const u of G.units)if(!u.dead&&u.task&&u.task.bid===b.id)endTask(u);
+  if(v)for(const m of v.members)if(m.fort===b.id)m.fort=0;
+  b.was=b.type;b.type='rubble';b.done=true;b.prog=0;b.need=rubbleWork(b.was);b.clr=0;
+  b.dmg=0;b.fire=0;b.busy=0;b.builders=0;b.ruin=false;b.wreckT=G.tick;
+  if(v){refreshVillageFlags(v);v.cap=capacity(v);}
+  if(!silent){
+    addFx('poof',b.x+.5,b.y+.4);
+    for(let k=0;k<8;k++)addFx('debris',b.x+.5,b.y+.4,{vx:(Math.random()-.5)*.07,vy:(Math.random()-.5)*.04,vz:.05+Math.random()*.07,c:k%2?'#7a746c':'#5a3a22',s:2,life:26});
+    addFx('smoke',b.x+.5,b.y-.2);
+  }
+}
+/* the rubble is gone: some timber and stone are saved for the town */
+function clearRubble(b){
+  const v=G.villages.get(b.v),B=BUILD[b.was];
+  if(v&&v.alive&&B){for(const r of ['wood','stone'])if(B.cost[r])v.stock[r]=Math.min(v.stockCap,(v.stock[r]||0)+Math.floor(B.cost[r]*.25));}
+  addFx('poof',b.x+.5,b.y+.4);
+  destroyBuilding(b,true);
+}
+/* builders' work, nearest first: building sites, rubble, then repairs */
+function needsRepair(b){return b.done&&b.type!=='rubble'&&b.type!=='fort'&&(b.dmg||0)>.04&&!b.fire&&G.tick-(b.dmgT||-1e9)>40;}
+function builderWork(u,v){
+  let best=null,bd=1e9,kind='';
+  for(const id of v.bids){
+    const b=G.buildings.get(id);if(!b)continue;
+    let k='';
+    if(!b.done)k='build';else if(b.type==='rubble')k='clear';else if(needsRepair(b))k='repair';else continue;
+    const d=Math.abs(b.x-u.x)+Math.abs(b.y-u.y)+(b.builders||0)*6+(k==='repair'?10:0);
+    if(d<bd){bd=d;best=b;kind=k;}
+  }
+  if(!best)return false;
+  best.builders=(best.builders||0)+1;u.task={type:kind,bid:best.id,t:0};return true;
+}
+function clearTask(u,t){
+  const b=G.buildings.get(t.bid);if(!b||b.type!=='rubble'){endTask(u);return;}
+  if(!t.arrived){const r=goTo(u,b.y*W+b.x,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+  u.working=true;u.dir=b.x+.5>u.x?1:-1;
+  b.clr=(b.clr||0)+toolMult(cult(u))*(1+(bonusOf(u.culture).build||0));
+  if((G.tick+u.id)%6===0)addFx('poof',b.x+.3+Math.random()*.4,b.y+.6);
+  if((G.tick+u.id)%40===0)sfx('hammer',b.x+.5,b.y+.5,.6);
+  if(b.clr>=b.need){clearRubble(b);endTask(u);return;}
+  if(++t.t>160)endTask(u);
+}
+function repairTask(u,t){
+  const b=G.buildings.get(t.bid);if(!b||!b.done||b.type==='rubble'||!(b.dmg>0)||b.fire||G.tick-(b.dmgT||-1e9)<20){endTask(u);return;}
+  if(!t.arrived){const r=goTo(u,b.y*W+b.x,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+  u.working=true;u.dir=b.x+.5>u.x?1:-1;
+  b.dmg=Math.max(0,b.dmg-.007*toolMult(cult(u))*(1+(bonusOf(u.culture).build||0)));
+  if((G.tick+u.id)%40===0)sfx('hammer',b.x+.5,b.y+.5,.6);
+  if(!b.dmg){addFx('star',b.x+.5,b.y-.3);endTask(u);return;}
+  if(++t.t>160)endTask(u);
+}
+/* rubble and damage a town still has to deal with */
+function ruinWork(v){let n=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&(b.type==='rubble'||needsRepair(b)))n++;}return n;}
+/* abandoned towns crumble; whatever lies on a living town's land is cleared by that town */
+function ruinsYear(){
+  for(const b of [...G.buildings.values()]){
+    const ov=G.villages.get(b.v),orphan=!ov||!ov.alive;
+    if(!b.ruin&&!(b.type==='rubble'&&orphan))continue;
+    const nv=G.villages.get(owner[b.y*W+b.x]);
+    if(nv&&nv.alive&&nv!==ov){
+      if(ov)ov.bids=ov.bids.filter(id=>id!==b.id);
+      b.v=nv.id;nv.bids.push(b.id);
+      if(b.type!=='rubble')wreckBuilding(b,true);
+      continue;
+    }
+    if(b.type==='rubble'){if(chance(.05))destroyBuilding(b,true);}
+    else if(chance(.02))wreckBuilding(b,true);
+  }
+}
+
+/* ---------------- damaged and collapsed sprites ---------------- */
+const DMG_CACHE=new WeakMap();
+function damagedSprite(spr,stage){
+  let m=DMG_CACHE.get(spr);if(!m){m={};DMG_CACHE.set(spr,m);}
+  if(m[stage])return m[stage];
+  const w=spr.width,h=spr.height,c=makeCanvas(w,h),x=c.getContext('2d');x.drawImage(spr,0,0);
+  const img=x.getImageData(0,0,w,h),d=img.data,seed=w*31+h*7;
+  const at=(px,py)=>(py*w+px)*4;
+  const op=(px,py)=>px>=0&&py>=0&&px<w&&py<h&&d[at(px,py)+3]>0;
+  const dark=(px,py,f)=>{if(!op(px,py))return;const i=at(px,py);d[i]*=f;d[i+1]*=f;d[i+2]*=f;};
+  const paint=(px,py,r,g,b)=>{if(!op(px,py))return;const i=at(px,py);d[i]=r;d[i+1]=g;d[i+2]=b;};
+  const H=(a,b2)=>hash2(seed+a,b2,stage*13+5);
+  /* a random opaque pixel in the lower part of the sprite */
+  const spot=(k,lo)=>{for(let t=0;t<30;t++){const px=Math.floor(H(k*7+t,1)*w),py=Math.floor(h*lo+H(k*7+t,2)*h*(1-lo));if(op(px,py))return[px,py];}return null;};
+  /* soot */
+  for(let k=0;k<(stage===1?3:6);k++){const s=spot(k,.25);if(!s)continue;const r=stage===1?2:3;
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r&&H(k*50+dx*7+dy,9)<.75)dark(s[0]+dx,s[1]+dy,.55+H(k*60+dx,dy+40)*.25);}
+  /* cracks */
+  for(let k=0;k<(stage===1?2:4);k++){let s=spot(k+20,.2);if(!s)continue;let [px,py]=s;
+    for(let n=0;n<4+Math.floor(H(k,30)*5);n++){paint(px,py,36,28,24);px+=H(k*9+n,31)<.5?-1:1;py+=H(k*9+n,32)<.6?1:0;}}
+  if(stage>=2){
+    /* holes knocked through the walls */
+    for(let k=0;k<3;k++){const s=spot(k+40,.3);if(!s)continue;const sw=2+Math.floor(H(k,50)*2),sh=2+Math.floor(H(k,51)*2);
+      for(let dy=0;dy<sh;dy++)for(let dx=0;dx<sw;dx++)paint(s[0]+dx,s[1]+dy,18,12,10);}
+    /* part of the roof has fallen in */
+    const span=Math.max(3,Math.floor(w*(.3+H(1,60)*.2))),x0=Math.floor(H(2,61)*(w-span));
+    for(let px=x0;px<x0+span;px++){
+      let top=0;while(top<h&&!op(px,top))top++;
+      const cut=2+Math.floor(H(px,62)*3);
+      for(let py=top;py<Math.min(h,top+cut);py++){d[at(px,py)+3]=0;}
+      dark(px,top+cut,.4);
+    }
+  }
+  x.putImageData(img,0,0);m[stage]=c;return c;
+}
+/* the stumps of the walls and a heap of stone and timber */
+function rubbleSprite(spr){
+  let m=DMG_CACHE.get(spr);if(!m){m={};DMG_CACHE.set(spr,m);}
+  if(m.rubble)return m.rubble;
+  const w=spr.width,h=spr.height,c=makeCanvas(w,h),x=c.getContext('2d');x.drawImage(spr,0,0);
+  const img=x.getImageData(0,0,w,h),d=img.data,seed=w*17+h*3;
+  const H=(a,b)=>hash2(seed+a,b,77);
+  const keep=Math.max(4,Math.round(h*.34)),cols=[];
+  for(let px=0;px<w;px++){
+    const top=h-Math.round(keep*(.35+.65*H(px,1)));
+    for(let py=0;py<h;py++){const i=(py*w+px)*4;if(!d[i+3])continue;
+      if(py<top){if(d[i]+d[i+1]+d[i+2]>60&&cols.length<64)cols.push([d[i],d[i+1],d[i+2]]);d[i+3]=0;continue;}
+      const f=.45+.3*H(px,py);d[i]*=f;d[i+1]*=f;d[i+2]*=f;}
+  }
+  const stones=[[122,116,108],[90,84,76],[138,130,118],[96,64,40],[120,84,52]];
+  const pile=(px,py,r,g,b)=>{if(px<0||py<0||px>=w||py>=h)return;const i=(py*w+px)*4;d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255;};
+  for(let px=1;px<w-1;px++){
+    const ph=Math.round(1+3.5*Math.sin(Math.PI*(px+.5)/w)+H(px,5)*1.5);
+    for(let k=0;k<ph;k++){const py=h-1-k;let col;
+      const r=H(px,k+10);
+      if(r<.35&&cols.length)col=cols[Math.floor(H(px,k+20)*cols.length)].map(v=>v*.75);else col=stones[Math.floor(H(px,k+30)*stones.length)];
+      const lit=k===ph-1?1.15:1;pile(px,py,col[0]*lit,col[1]*lit,col[2]*lit);}
+  }
+  /* a couple of fallen beams */
+  for(let k=0;k<2;k++){let px=Math.floor(w*.2+H(k,40)*w*.5),py=h-3-Math.floor(H(k,41)*2);const dir=H(k,42)<.5?1:-1;
+    for(let n=0;n<5;n++){pile(px,py,74,46,26);px+=dir;if(n%2)py++;}}
+  x.putImageData(img,0,0);m.rubble=c;return c;
+}
 
 /* =====================================================================
    RENDERING
@@ -6060,7 +6227,7 @@ const hover={x:-1,y:-1,in:false};
 const K=T/8; // effect scale relative to the original 8 px art
 
 function resizeView(){
-  DPR=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+  DPR=Math.max(1,Math.min(GFX.dprCap,window.devicePixelRatio||1));
   view.width=Math.round(innerWidth*DPR);view.height=Math.round(innerHeight*DPR);
   const mw=miniView.clientWidth||160;miniView.width=Math.round(mw*DPR);miniView.height=Math.round(mw*H/W*DPR);
   clampCam();
@@ -6098,13 +6265,16 @@ function fitZoom(){
 }
 function screenToTile(sx,sy){const wx=cam.x+sx*DPR/cam.z,wy=cam.y+sy*DPR/cam.z;return{x:Math.floor(wx/T),y:Math.floor(wy/T),fx:wx/T,fy:wy/T};}
 /* positions are interpolated between simulation ticks so movement stays smooth at any speed */
+/* walking, working and other body animations run on simulation time, so they slow down with the game */
+let ANIM_T=0;
+const animStep=(rate,id)=>((ANIM_T*rate)|0)+(id|0);
 function unitX(u){return u.ox===undefined?u.x:u.ox+(u.x-u.ox)*G.alpha;}
 function unitY(u){return u.oy===undefined?u.y:u.oy+(u.y-u.oy)*G.alpha;}
 
 /* ---------------- effects ---------------- */
 const FXLIFE={ball:16,caravan:160,heart:50,chat:40,bang:50,baby:60,sword:90,star:50,food:40,tech:80,spark:14,hit:10,poof:18,bolt:28,boom:40,meteor:30,shock:32,debris:44,ember:18,scorch:260,glow:200,flashring:14,arrow:12,shot:8,bless:40,rain:36,fire:40,plague:40,coin:45,smoke:50,splash:18};
 function addFx(type,x,y,o){
-  if(G.fx.length>700&&type!=='meteor')return;
+  if(G.fx.length>GFX.fxCap&&type!=='meteor')return;
   const f={type,x,y,t:0,life:FXLIFE[type]||30};
   if(o)Object.assign(f,o);
   /* effects are only for the eye: they use Math.random so they never disturb the simulation */
@@ -6133,7 +6303,7 @@ function updateFx(){
   let j=0,hit=null;
   for(const f of G.fx){
     ++f.t;
-    if(f.type==='meteor'&&f.t<f.life&&G.fx.length<690){const [mx,my]=meteorPos(f,f.t/f.life);for(let k=0;k<2;k++)(G.fxNew||(G.fxNew=[])).push({type:'ember',x:mx+(Math.random()-.5)*.5,y:my+(Math.random()-.5)*.5,t:0,life:14+Math.random()*10|0,vx:(Math.random()-.5)*.05,vy:-.02});}
+    if(f.type==='meteor'&&f.t<f.life&&G.fx.length<GFX.fxCap-10){const [mx,my]=meteorPos(f,f.t/f.life);for(let k=0;k<2;k++)(G.fxNew||(G.fxNew=[])).push({type:'ember',x:mx+(Math.random()-.5)*.5,y:my+(Math.random()-.5)*.5,t:0,life:14+Math.random()*10|0,vx:(Math.random()-.5)*.05,vy:-.02});}
     if(f.t<f.life)G.fx[j++]=f;
     else if(f.type==='meteor')(hit||(hit=[])).push(f);
   }
@@ -6238,20 +6408,31 @@ function drawBuilding(ctx,b){
   let type=b.type==='mine'?'mine'+(b.dep||1):b.type==='fort'?'fort'+(b.tier||1):b.type;
   if(type==='farm'&&b.done){const age=G.tick-b.harvest;type=age<90?'farmY':age>220?'farmR':'farm';}
   if(type==='plantation'&&b.done){const age=G.tick-b.harvest;type=age<90?'plantY':age>220?'plantR':'plantation';}
-  const spr=buildingSprite(type,roof,flag,bldFrame(b),st);
+  if(type==='rubble'){
+    const was=b.was==='mine'?'mine'+(b.dep||1):b.was==='fort'?'fort'+(b.tier||1):b.was||'hut';
+    const rs=rubbleSprite(buildingSprite(was,roof,flag,0,st));
+    ctx.drawImage(rs,b.x*T+Math.floor((T-rs.width)/2),(b.y+1)*T-rs.height);
+    if(G.tick-(b.wreckT||-1e9)<TPY*.25&&GFX.ambient&&G.frame%40===b.id%40)addFx('smoke',b.x+.3+hash2(b.id,G.frame,2)*.4,b.y+.3);
+    return;
+  }
+  let spr=buildingSprite(type,roof,flag,bldFrame(b),st);
   if(b.fire&&G.frame%9===b.id%9)addFx('fire',b.x+.2+Math.random()*.6,b.y+.4-Math.random()*.6);
   const px=b.x*T+Math.floor((T-spr.width)/2),py=(b.y+1)*T-spr.height;
   if(!b.done){
     ctx.globalAlpha=.25+.55*(b.prog/b.need);ctx.drawImage(spr,px,py);ctx.globalAlpha=1;
     ctx.drawImage(buildingSprite('scaffold',roof,flag,0),b.x*T,b.y*T);return;
   }
-  if(b.ruin){ctx.globalAlpha=.5;ctx.drawImage(spr,px,py);ctx.globalAlpha=1;return;}
+  const stage=dmgStage(b);
+  if(stage)spr=damagedSprite(spr,stage);
+  if(b.ruin){ctx.globalAlpha=.85;ctx.drawImage(spr,px,py);ctx.globalAlpha=1;return;}
   ctx.drawImage(spr,px,py);
+  if(stage===2&&b.type!=='fort'&&GFX.ambient&&G.frame%34===b.id%34&&G.tick-(b.dmgT||-1e9)<TPY)addFx('smoke',b.x+.3+hash2(b.id,G.frame,1)*.4,b.y-.2);
   if(b.type==='fort')drawFortState(ctx,b,px,py,spr);
   if(b.type==='campfire'){
     if(k&&k.alive){ctx.fillStyle='#5a4a3a';ctx.fillRect(b.x*T+13,b.y*T-4,1,16);ctx.fillStyle=flag;ctx.fillRect(b.x*T+14,b.y*T-4,6,4);ctx.fillStyle=shadeHex(flag,.7);ctx.fillRect(b.x*T+14,b.y*T-1,6,1);if(k.capital===b.v){ctx.fillStyle='#ffd23a';ctx.fillRect(b.x*T+12,b.y*T-6,3,2);}}
-    if((G.frame%40)<2)addFx('spark',b.x+.45,b.y+.4);
+    if(GFX.ambient&&(G.frame%40)<2)addFx('spark',b.x+.45,b.y+.4);
   }
+  if(!GFX.ambient)return;
   if((b.type==='smithy'||b.type==='factory')&&G.frame%26===0)addFx('smoke',b.x+(b.type==='factory'?.2:.8),b.y-.6);
   if(b.type==='house'&&G.frame%70===(b.id%70))addFx('smoke',b.x+.75,b.y-.4);
 }
@@ -6259,12 +6440,12 @@ function drawBuilding(ctx,b){
 function drawFortState(ctx,b,px,py,spr){
   const f=(b.hp||0)/(b.maxHp||1);
   if(f<.7){ctx.fillStyle='#2a2420';const n=f<.35?9:4;for(let k=0;k<n;k++){const x=px+Math.floor(hash2(b.id,k,3)*(spr.width-2)),y=py+Math.floor(spr.height*.35+hash2(b.id,k,5)*spr.height*.6);ctx.fillRect(x,y,2,1);ctx.fillRect(x+1,y+1,1,1);}
-    if(G.frame%(f<.35?14:30)===b.id%14)addFx('smoke',b.x+.3+hash2(b.id,G.frame,1)*.4,b.y-.2);}
+    if(GFX.ambient&&G.frame%(f<.35?14:30)===b.id%14)addFx('smoke',b.x+.3+hash2(b.id,G.frame,1)*.4,b.y-.2);}
   if(f<.999||G.tick-(b.hitT||-1e9)<120){const w=spr.width,x=px,y=py-4;ctx.fillStyle='#000';ctx.fillRect(x,y,w,3);ctx.fillStyle=f>.5?'#6cc04a':f>.25?'#e8b430':'#e0524a';ctx.fillRect(x+1,y+1,Math.max(0,Math.round((w-2)*f)),1);}
 }
 function unitFrame(u){
   if(!u.moving)return 0;
-  return u.sp==='human'?((G.frame>>2)+u.id)&3:((G.frame>>3)+u.id)&1;
+  return u.sp==='human'?animStep(1.5,u.id)&3:animStep(.9,u.id)&1;
 }
 function drawShip(ctx,s,z){
   const k=G.countries.get(s.k),spr=navySprite(s.type,k?k.color:'#888',s.dir),snap=v=>Math.round(v*z)/z;
@@ -6273,10 +6454,10 @@ function drawShip(ctx,s,z){
   ctx.drawImage(spr,px,py);s._box=[px,py,spr.width,spr.height];
   if(s.fav)drawFavStar(ctx,Math.round(px+spr.width/2)-1,py-4);
   if(z>=1&&s.hp<s.maxHp&&G.tick-s.hitT<600){const bw=Math.max(14,spr.width-6),f=s.hp/s.maxHp;ctx.fillStyle='#000';ctx.fillRect(px+3,py-4,bw,3);ctx.fillStyle=f>.5?'#6cc04a':f>.25?'#e8b430':'#e0524a';ctx.fillRect(px+3,py-3,Math.max(1,Math.round(bw*f)),1);}
-  if(s.type==='battleship'&&G.frame%30===s.id%30)addFx('smoke',s.x+s.dir*.1,s.y-1.1);
+  if(GFX.ambient&&s.type==='battleship'&&G.frame%30===s.id%30)addFx('smoke',s.x+s.dir*.1,s.y-1.1);
 }
 function drawVehicle(ctx,u,ux,uy,z){
-  const col=clothOf(u),fr=((G.frame>>2)+u.id)&1,snap=v=>Math.round(v*z)/z;
+  const col=clothOf(u),fr=animStep(1.5,u.id)&1,snap=v=>Math.round(v*z)/z;
   if(u.veh==='plane'){
     const alt=(u.alt||0)*28;
     ctx.globalAlpha=.28;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(ux*T,uy*T+2,10,3,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
@@ -6296,14 +6477,14 @@ function drawVehicle(ctx,u,ux,uy,z){
   ctx.drawImage(s,x,y);
   if(md==='cart'){const h=humanSprite(u,unitFrame(u));ctx.drawImage(h,snap(ux*T-h.width/2+(u.dir>0?7:-7)),snap(uy*T-h.height+3));}
   else if(md==='horsecart'){const h=humanSprite(u,0);ctx.drawImage(h,snap(ux*T-h.width/2+(u.dir>0?-5:5)),snap(uy*T-h.height-1));ctx.drawImage(s,x,y);}
-  if(water&&G.frame%12===0)addFx('splash',u.x-u.dir*.6,u.y+.2);
+  if(GFX.ambient&&water&&G.frame%12===0)addFx('splash',u.x-u.dir*.6,u.y+.2);
   u._box=[x,y,s.width,s.height];
 }
 function drawUnit(ctx,u,z){
   const ux=unitX(u),uy=unitY(u),snap=v=>Math.round(v*z)/z;
   if(u.veh){drawVehicle(ctx,u,ux,uy,z);return;}
   if(u.boatAt>=0&&u.working){
-    const bx=(u.boatAt%W+.5)*T,by=(((u.boatAt/W)|0)+.5)*T,rb=vehicleSprite('rowboat',clothOf(u),u.dir,((G.frame>>4)+u.id)&1);
+    const bx=(u.boatAt%W+.5)*T,by=(((u.boatAt/W)|0)+.5)*T,rb=vehicleSprite('rowboat',clothOf(u),u.dir,animStep(.6,u.id)&1);
     const bob=Math.round(Math.sin((G.frame+u.id*7)*.1));
     ctx.drawImage(rb,snap(bx-rb.width/2),snap(by-rb.height+3)+bob);u._box=[bx-7,by-6,14,7];return;
   }
@@ -6314,7 +6495,7 @@ function drawUnit(ctx,u,z){
   else{const S=SPECIES[u.sp];spr=animalSprite(u.sp,frame,u.dir,u.sex===1);if(u.age<S.adult*.5)sc=.6;else if(u.age<S.adult)sc=.8;}
   const w=Math.max(1,Math.round(spr.width*sc)),h=Math.max(1,Math.round(spr.height*sc));
   const love=u.matingUntil>=G.tick;
-  const bob=(u.working&&!po&&((G.frame>>2)+u.id)&1?1:0)+(love&&(((G.frame>>2)+(u.sex?1:0))&1)?2:0)+(po==='happy'&&!frame?2:0);
+  const bob=(u.working&&!po&&animStep(1.5,u.id)&1?1:0)+(love&&(animStep(1.5,u.sex?1:0)&1)?2:0)+(po==='happy'&&!frame?2:0);
   const lift=u.task&&u.task.type==='garrison'&&u.task.on?u.task.lift||6:0;
   const px=snap(spr.ax!==undefined?ux*T-5.5-spr.ax:ux*T-w/2),py=snap(uy*T-h+3)-bob-lift;
   ctx.drawImage(spr,px,py,w,h);
@@ -6442,10 +6623,10 @@ function drawLabels(ctx,z,ox,oy){
     for(const k of G.countries.values()){
       if(!k.alive)continue;const v=G.villages.get(k.capital);if(!v||!v.alive)continue;
       const sx=(v.x*T+T/2)*z+ox,sy=(v.y*T-T)*z+oy-fs*1.05;
-      const ktw=textOutlined(ctx,k.name.toUpperCase(),sx,sy,k.color);
+      const ktw=textOutlined(ctx,LANG==='ko'?trName(k.name):k.name.toUpperCase(),sx,sy,k.color);
       {const fh=Math.round(16*DPR),fw=Math.round(24*DPR),fx=Math.round(sx-ktw/2-fw-6*DPR),fy=Math.round(sy-fh-3*DPR);ctx.imageSmoothingEnabled=false;ctx.fillStyle='#000';ctx.fillRect(fx-DPR,fy-DPR,fw+2*DPR,fh+2*DPR);ctx.drawImage(flagCanvas(k),fx,fy,fw,fh);}
       const r=G.people.get(k.ruler);
-      if(r&&!r.dead&&k.ruler){ctx.font=`${Math.round(15*DPR)}px VT323, monospace`;textOutlined(ctx,displayName(r),sx,sy+fs*.95-fs*1.05+Math.round(15*DPR),'#ffe9a8');ctx.font=`${Math.round(22*DPR)}px VT323, monospace`;}
+      if(r&&!r.dead&&k.ruler){ctx.font=`${Math.round(15*DPR)}px VT323, monospace`;textOutlined(ctx,L(displayName(r)),sx,sy+fs*.95-fs*1.05+Math.round(15*DPR),'#ffe9a8');ctx.font=`${Math.round(22*DPR)}px VT323, monospace`;}
     }
   }
 }
@@ -6605,7 +6786,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
 const $=id=>document.getElementById(id);
 const UI={tool:'inspect',cat:'powers',brush:2,speed:1,prevSpeed:1,panel:null,painting:false,lastSpawn:0,lastTile:-1,lastApply:0,viewMode:'countries',pick:null,hoverName:'',legend:[]};
 try{const m=localStorage.getItem('pixel-genesis-view');if(['countries','villages','heritage','cultures','mood','none'].includes(m))UI.viewMode=m;}catch(e){}
-const SPEEDS=[0,.5,1,2,4,8,16];
+const SPEEDS=[0,.5,1,3,10,30,100,250];
 const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
 const TOOL_DEFS={
   terrain:[['raise','Raise'],['lower','Lower'],['t0','Ocean'],['t1','Water'],['t2','Sand'],['t3','Grass'],['forest','Forest'],['t4','Hills'],['t5','Mountain'],['t6','Snow'],['axe','Cut Trees'],['dep1','Stone'],['dep2','Iron'],['dep3','Gold'],['dep4','Silver']],
@@ -6672,7 +6853,9 @@ function meteorImpact(tx,ty,R){
   if(tx<0||ty<0||tx>=W||ty>=H)return;
   godDeed('meteor',tx,ty,nm=>nm?`A meteor struck near ${nm}`:'A meteor struck the earth');
   forNear(tx+.5,ty+.5,R+6,u=>mood(u,-15,'lived through a meteor strike','war'));
-  brushTiles(tx,ty,R,(i,d)=>{const h=d<R*.45?.34:d<R*.75?.415:hgt[i]-.06;setHeight(i,Math.min(hgt[i],h));tree[i]=0;grass[i]=0;const b=G.buildings.get(bldAt[i]);if(b)destroyBuilding(b,true);});
+  brushTiles(tx,ty,R,(i,d)=>{const h=d<R*.45?.34:d<R*.75?.415:hgt[i]-.06;setHeight(i,Math.min(hgt[i],h));tree[i]=0;grass[i]=0;const b=G.buildings.get(bldAt[i]);if(b){if(d<R*.75)destroyBuilding(b,true);else wreckBuilding(b,true);}});
+  /* the blast cracks or flattens buildings around the crater */
+  for(const b of [...G.buildings.values()]){const d=dist(b.x,b.y,tx,ty);if(d>R&&d<=R+3)damageBuilding(b,(1-(d-R)/3)*.9+.15,true);}
   forNear(tx+.5,ty+.5,R+.5,u=>killUnit(u,'killed by a meteor'));
   rerenderArea(tx,ty,R);displaceUnits(tx,ty,R);G.territoryDirty=true;
   const x=tx+.5,y=ty+.5,M=Math.random;
@@ -6735,7 +6918,7 @@ function applyTool(tx,ty,isDown){
       for(let k=0;k<7;k++)addFx('debris',tx+.5,ty+.5,{vx:(Math.random()-.5)*.09,vy:(Math.random()-.5)*.05,vz:.08+Math.random()*.1,c:k%2?'#ffe14a':'#ffffff',s:2,life:22});
       forNear(tx+.5,ty+.5,1.3,u=>killUnit(u,'struck by lightning'));
       if(tree[ty*W+tx]&&chance(.7)){tree[ty*W+tx]=0;grass[ty*W+tx]=0;renderTileN(ty*W+tx);addFx('fire',tx+.5,ty+.5);}
-      const b=G.buildings.get(bldAt[ty*W+tx]);if(b&&b.type!=='campfire'&&chance(.5)){destroyBuilding(b);addFx('fire',tx+.5,ty+.5);}
+      const b=G.buildings.get(bldAt[ty*W+tx]);if(b&&b.type!=='campfire'){damageBuilding(b,rand(.4,.7));addFx('fire',tx+.5,ty+.5);}
       return;
     }
     case 'meteor':{
@@ -6770,7 +6953,7 @@ function applyTool(tx,ty,isDown){
     case 'rain':{const now=performance.now();if(!isDown&&now-UI.lastSpawn<120)return;UI.lastSpawn=now;brushTiles(tx,ty,r+1,i=>{grass[i]=1;if(treeOk(i)&&!owner[i]&&chance(.12)){tree[i]=1;}});rerenderArea(tx,ty,r+1);addFx('rain',tx+.5,ty+.5,{r:r+1});return;}
     case 'fire':{
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<120)return;UI.lastSpawn=now;
-      brushTiles(tx,ty,r,i=>{if(tree[i]){tree[i]=0;grass[i]=0;}const b=G.buildings.get(bldAt[i]);if(b&&chance(.6))destroyBuilding(b);if(chance(.3))addFx('fire',i%W+.5,((i/W)|0)+.5);});
+      brushTiles(tx,ty,r,i=>{if(tree[i]){tree[i]=0;grass[i]=0;}const b=G.buildings.get(bldAt[i]);if(b&&chance(.6))damageBuilding(b,rand(.45,.8));if(chance(.3))addFx('fire',i%W+.5,((i/W)|0)+.5);});
       forNear(tx+.5,ty+.5,r+.5,u=>{u.hp-=12;addFx('fire',u.x,u.y);mood(u,-6,'was caught in a fire','war');if(u.hp<=0)killUnit(u,'burned');});
       godDeed('fire',tx,ty,nm=>nm?`A great fire swept through ${nm}`:'A wildfire burned the land');
       rerenderArea(tx,ty,r);return;
@@ -6920,6 +7103,8 @@ function activityOf(u){
     case 'farm':return 'Tending the fields';
     case 'prospect':return 'Prospecting for gold';
     case 'build':{const b=G.buildings.get(t.bid);return 'Building a '+(b?BUILD[b.type].name:'structure');}
+    case 'clear':{const b=G.buildings.get(t.bid);return 'Clearing the rubble of a '+(b&&BUILD[b.was]?BUILD[b.was].name:'building');}
+    case 'repair':{const b=G.buildings.get(t.bid);return 'Repairing a '+(b?BUILD[b.type].name:'building');}
     case 'craft':return 'Forging equipment';
     case 'hunt':{const p=G.byId.get(t.target);return p?(u.sp==='human'?'Hunting a ':'Hunting a ')+SPECIES[p.sp].name.toLowerCase():'Hunting';}
     case 'fight':return 'Fighting '+nm(t.target);
@@ -7072,13 +7257,15 @@ function villagePanel(v){
   if(v.happy!==undefined){h+=`<span>Happiness</span><span class="barrow">${bar(v.happy,moodCol(v.happy))}<span class="dim">${Math.round(v.happy)} · ${moodLabel(v.happy)}</span></span>`;
     h+=`<span>Unrest</span><span class="barrow">${bar(v.unrest||0,'#e0524a')}<span class="dim"${(v.unrestT||0)>=TPY*.6?' style="color:#ff6a5a"':''}>${unrestLabel(v)}</span></span>`;}
   {const fs=fortsOf(v);if(fs.length)h+=`<span>Forts</span><span>${fs.map(b=>{const g=v.members.filter(m=>!m.dead&&m.fort===b.id).length;return b.done?`${fortName(b)} <span class="dim">${Math.max(0,Math.round((b.hp||0)/(b.maxHp||1)*100))}% · ${g} on guard</span>`:`<span class="dim">${BUILD.fort.name} (building)</span>`;}).join('<br>')}${v.occHold?`<br><span style="color:#ffd23a">Holding off the enemy — no part of the town can be taken while a fort stands</span>`:''}</span>`;}
+  {let rb=0,dm=0;for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;if(b.type==='rubble')rb++;else if(b.done&&b.type!=='fort'&&(b.dmg||0)>.04)dm++;}
+   if(rb||dm)h+=`<span>Damage</span><span>${[dm?`${dm} damaged building${dm>1?'s':''}`:'',rb?`${rb} pile${rb>1?'s':''} of rubble to clear`:''].filter(Boolean).join(' · ')}</span>`;}
   if(v.occ>0){const ok=G.countries.get(v.occBy);h+=`<span>Status</span><span style="color:#ff6a5a">Under siege!</span><span>Occupied</span><span class="barrow">${bar(v.occ,ok?ok.color:'#e0524a')}<span class="dim">${Math.round(v.occ)}%${ok?' by the '+esc(ok.name):''}</span></span>`;}
   {const a=v.army&&G.armies&&G.armies.get(v.army);if(a)h+=`<span>Army</span><span>${lnk('army',a.id,a.name)} · ${a.mem.length} soldiers</span>`;}
   h+=`</div><div class="sec">STOCKPILE</div><div>${stockLine(v)}</div>`;
   if(v.hasMarket)h+=marketView(v,c);
   const bname=b=>b.type==='mine'?(b.dep===1?'Stone quarry':DEP_NAMES[b.dep||2]+' mine'):b.type==='statue'&&b.label?b.label:BUILD[b.type].name;
   const cnt={},pend={};for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;const n=bname(b);(b.done?cnt:pend)[n]=((b.done?cnt:pend)[n]||0)+1;}
-  h+=`<div class="sec">BUILDINGS</div><div>`+Object.entries(cnt).map(([t,n])=>`<span class="tag">${esc(t)}${n>1?' ×'+n:''}</span>`).join(' ')+Object.entries(pend).map(([t])=>` <span class="tag" style="background:#3a3050">building ${esc(t)}…</span>`).join('')+`</div>`;
+  h+=`<div class="sec">BUILDINGS</div><div>`+Object.entries(cnt).map(([t,n])=>`<span class="tag"${t==='Rubble'?' style="background:#5a2a20"':''}>${esc(t)}${n>1?' ×'+n:''}</span>`).join(' ')+Object.entries(pend).map(([t])=>` <span class="tag" style="background:#3a3050">building ${esc(t)}…</span>`).join('')+`</div>`;
   const J=v.jobs||{};const jn={writer:'Writers',clergy:'Clergy',gold:'Prospectors',merchant:'Merchants',food:'Gatherers',wood:'Woodcutters',stone:'Quarrymen',ore:'Miners',build:'Builders',craft:'Smiths',soldier:'Soldiers',idle:'Idle'};
   h+=`<div class="sec">WORKFORCE</div><div>`+Object.entries(J).filter(([,n])=>n>0).map(([j,n])=>`<span class="tag">${jn[j]||j} ${n}</span>`).join(' ')+`</div>`;
   const aw=v.arm.w.map((n,t)=>n?`${WEAPONS[t].name} ×${n}`:'').filter(Boolean),aa=v.arm.a.map((n,t)=>n?`${ARMORS[t].name} ×${n}`:'').filter(Boolean);
@@ -7126,7 +7313,7 @@ function countryPanel(k,P){
   if(tab==='stats'){P.slow=true;return {html:h+countryStatsView(k)};}
   if(tab==='wars'){P.slow=true;return {html:h+warsView(P,k)};}
   if(tab==='armies')return {html:h+countryArmiesView(k)};
-  if(tab==='history'){P.slow=true;return {html:h+`<div class="sec">CHRONICLE OF THE ${esc(k.name.toUpperCase())}</div>`+chronView(P,countryNames(k))};}
+  if(tab==='history'){P.slow=true;return {html:h+`<div class="sec">${LANG==='ko'?esc(NM(k.name))+' 연대기':'CHRONICLE OF THE '+esc(k.name.toUpperCase())}</div>`+chronView(P,countryNames(k))};}
   const ov=k.overlord?G.countries.get(k.overlord):null;
   const vassals=[...G.countries.values()].filter(o=>o.alive&&o.overlord===k.id);
   let after=null;
@@ -7322,12 +7509,13 @@ function toast(e){
 function showModal(html){$('modalBox').innerHTML=html;$('modal').hidden=false;}
 function hideModal(){$('modal').hidden=true;}
 function helpModal(){
+  if(LANG==='ko'){showModal(HELP_KO);$('mClose').onclick=hideModal;return;}
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
   <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Forts</b>: with Warfare, towns of a country build forts around themselves — a wooden <b>Palisade Fort</b>, a <b>Stone Fort</b> with Fortification, a cannon-armed <b>Star Fort</b> once they also know Gunpowder. Some of the town's soldiers climb onto them to stand guard in peace and war; from the walls they shoot further and take less harm, and swordsmen can't reach them. Forts are very hard to break — swords barely scratch them, gunpowder and siege guns do far more — and an enemy can't occupy any of a town until every one of its forts has fallen. Quiet years mend them.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
-  <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>6</kbd> = ½x, 1x, 2x, 4x, 8x, 16x</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
+  <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½x, 1x, 3x, 10x, 30x, 100x, 250x. At 1x three days pass every second (a year takes two minutes)</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
   $('mClose').onclick=hideModal;
 }
@@ -7421,6 +7609,9 @@ function bindUI(){
   $('bLaws').onclick=lawsModal;
   $('bSound').onclick=()=>setSound(!AUDIO.on);setSound(AUDIO.on);
   $('bEras').onclick=erasModal;
+  $('bSettings').onclick=settingsModal;
+  /* the top bar's controls scroll sideways; a mouse wheel scrolls them too */
+  {const ts=$('topScroll');ts.addEventListener('wheel',e=>{if(ts.scrollWidth<=ts.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;ts.scrollLeft+=e.deltaY;e.preventDefault();},{passive:false});}
   $('bNew').onclick=newWorldModal;$('bSaves').onclick=()=>{SaveUI.confirm=null;savesModal();};$('bHelp').onclick=helpModal;
   $('modal').addEventListener('click',e=>{if(e.target.id==='modal')hideModal();});
   $('panelBody').addEventListener('click',e=>{
@@ -7573,7 +7764,7 @@ function bindUI(){
     if(!$('modal').hidden){if(e.key==='Escape')hideModal();return;}
     const k=e.key.toLowerCase();
     if(k===' '){e.preventDefault();setSpeed(UI.speed?0:(UI.prevSpeed||1));return;}
-    if(k>='1'&&k<='6'){setSpeed(SPEEDS[+k]);return;}
+    if(k>='1'&&k<='7'){setSpeed(SPEEDS[+k]);return;}
     if(k==='+'||k==='='){setZoom(cam.zi+1);return;}
     if(k==='-'||k==='_'){setZoom(cam.zi-1);return;}
     if(k==='escape'){const was=UI.pick||UI.bTown||UI.tool!=='inspect';selectInspect();if(!was)closePanel();return;}
@@ -7594,7 +7785,9 @@ function keyPan(){
 const SEASON_ICON={Winter:'❄',Spring:'✿',Summer:'☀',Autumn:'❦'};
 function updateStats(){
   const ks=[...G.countries.values()].filter(k=>k.alive),wars=new Set();for(const k of ks)for(const o of k.wars.keys())wars.add(Math.min(k.id,o)+'-'+Math.max(k.id,o));
-  const html=`<span title="${seasonOf(G.tick)}">${SEASON_ICON[seasonOf(G.tick)]}</span> <b>${dayMonth(G.tick)}</b>, Year <b>${G.year}</b> · People <b>${G.humans}</b> · Animals <b>${G.animals}</b> · Countries <b>${ks.length}</b>${wars.size?` · <span style="color:#ff6a5a">Wars ${wars.size}</span>`:''}`;
+  const ko=LANG==='ko',se=seasonOf(G.tick);
+  const html=ko?`<span title="${L(se)}">${SEASON_ICON[se]}</span> <b>${G.year}</b>년 <b>${dayMonth(G.tick)}</b> · 사람 <b>${G.humans}</b> · 동물 <b>${G.animals}</b> · 나라 <b>${ks.length}</b>${wars.size?` · <span style="color:#ff6a5a">전쟁 ${wars.size}</span>`:''}`
+    :`<span title="${se}">${SEASON_ICON[se]}</span> <b>${dayMonth(G.tick)}</b>, Year <b>${G.year}</b> · People <b>${G.humans}</b> · Animals <b>${G.animals}</b> · Countries <b>${ks.length}</b>${wars.size?` · <span style="color:#ff6a5a">Wars ${wars.size}</span>`:''}`;
   if(html!==UI.statsHtml){UI.statsHtml=html;$('stats').innerHTML=html;}
   const n=erasPending(),be=$('bEras');
   if(be&&be.dataset.n!==String(n)){be.dataset.n=n;be.textContent=n?`Eras (${n})`:'Eras';be.classList.toggle('alert',n>0);}
@@ -8662,14 +8855,14 @@ function armyAtPoint(fx,fy){for(let i=ARMY_HITS.length-1;i>=0;i--){const r=ARMY_
 /* an occupation bar under a besieged town's name */
 function drawOccupation(ctx,v,sx,sy,fs){
   const occ=v.occ||0;
-  if(v.occHold&&occ<=0){const f=ctx.font;ctx.font=`${Math.round(13*DPR)}px VT323, monospace`;textOutlined(ctx,`🛡 ${v.occHold} fort${v.occHold>1?'s':''} holding`,sx,sy+Math.round(14*DPR),'#ffe08a');ctx.font=f;return;}
+  if(v.occHold&&occ<=0){const f=ctx.font;ctx.font=`${Math.round(13*DPR)}px VT323, monospace`;textOutlined(ctx,LANG==='ko'?`🛡 요새 ${v.occHold}곳 버티는 중`:`🛡 ${v.occHold} fort${v.occHold>1?'s':''} holding`,sx,sy+Math.round(14*DPR),'#ffe08a');ctx.font=f;return;}
   if(occ<=0)return;
   const k=G.countries.get(v.occBy),bw=Math.round(70*DPR),bh=Math.round(5*DPR),x=Math.round(sx-bw/2),y=Math.round(sy+2*DPR);
   ctx.fillStyle='#000';ctx.fillRect(x-DPR,y-DPR,bw+2*DPR,bh+2*DPR);
   ctx.fillStyle='#3a3a44';ctx.fillRect(x,y,bw,bh);
   ctx.fillStyle=k?k.color:'#e0524a';ctx.fillRect(x,y,Math.round(bw*occ/100),bh);
   const f=ctx.font;ctx.font=`${Math.round(13*DPR)}px VT323, monospace`;
-  textOutlined(ctx,`Occupied ${Math.round(occ)}%${k?' by '+k.name:''}`,sx,y+bh+Math.round(13*DPR),'#ff9a8a');
+  textOutlined(ctx,LANG==='ko'?`점령 ${Math.round(occ)}%${k?' — '+trName(k.name):''}`:`Occupied ${Math.round(occ)}%${k?' by '+k.name:''}`,sx,y+bh+Math.round(13*DPR),'#ff9a8a');
   ctx.font=f;
 }
 /* a little banner over every general */
@@ -8821,6 +9014,672 @@ function royalHeader(u,R){
 }
 
 /* =====================================================================
+   SETTINGS: language and graphics quality
+   Low    — screen-resolution drawing, few particles, no ambient smoke or sparks
+   Medium — sharp drawing on high-density screens, all effects
+   High   — the sharpest drawing plus WebGL shaders: glow on fire and light,
+            drifting cloud shadows, shimmering water, seasonal colour and a soft vignette
+   ===================================================================== */
+const GFX_LEVELS={
+  low:   {dprCap:1,fxCap:160,ambient:false,shader:false},
+  medium:{dprCap:2,fxCap:700,ambient:true,shader:false},
+  high:  {dprCap:3,fxCap:900,ambient:true,shader:true},
+};
+const GFX={level:'medium',...GFX_LEVELS.medium};
+const SETTINGS={lang:'en',gfx:'medium'};
+try{const s=JSON.parse(localStorage.getItem('pixelgenesis_settings')||'{}');
+  if(s.lang==='ko'||s.lang==='en')SETTINGS.lang=s.lang;
+  if(GFX_LEVELS[s.gfx])SETTINGS.gfx=s.gfx;}catch(e){}
+function saveSettings(){try{localStorage.setItem('pixelgenesis_settings',JSON.stringify(SETTINGS));}catch(e){}}
+function setGraphics(level,quiet){
+  if(!GFX_LEVELS[level])level='medium';
+  SETTINGS.gfx=level;Object.assign(GFX,GFX_LEVELS[level],{level});
+  document.body.classList.toggle('gfx-low',level==='low');
+  if(GFX.shader&&!glInit())GFX.shader=false;
+  if(GL.cv)GL.cv.hidden=!GFX.shader;
+  if(typeof LABELS!=='undefined'){LABELS.clear();LABEL_W.clear();}
+  resizeView();
+  if(!quiet)saveSettings();
+}
+function settingsModal(){
+  const lb=(v,t)=>`<button data-set-lang="${v}" class="${SETTINGS.lang===v?'on':''}">${t}</button>`;
+  const gb=(v,t)=>`<button data-set-gfx="${v}" class="${SETTINGS.gfx===v?'on':''}">${t}</button>`;
+  const glNote=GL.ok===false?`<br><span style="color:#ff9a8a">${L('Shaders are not available in this browser, so High looks like Medium.')}</span>`:'';
+  showModal(`<h2>⚙ ${L('SETTINGS')}</h2>
+  <div class="kv"><span>${L('Language')}</span><span class="grp">${lb('en','English')}${lb('ko','한국어')}</span>
+  <span>${L('Graphics')}</span><span class="grp">${gb('low',L('Low'))}${gb('medium',L('Medium'))}${gb('high',L('High'))}</span>
+  <span></span><span class="hint">${L({low:'Low: fastest. Drawn at screen resolution with few particles and no ambient smoke or sparks.',medium:'Medium: sharp drawing on high-density screens with every effect.',high:'High: the sharpest drawing with shaders — glowing fire and light, drifting cloud shadows, shimmering water, seasonal colour and a soft vignette.'}[SETTINGS.gfx])}${glNote}</span>
+  <span>${L('Sound')}</span><span><button data-set-sound class="${AUDIO.on?'on':''}">${AUDIO.on?L('Sound: On'):L('Sound: Off')}</button></span></div>
+  <div class="btns"><button id="setClose">${L('Close')}</button></div>`);
+  $('setClose').onclick=hideModal;
+  $('modalBox').onclick=e=>{
+    const l=e.target.closest('[data-set-lang]'),g=e.target.closest('[data-set-gfx]'),s=e.target.closest('[data-set-sound]');
+    if(l){setLanguage(l.dataset.setLang);settingsModal();}
+    else if(g){setGraphics(g.dataset.setGfx);settingsModal();}
+    else if(s){setSound(!AUDIO.on);settingsModal();}
+  };
+}
+
+/* ---------------- WebGL post-processing (High) ---------------- */
+const GL={cv:null,gl:null,prog:null,tex:null,ok:null,u:{},t0:performance.now()};
+const GL_VS=`attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+const GL_FS=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D T;uniform vec2 R;uniform float tm;uniform vec3 cam;uniform vec3 grade;uniform float br;
+varying vec2 uv;
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),f.x),f.y);}
+void main(){
+  vec3 c=texture2D(T,uv).rgb;
+  vec2 px=1./R;vec3 bl=vec3(0.);
+  for(int i=0;i<12;i++){float a=float(i)*.5235988;vec2 o=vec2(cos(a),sin(a))*px*br;
+    vec3 a1=texture2D(T,uv+o).rgb,a2=texture2D(T,uv+o*2.3).rgb;
+    bl+=a1*max(dot(a1,vec3(.299,.587,.114))-.8,0.)+.6*a2*max(dot(a2,vec3(.299,.587,.114))-.8,0.);}
+  c+=bl*(1./19.2)*1.6;
+  vec2 sp=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);
+  vec2 wp=(cam.xy+sp/cam.z)/16.;
+  float n=ns(wp*.06+vec2(tm*.02,tm*.008))*.65+ns(wp*.15-vec2(tm*.015,0.))*.35;
+  c*=1.-smoothstep(.56,.8,n)*.16;
+  float water=smoothstep(.06,.2,c.b-max(c.r,c.g));
+  c+=water*smoothstep(.74,.96,ns(wp*vec2(1.3,2.6)+vec2(tm*.6,tm*.25)))*.1;
+  float l=dot(c,vec3(.299,.587,.114));
+  c=mix(vec3(l),c,1.08);c=(c-.5)*1.05+.5;c*=grade;
+  vec2 q=uv-.5;c*=1.-dot(q,q)*.45;
+  gl_FragColor=vec4(clamp(c,0.,1.),1.);
+}`;
+function glInit(){
+  if(GL.ok!==null)return GL.ok;
+  GL.ok=false;
+  try{
+    const cv=document.createElement('canvas');cv.id='fxgl';cv.setAttribute('aria-hidden','true');
+    const gl=cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false});
+    if(!gl)return false;
+    const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;};
+    const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,GL_VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,GL_FS));gl.linkProgram(pr);
+    if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+    for(const n of ['T','R','tm','cam','grade','br'])GL.u[n]=gl.getUniformLocation(pr,n);
+    gl.uniform1i(GL.u.T,0);
+    cv.addEventListener('webglcontextlost',e=>{e.preventDefault();GL.ok=false;GFX.shader=false;cv.hidden=true;});
+    view.insertAdjacentElement('afterend',cv);
+    Object.assign(GL,{cv,gl,prog:pr,tex});GL.ok=true;
+  }catch(e){console.warn('Shaders unavailable:',e&&e.message);GL.ok=false;}
+  return GL.ok;
+}
+const SEASON_GRADE={Winter:[.95,.99,1.07],Spring:[1,1.03,.98],Summer:[1.05,1.02,.95],Autumn:[1.07,.98,.9]};
+function glRender(){
+  if(!GFX.shader||!GL.ok)return;
+  const gl=GL.gl,cv=GL.cv;
+  if(cv.width!==view.width||cv.height!==view.height){cv.width=view.width;cv.height=view.height;gl.viewport(0,0,cv.width,cv.height);}
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,view);
+  gl.uniform2f(GL.u.R,cv.width,cv.height);
+  gl.uniform1f(GL.u.tm,((performance.now()-GL.t0)/1000)%1000);
+  gl.uniform3f(GL.u.cam,cam.x,cam.y,cam.z);
+  const g=SEASON_GRADE[seasonOf(G.tick)]||[1,1,1];gl.uniform3f(GL.u.grade,g[0],g[1],g[2]);
+  gl.uniform1f(GL.u.br,Math.max(1.5,2*DPR));
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+/* =====================================================================
+   LANGUAGE: English (default) and Korean
+   The game is written in English. In Korean mode every piece of text the
+   page shows is translated as it appears: exact phrases from a dictionary,
+   sentences (chronicle, toasts) by patterns that keep the names in them,
+   and remaining game words by a glossary. Names of people and places stay
+   as they are. Settings → Language switches it.
+   ===================================================================== */
+let LANG='en';
+/* Korean particles: pick the form that fits whether the word ends in a consonant */
+function hasBatchim(w){
+  const s=String(w).replace(/[\s)\]」』"'!.,·]+$/,'');const ch=s.slice(-1);if(!ch)return false;const c=ch.charCodeAt(0);
+  if(c>=0xAC00&&c<=0xD7A3)return (c-0xAC00)%28!==0;
+  if(/[0-9]/.test(ch))return '013678'.includes(ch);
+  return /(ng|[lmnkpt])$/i.test(s);
+}
+const J=(w,a,b)=>hasBatchim(w)?a:b;
+const iga=w=>w+J(w,'이','가'),eulreul=w=>w+J(w,'을','를'),eunneun=w=>w+J(w,'은','는'),gwawa=w=>w+J(w,'과','와'),euro=w=>w+(hasBatchim(w)&&!/[ㄹ르]$|l$/i.test(w)?'으로':'로');
+
+const KO_GOV={Kingdom:'왕국',Empire:'제국',Chiefdom:'족장국',Republic:'공화국',Sultanate:'술탄국',Duchy:'공국',Realm:'영지',Confederacy:'연합',Dominion:'자치령',Shogunate:'막부'};
+const KO_TITLE={King:'국왕',Queen:'여왕',Emperor:'황제',Empress:'여제',Chief:'족장',Chieftess:'여족장',President:'대통령',Sultan:'술탄',Sultana:'술타나',Duke:'공작',Duchess:'여공작',Lord:'영주',Lady:'여영주',Overlord:'대군주',Overlady:'여대군주',Shogun:'쇼군',General:'장군',Prince:'왕자',Princess:'공주',Mayor:'시장'};
+const KO_ROMAN={I:1,V:5,X:10,L:50,C:100,D:500,M:1000};
+function unRoman(r){let n=0;for(let i=0;i<r.length;i++){const a=KO_ROMAN[r[i]],b=KO_ROMAN[r[i+1]]||0;n+=a<b?-a:a;}return n;}
+const KO_ORD=s=>{const m=/^(\d+)(st|nd|rd|th)$/.exec(s);return m?'제'+m[1]:null;};
+const GOV_RX=new RegExp('^(?:the |The )?('+Object.keys(KO_GOV).join('|')+') of ([^·,()\\d]+)$'),GOV_RX2=new RegExp('^(?:the |The )?(.+) ('+Object.keys(KO_GOV).join('|')+')$');
+const TITLE_RX=new RegExp('^('+Object.keys(KO_TITLE).join('|')+') ([^,·()\\s]+(?: [^,·()\\s]+){0,4}?)(?: ([IVXLCDM]+))?$');
+/* names of countries, rulers, forts and armies */
+function trName(s){
+  if(LANG!=='ko'||!s)return s;
+  let m;s=String(s);
+  if(KO[s])return KO[s];
+  if((m=GOV_RX.exec(s)))return m[2]+' '+KO_GOV[m[1]];
+  if((m=GOV_RX2.exec(s))&&!/ /.test(m[1].replace(/^the /i,'')))return m[1].replace(/^the /i,'')+' '+KO_GOV[m[2]];
+  if((m=TITLE_RX.exec(s)))return m[2]+(m[3]?' '+unRoman(m[3])+'세':'')+' '+KO_TITLE[m[1]];
+  if((m=/^The people of (.+)$/i.exec(s)))return m[1]+' 사람들';
+  if((m=/^(\d+(?:st|nd|rd|th)) (Army|Legion|Host|Division|Regiment|Corps|Guard|Warband|Company|Brigade)$/.exec(s)))return KO_ORD(m[1])+(KO_ARMYW[m[2]]||m[2]);
+  if((m=/^(Way|Faith|Light|Path|Children) of ([^,·()]+)$/.exec(s)))return {Way:m[2]+'의 도',Faith:m[2]+' 신앙',Light:m[2]+'의 빛',Path:m[2]+'의 길',Children:m[2]+'의 자손'}[m[1]];
+  if((m=/^Statue of (.+)$/.exec(s)))return trName(m[1])+'의 동상';
+  if((m=/^the (.+)$/.exec(s)))return trName(m[1]);
+  if((m=/^(.+)ism$/.exec(s))&&KO[s])return KO[s];
+  return s;
+}
+const KO_ARMYW={Army:'군',Legion:'군단',Host:'대군',Division:'사단',Regiment:'연대',Corps:'군단',Guard:'근위대',Warband:'전투단',Company:'중대',Brigade:'여단'};
+const NM=s=>s===undefined||s===null?'':trName(String(s).trim());
+
+/* ---------------- exact phrases ---------------- */
+const KO={
+/* top bar & general */
+'PIXEL GENESIS':'픽셀 제네시스','Pixel Genesis':'픽셀 제네시스','World':'세계','Eras':'시대','Laws':'법','Sound: On':'소리: 켬','Sound: Off':'소리: 끔','Names':'이름','Saves':'저장','New World':'새 세계','⚙ Settings':'⚙ 설정','Settings':'설정','?':'?',
+'Pause':'일시정지','❚❚ Pause':'❚❚ 일시정지','▶ Play':'▶ 재생','Play':'재생','PAUSED — press Space or ▶ Play':'일시정지됨 — Space 또는 ▶ 재생','Pause / resume (Space)':'일시정지 / 재개 (Space)',
+'Countries, cultures, history and stats':'나라, 문화, 역사와 통계','Cultures waiting for your approval to enter a new era':'새 시대로 들어가려고 당신의 승인을 기다리는 문화','World laws: allow or forbid wars, truces, alliances, independence and revolts':'세계 법: 전쟁, 휴전, 동맹, 독립, 반란을 허용하거나 금지','Turn sound effects on or off':'효과음 켜기/끄기','Toggle place names':'지명 표시 켜기/끄기','Save, load, export or import worlds':'세계 저장, 불러오기, 내보내기, 가져오기','Create a new world':'새 세계 만들기','How to play':'플레이 방법','Language and graphics quality':'언어와 그래픽 품질','Minimap — click to jump':'미니맵 — 클릭해서 이동','World map':'세계 지도','Close':'닫기','Close panel':'패널 닫기','Add to favorites':'즐겨찾기에 추가','Remove from favorites':'즐겨찾기에서 제거','Follow with camera':'카메라로 따라가기','Follow':'따라가기','Unfollow':'따라가기 해제','Brush':'붓','Simulation speed':'시뮬레이션 속도',
+'SETTINGS':'설정','Language':'언어','Graphics':'그래픽','Low':'낮음','Medium':'중간','High':'높음','Sound':'소리',
+'Low: fastest. Drawn at screen resolution with few particles and no ambient smoke or sparks.':'낮음: 가장 빠릅니다. 화면 해상도로 그리고 입자가 적으며 주변 연기와 불꽃이 없습니다.',
+'Medium: sharp drawing on high-density screens with every effect.':'중간: 고해상도 화면에서 선명하게 그리고 모든 효과를 보여 줍니다.',
+'High: the sharpest drawing with shaders — glowing fire and light, drifting cloud shadows, shimmering water, seasonal colour and a soft vignette.':'높음: 셰이더로 가장 선명하게 그립니다 — 빛나는 불과 빛, 흘러가는 구름 그림자, 반짝이는 물, 계절 색감, 부드러운 비네트.',
+'Shaders are not available in this browser, so High looks like Medium.':'이 브라우저에서는 셰이더를 쓸 수 없어 높음이 중간처럼 보입니다.',
+/* categories & tools */
+'Terrain':'지형','Life':'생명','Powers':'권능','Nations':'국가','Map':'지도',
+'Raise':'올리기','Lower':'내리기','Ocean':'대양','Water':'물','Sand':'모래','Grass':'풀','Forest':'숲','Hills':'언덕','Mountain':'산','Snow':'눈','Cut Trees':'벌목','Stone':'돌','Iron':'철','Gold':'금','Silver':'은','Wood':'나무','Food':'식량','Ore':'광석','Hide':'가죽',
+'Sheep':'양','Cow':'소','Deer':'사슴','Rabbit':'토끼','Chicken':'닭','Wolf':'늑대','Bear':'곰','Human':'인간','Humans':'인간',
+'Inspect':'살펴보기','Reproduce':'번식','Lightning':'번개','Meteor':'운석','Bless':'축복','Rain':'비','Fire':'불','Plague':'역병',
+'Declare War':'선전포고','Make Peace':'평화 조약','Alliance':'동맹','Tributary':'조공국','Free':'해방','Annex':'병합','Cede Town':'도시 할양','Independence':'독립','Revolt':'반란','Found Nation':'건국','Warship':'전함','Battleship':'철갑 전함','Found Religion':'종교 창시','Capital':'수도',
+'Countries':'나라','Settlements':'정착지','Heritage':'민족','Cultures':'문화','Religions':'종교','Happiness':'행복','Plain':'없음','Draw Border':'국경 그리기','Erase Border':'국경 지우기','Family Tree':'가계도','Favorites':'즐겨찾기',
+'Click anyone or any village to inspect it. Drag to pan.':'아무 사람이나 마을을 클릭해 살펴보세요. 드래그로 지도를 움직입니다.','Hold to raise land':'누르고 있으면 땅이 솟아오릅니다','Hold to lower land':'누르고 있으면 땅이 낮아집니다','Plant trees':'나무 심기','Remove trees':'나무 베기','Strike the land':'땅에 번개를 내리칩니다','Blast a crater':'운석으로 구덩이를 만듭니다','Heal, feed and bless creatures':'생명을 치유하고 먹이고 축복합니다','Married women under the brush conceive a child with their spouse':'붓 아래의 기혼 여성이 배우자와의 아이를 가집니다','Regrow grass and forests':'풀과 숲을 다시 자라게 합니다','Place stone deposits for quarries':'채석장을 위한 돌 매장지를 놓습니다','Place iron deposits for mines':'광산을 위한 철 매장지를 놓습니다','Place gold deposits for mines':'광산을 위한 금 매장지를 놓습니다','Place silver deposits for mines':'광산을 위한 은 매장지를 놓습니다','Burn trees and buildings':'나무와 건물을 태웁니다','Sicken creatures':'생명을 병들게 합니다','Click or drag on the map':'지도를 클릭하거나 드래그하세요',
+'Colour the map by country':'나라별로 지도를 칠합니다',"Colour each settlement's land":'정착지마다 땅을 칠합니다','Colour the map by the largest people in each settlement':'정착지마다 가장 많은 민족으로 지도를 칠합니다','Colour the map by culture':'문화별로 지도를 칠합니다','Colour each settlement by its main religion':'정착지마다 주요 종교로 칠합니다','Colour each settlement by how happy its people are':'정착지마다 주민의 행복도로 칠합니다','Hide borders':'국경 숨기기',
+'Click the country that declares war':'선전포고할 나라를 클릭하세요','Click the country it attacks':'공격받을 나라를 클릭하세요','Click a country at war':'전쟁 중인 나라를 클릭하세요','Click its enemy to sign a truce':'휴전할 적국을 클릭하세요','Click the first country':'첫 번째 나라를 클릭하세요','Click the country it allies with':'동맹을 맺을 나라를 클릭하세요','Click the overlord':'종주국을 클릭하세요','Click the country that becomes its tributary':'조공국이 될 나라를 클릭하세요','Click a tributary country to set it free':'해방할 조공국을 클릭하세요','Click the country that annexes':'병합하는 나라를 클릭하세요','Click the country it swallows':'병합될 나라를 클릭하세요','Click the town to hand over':'넘겨줄 도시를 클릭하세요','Click the country that receives it':'받을 나라를 클릭하세요','Click a town to make it an independent country':'독립국으로 만들 도시를 클릭하세요','Click a town to start an uprising':'봉기를 일으킬 도시를 클릭하세요','Click a tribe to turn it into a country':'나라로 만들 부족을 클릭하세요','Click a coastal town to launch a ship from it':'배를 띄울 해안 도시를 클릭하세요','Click a town where a new religion will be born':'새 종교가 태어날 도시를 클릭하세요',"Click a town to make it its country's capital":'나라의 수도로 삼을 도시를 클릭하세요',
+'Click a town to choose it, then paint land into its border':'도시를 클릭해 고른 뒤, 땅을 칠해 국경에 넣으세요','Click a town to choose it, then paint over its land to remove it from its border':'도시를 클릭해 고른 뒤, 땅을 칠해 국경에서 빼세요','Click a person to see their family tree and find their relatives on the map':'사람을 클릭하면 가계도와 지도 위의 친척을 보여 줍니다','Open your list of favorite people, animals and ships':'즐겨찾는 사람, 동물, 배 목록을 엽니다','Click on a town or its land to choose it.':'도시나 그 땅을 클릭해 고르세요.','Click on a town or its land.':'도시나 그 땅을 클릭하세요.','Click on a person to see their family.':'사람을 클릭하면 가족을 보여 줍니다.','Click anyone to view their own family tree.':'누구든 클릭하면 그 사람의 가계도를 봅니다.',
+'Inspect - click anyone, any town or any ship. Drag to move the map.':'살펴보기 - 사람, 도시, 배를 클릭하세요. 드래그로 지도를 움직입니다.','click anyone, any town or any ship. Drag to move the map.':'사람, 도시, 배를 클릭하세요. 드래그로 지도를 움직입니다.',
+'Pick two different countries.':'서로 다른 두 나라를 고르세요.','A country cannot fight itself.':'나라는 자기 자신과 싸울 수 없습니다.','They are already allies.':'이미 동맹입니다.','Make peace before they can ally.':'동맹하려면 먼저 평화를 맺어야 합니다.','The first choice no longer exists — start again.':'첫 번째 선택이 더 이상 없습니다 — 다시 시작하세요.','No married woman here can have a child right now.':'여기에는 지금 아이를 가질 수 있는 기혼 여성이 없습니다.',
+/* legend */
+'Independent tribes':'독립 부족','Independent tribe':'독립 부족','Unclaimed':'무주지','No religion':'종교 없음','Joyful':'매우 행복','Happy':'행복','Content':'만족','Unhappy':'불행','Miserable':'비참','Restless':'불안',
+/* panel tabs */
+'Info':'정보','Family':'가족','Friends':'친구','Overview':'개요','Diplomacy':'외교','Armies':'군대','Wars':'전쟁','Economy':'경제','Stats':'통계','History':'역사','Chronicle':'연대기','Rankings':'순위','Faiths':'신앙','Techs':'기술','Tech':'기술','People':'사람들','Books':'책','Residents':'주민','Market':'시장','Members':'구성원',
+/* person panel */
+'Age':'나이','Sex':'성별','Male':'남성','Female':'여성','Job':'직업','Doing':'하는 일','Health':'체력','Hunger':'배고픔','Mood':'기분','Village':'마을','Town':'도시','Country':'나라','Culture':'문화','Religion':'종교','Faith':'신앙','Spouse':'배우자','Father':'아버지','Mother':'어머니','Parents':'부모','Children':'자녀','Siblings':'형제자매','Grandparents':'조부모','Grandchildren':'손주','Kills':'처치','Weapon':'무기','Armor':'갑옷','Helmet':'투구','Wealth':'재산','Private wealth':'개인 재산','Traits':'특성','Born':'출생','Died':'사망','Cause':'원인','Status':'상태','Reign':'재위','Title':'칭호','Home':'집','Heir':'후계자','Diet':'식성','Species':'종','Herbivore':'초식','Carnivore':'육식','Pregnant':'임신','Expecting young':'새끼를 가짐','Immune to plague':'역병 면역','Sick':'병듦','Single':'미혼','Widowed':'사별','Married':'기혼',
+'Family tree':'가계도','👑 Make ruler':'👑 통치자로 세우기','Make ruler':'통치자로 세우기','Divine Right':'신권','Baby':'아기','Child':'어린이','Young':'청년','Adult':'성인','Elder':'노인','Deceased':'사망','Alive':'생존',
+'RELATIONSHIPS':'관계','RECENT FEELINGS':'최근 감정','LIVING OFFSPRING':'살아 있는 자손','No close relationships yet.':'아직 가까운 관계가 없습니다.','Best friend':'절친','Friend':'친구','Acquaintance':'지인','Rival':'경쟁자','Created by the gods — no known parents':'신들이 만든 존재 — 알려진 부모 없음','Member of the royal family':'왕족','The reigning monarch':'재위 중인 군주','Royal consort':'왕실 배우자','Prince or princess of the blood':'혈통의 왕자 또는 공주','A former monarch of the house':'가문의 옛 군주',
+/* jobs */
+'Villager':'주민','Gatherer':'채집꾼','Gatherers':'채집꾼','Woodcutter':'나무꾼','Woodcutters':'나무꾼','Quarryman':'채석공','Quarrymen':'채석공','Miner':'광부','Miners':'광부','Builder':'건축가','Builders':'건축가','Smith':'대장장이','Smiths':'대장장이','Soldier':'병사','Soldiers':'병사','Merchant':'상인','Merchants':'상인','Writer':'작가','Writers':'작가','Clergy':'성직자','Priest':'사제','Priestess':'여사제','Monk':'승려','Imam':'이맘','Rabbi':'랍비','Pandit':'판디트','Prospectors':'탐광꾼','Prospector':'탐광꾼','Idle':'쉬는 중','Wanderer':'방랑자','Settler':'정착민','Leader':'지도자','Chief':'족장','Mayor':'시장','General':'장군','Hunter':'사냥꾼','Farmer':'농부','Fisher':'어부','Scholar':'학자',
+/* doing */
+'Wandering':'떠돌아다니는 중','Resting at home':'집에서 쉬는 중','Taking a break':'잠시 쉬는 중','Thinking':'생각하는 중','Chopping wood':'나무를 베는 중','Quarrying stone':'돌을 캐는 중','Mining ore':'광석을 캐는 중','Gathering berries':'열매를 따는 중','Foraging for a meal':'먹을 것을 찾는 중','Tending the fields':'밭을 돌보는 중','Fishing':'낚시하는 중','Hunting':'사냥하는 중','Going home to eat':'밥 먹으러 집에 가는 중','Heading home':'집으로 가는 중','Heading home to rest':'쉬러 집에 가는 중','Returning home':'집으로 돌아가는 중','Praying':'기도하는 중','Praying at the temple':'신전에서 기도하는 중','Preaching at the temple':'신전에서 설교하는 중','Going to the temple to pray':'기도하러 신전에 가는 중','Going to the temple to preach':'설교하러 신전에 가는 중','Prospecting for gold':'금을 찾는 중','Working the stone quarry':'채석장에서 일하는 중','Forging equipment':'장비를 벼리는 중','Collecting equipment':'장비를 받는 중','Serving in the army':'군 복무 중','Migrating to found a new settlement':'새 정착지를 세우러 이주하는 중','Waiting for a mate':'짝을 기다리는 중','Grazing':'풀을 뜯는 중','Roaming':'돌아다니는 중','Courtship dance':'구애의 춤','Writing':'글을 쓰는 중','Drilling':'훈련 중','Sailing to battle':'전투하러 항해 중','Returning to port':'항구로 돌아가는 중','In port':'항구에 정박','Bombarding the shore':'해안을 포격하는 중','On the move':'이동 중','At ease':'휴식','Busy':'바쁨',
+/* village panel */
+'Population':'인구','Population cap':'인구 한도','Level':'규모','Founded':'건립','Founder':'창시자','Land':'영토','Unrest':'불안','Forts':'요새','Damage':'피해','Army':'군대','Under siege!':'포위됨!','Occupied':'점령률','STOCKPILE':'비축','BUILDINGS':'건물','WORKFORCE':'노동력','RESIDENTS':'주민','MARKET':'시장','RESOURCES IN STORE':'저장된 자원','RECENT PURCHASES':'최근 구매','RICHEST CITIZENS':'가장 부유한 시민','Holding off the enemy — no part of the town can be taken while a fort stands':'적을 막는 중 — 요새가 서 있는 한 도시의 어느 곳도 점령할 수 없습니다','Camp':'야영지','City':'도시','Tribe':'부족',
+'Campfire':'모닥불','Tent':'천막','Hut':'오두막','House':'집','Farm':'농장','Dock':'부두','Granary':'곡물 창고','Smithy':'대장간','Library':'도서관','Temple':'신전','Barracks':'병영','Tower':'탑','Fort':'요새','Castle':'성','Aqueduct':'수도교','University':'대학','Factory':'공장','Mine':'광산','Bank':'은행','Hospital':'병원','Spaceport':'우주 기지','Townhouse':'연립 주택','Apartment Block':'아파트','Skyscraper':'고층 빌딩','Manor':'저택','Palace':'궁전','Plantation':'농원','Statue':'동상','Rubble':'잔해','Stone quarry':'채석장','Iron mine':'철 광산','Gold mine':'금 광산','Silver mine':'은 광산','Palisade Fort':'목책 요새','Stone Fort':'석조 요새','Star Fort':'성형 요새','Statue of the Founders':'건국자들의 동상',
+/* country panel */
+'Ruler':'통치자','Government':'정부','Tax rate':'세율','War policy':'전쟁 정책','War policy:':'전쟁 정책:','Treasury':'국고','Currency':'화폐','Exchange rate':'환율','State religion':'국교','Towns':'도시','Allies':'동맹국','Enemies':'적국','At war':'전쟁 중','AT WAR':'전쟁 중','ALLIED':'동맹','TRIBUTARY':'조공국','OUR TRIBUTARY':'우리 조공국','OVERLORD':'종주국','Overlord':'종주국','Tributaries':'조공국','Relations':'관계','Choose ruler':'통치자 고르기','Choose a country…':'나라를 고르세요…','No one to choose':'고를 사람이 없음','Let them decide':'스스로 정하게 둠','Peaceful':'평화적','Aggressive':'공격적','Balanced':'균형','Defensive':'방어적','Peaceful — never start wars':'평화적 — 절대 전쟁을 시작하지 않음','Aggressive — eager for war':'공격적 — 전쟁을 갈망함','Flags':'깃발','Flag background':'깃발 바탕','Flag symbol':'깃발 상징','First colour':'첫째 색','Second colour':'둘째 색','Third colour':'셋째 색','Symbol colour':'상징 색','Country colour on the map':'지도 위 나라 색',"Use the flag's first colour on the map":'깃발의 첫째 색을 지도에 사용','Random flag':'무작위 깃발','Rename':'이름 바꾸기','Name':'이름','Past names':'예전 이름','Rulers':'통치자들','ROYAL CLAN':'왕족','♛ ROYAL CLAN':'♛ 왕족','♛ Gold frames mark the royal family ♛':'♛ 금테는 왕족을 나타냅니다 ♛','CEDE TOWN':'도시 할양','Cede':'할양','Choose a country to cede the town to.':'도시를 넘겨줄 나라를 고르세요.','COMPARE COUNTRIES':'나라 비교','LAND & POWER':'영토와 국력','CURRENCY':'화폐','EXCHANGE':'환전','TRADE PARTNERS':'무역 상대','Imports':'수입','Exports':'수출','World trade':'세계 무역','World economy':'세계 경제','LARGEST ECONOMIES':'가장 큰 경제','Records start the year a country is founded — check back in a couple of years.':'기록은 나라가 세워진 해부터 시작됩니다 — 몇 년 뒤에 다시 보세요.','No records were kept for this country.':'이 나라에 대한 기록이 없습니다.','This country has never been to war.':'이 나라는 전쟁을 한 적이 없습니다.','No other countries exist yet.':'아직 다른 나라가 없습니다.',
+'Solid':'단색','Two bands':'두 줄','Three bands':'세 줄','Two pales':'두 세로줄','Three pales':'세 세로줄','Centre band':'가운데 띠','Cross':'십자','Nordic cross':'북유럽 십자','Saltire':'X자','Diagonal':'대각선','Quartered':'사분할','Canton':'칸톤','Chevron':'셰브론','Border':'테두리','None':'없음','Star':'별','Five stars':'다섯 별','Sun':'태양','Crescent':'초승달','Crescent and star':'초승달과 별','Crown':'왕관','Eagle':'독수리','Sword':'검','Crossed swords':'교차한 검','Tree':'나무','Flower':'꽃','Anchor':'닻','Hammer':'망치','Wheel':'바퀴','Disc':'원','Diamond':'마름모',
+/* government types */
+'Kingdom':'왕국','Empire':'제국','Chiefdom':'족장국','Republic':'공화국','Sultanate':'술탄국','Duchy':'공국','Realm':'영지','Confederacy':'연합','Dominion':'자치령','Shogunate':'막부',
+'King':'국왕','Queen':'여왕','Emperor':'황제','Empress':'여제','Chieftess':'여족장','President':'대통령','Sultan':'술탄','Sultana':'술타나','Duke':'공작','Duchess':'여공작','Lord':'영주','Lady':'여영주','Shogun':'쇼군','Prince':'왕자','Princess':'공주',
+'Chosen by the gods':'신들이 선택함','chosen by the gods':'신들이 선택함','Reform & crown':'개혁과 즉위',
+/* armies */
+'Division':'사단','Formation':'대형','Stance':'태세','Attack move':'공격 기동','ORDERS':'명령','Warband':'전투단','Column':'종대','Line':'횡대','Wedge':'쐐기진','Square':'방진','Skirmish Line':'산개선','Encirclement':'포위진','Charge':'돌격','Hold the line':'전열 유지','Volley fire':'일제 사격','Flanking attack':'측면 공격','Encircle the town':'도시 포위','a loose crowd around its leader':'지도자 주위의 느슨한 무리','marching order, three abreast':'세 줄로 나란히 행군','a wide front, two or three ranks deep':'두세 줄 깊이의 넓은 전선','a spearhead to break the enemy line':'적 전열을 뚫는 창끝','a block facing every way, hard to break':'사방을 향한 단단한 방진','spread out to dodge arrows and bullets':'화살과 총알을 피하려 흩어짐','a ring closing around the enemy town':'적 도시를 둘러싸며 좁혀드는 고리','Without Warfare the soldiers fight as a warband with no general.':'전쟁술이 없으면 병사들은 장군 없이 전투단으로 싸웁니다.','Military Tactics would let the general form squares and skirmish lines and order flanking attacks.':'군사 전술을 익히면 장군이 방진과 산개선을 짜고 측면 공격을 명령할 수 있습니다.','This division has been disbanded — its soldiers went home, fell, or their town changed hands.':'이 사단은 해산되었습니다 — 병사들이 집에 갔거나, 전사했거나, 도시의 주인이 바뀌었습니다.','Disbanded':'해산됨','Casualties':'사상자','Victor':'승자','Result':'결과','Ended':'종료','Wars ever':'지금까지의 전쟁','Wars being fought':'진행 중인 전쟁','At war now':'지금 전쟁 중','No war has been fought yet.':'아직 전쟁이 없었습니다.','Truce — neither side prevailed':'휴전 — 어느 쪽도 이기지 못함','None — no clear winner':'없음 — 뚜렷한 승자 없음','Towns taken':'점령한 도시','People killed':'죽은 사람','Ships sunk':'격침한 배','Evenly matched':'호각','Began before records were kept':'기록 이전에 시작됨','Hull':'선체','Home port':'모항','Launched':'진수','This ship has been sunk or scuttled.':'이 배는 격침되었거나 자침되었습니다.',
+/* world panel */
+'THE WORLD OVER TIME':'시간에 따른 세계','OVER TIME':'시간에 따른 변화','Births':'출생','Deaths':'사망','Technologies known':'아는 기술','Technologies':'기술','Technology':'기술','Research':'연구','Researching now':'지금 연구 중','Available to research':'연구 가능','Discovered':'발견함','Locked':'잠김','Requires':'필요','Leads to':'다음 기술','Effects':'효과','Cost':'비용','Tap a technology to see what it does.':'기술을 누르면 효과를 볼 수 있습니다.','Collecting data — check back in a few years':'자료 수집 중 — 몇 년 뒤에 다시 보세요','No data this year':'올해 자료 없음','Nothing to rank yet.':'아직 순위를 매길 것이 없습니다.','Nothing matches.':'일치하는 것이 없습니다.','The chronicle is still empty — history is about to begin.':'연대기가 아직 비어 있습니다 — 역사가 곧 시작됩니다.','All':'전체','Military':'군사','Disasters':'재해','Newest first':'최신순','Oldest first':'오래된순','Newest':'최신','Oldest':'오래된','Deadliest':'가장 치명적','Most read':'가장 많이 읽힌','No countries yet.':'아직 나라가 없습니다.','No countries yet. Tribes found countries once they discover Leadership and grow to 10 people.':'아직 나라가 없습니다. 부족은 지도력을 발견하고 10명으로 늘어나면 나라를 세웁니다.','No cultures yet. Spawn some humans — they will gather and found one.':'아직 문화가 없습니다. 사람을 몇 명 만들어 보세요 — 모여서 문화를 세울 것입니다.','No country has minted money yet. A country mints its own currency once its culture discovers Currency.':'아직 화폐를 발행한 나라가 없습니다. 나라의 문화가 화폐를 발견하면 자국 화폐를 발행합니다.','Rulers':'통치자들','Population':'인구','Settlement':'정착지','Believers':'신자','Deity':'신','Scripture':'경전','Prophet':'예언자','Books written':'쓴 책','Books read':'읽은 책','Readers':'독자','Wrote':'씀','LIBRARY':'도서관','SACRED WRITINGS':'경전','BEING WRITTEN NOW':'지금 집필 중','Not yet written':'아직 쓰이지 않음','SAMPLE NAMES':'이름 예시','Bonuses':'보너스','SPECIES':'종',
+'No religion yet. Cultures that learn Mysticism may found one — or use the Found Religion tool in Nations.':'아직 종교가 없습니다. 신비주의를 배운 문화가 종교를 세울 수 있습니다 — 또는 국가 도구의 종교 창시를 쓰세요.',
+'No favorites yet. Open anyone\'s panel — a person, an animal or a ship — and press ☆ in its title bar.':'아직 즐겨찾기가 없습니다. 사람, 동물, 배의 패널을 열고 제목 줄의 ☆를 누르세요.',
+/* modals */
+'NEW WORLD':'새 세계','Landmass':'대륙','Continents':'대륙들','Islands':'섬들','Pangaea':'판게아','Flat land':'평지','Empty ocean':'빈 바다','Size':'크기','Wildlife':'야생 동물','Spawn animals':'동물 만들기','Spawn wandering humans':'떠도는 사람 만들기','Seed':'시드','random':'무작위','Create world':'세계 만들기','Cancel':'취소',
+'NEW ERAS':'새 시대','A culture pauses its research when it has learned everything its current era offers. Approve to let it move on.':'문화는 지금 시대의 모든 것을 배우면 연구를 멈춥니다. 승인하면 다음 시대로 나아갑니다.','No culture is waiting right now.':'지금 기다리는 문화가 없습니다.','Approve':'승인','Approve all':'모두 승인','Approve new eras automatically':'새 시대를 자동으로 승인',
+'WORLD LAWS':'세계 법','Laws govern what countries and towns do on their own. Your Nations tools still work as divine overrides.':'법은 나라와 도시가 스스로 하는 일을 정합니다. 국가 도구는 여전히 신의 개입으로 작동합니다.','Allowed — click to forbid':'허용 — 클릭하면 금지','Forbidden — click to allow':'금지 — 클릭하면 허용','Countries may declare war on each other.':'나라끼리 전쟁을 선포할 수 있습니다.','Countries at war may agree to a truce. Without it, wars end only by conquest.':'전쟁 중인 나라는 휴전할 수 있습니다. 허용하지 않으면 전쟁은 정복으로만 끝납니다.','Friendly countries may form alliances.':'사이좋은 나라는 동맹을 맺을 수 있습니다.','Distant towns may break away peacefully.':'먼 도시는 평화롭게 떨어져 나갈 수 있습니다.','Miserable towns may rise up or riot, and tributaries may rebel.':'비참한 도시는 봉기하거나 폭동을 일으키고, 조공국은 반란할 수 있습니다.','Cultures enter new eras without waiting for your approval.':'문화가 당신의 승인 없이 새 시대로 들어갑니다.','Natural rain storms and droughts come and go.':'자연의 폭우와 가뭄이 오고 갑니다.','Automatic eras':'자동 시대','Weather':'날씨','Wars':'전쟁','Truces':'휴전','Alliances':'동맹','Revolts':'반란',
+'WORLD SAVES':'세계 저장','Save':'저장','Load':'불러오기','Delete this save':'이 저장 삭제','Export file':'파일로 내보내기','Import file':'파일 가져오기','Autosave':'자동 저장','Empty':'비어 있음','That slot is empty.':'그 칸은 비어 있습니다.','Load? Unsaved progress is lost.':'불러올까요? 저장하지 않은 진행은 사라집니다.','Loading slots…':'저장 칸을 불러오는 중…','Current world:':'현재 세계:','Yes':'예','No':'아니요','Something went wrong.':'문제가 생겼습니다.','The save is damaged.':'저장 파일이 손상되었습니다.','That file is not a Pixel Genesis world.':'그 파일은 픽셀 제네시스 세계가 아닙니다.','This world was saved by a newer version of the game.':'이 세계는 더 새 버전의 게임으로 저장되었습니다.','This browser cannot open compressed saves.':'이 브라우저는 압축된 저장을 열 수 없습니다.','Downloads are not available here.':'여기서는 내려받기를 쓸 수 없습니다.','Another download is waiting for you — try again in a moment.':'다른 내려받기가 기다리고 있습니다 — 잠시 후 다시 시도하세요.','Browser storage is full or blocked here. Use "Export file" instead.':'브라우저 저장소가 가득 찼거나 막혀 있습니다. 대신 "파일로 내보내기"를 쓰세요.','Autosave failed':'자동 저장 실패','Save skipped':'저장 건너뜀','Storage error':'저장소 오류',
+'HOW LIFE WORKS':'생명은 이렇게 움직입니다','CONTROLS':'조작','Let there be life':'생명이 있으라',
+'Pan':'지도 이동','Zoom':'확대/축소','Speed':'속도',
+/* traits */
+'brave':'용감함','anxious':'불안함','kind':'친절함','curious':'호기심','lazy':'게으름','hardworking':'부지런함','strong':'강인함','wise':'현명함','charming':'매력적','grumpy':'투덜거림','cheerful':'명랑함','ambitious':'야심','loyal':'충성','rebellious':'반항적','greedy':'탐욕','generous':'관대함','sociable':'사교적','shy':'수줍음','devout':'독실함','frugal':'검소함','gluttonous':'대식가','patient':'인내심','hotheaded':'다혈질','romantic':'낭만적','proud':'자부심','humble':'겸손함','optimistic':'낙관적','pessimistic':'비관적','content':'만족함','divine':'신권',
+'shrugs off war':'전쟁을 대수롭지 않게 여김','war and danger weigh heavily':'전쟁과 위험을 무겁게 느낌','feels family joys and losses deeply':'가족의 기쁨과 슬픔을 깊이 느낌','loves new discoveries':'새로운 발견을 좋아함','dislikes work, enjoys rest':'일을 싫어하고 휴식을 즐김','happy when working':'일할 때 행복함','a good fighter':'뛰어난 전사','a respected elder':'존경받는 어른','makes friends easily':'쉽게 친구를 사귐','rarely satisfied':'좀처럼 만족하지 않음','naturally happy':'타고나길 행복함','craves wealth and power':'부와 권력을 갈망함','satisfied with little':'적은 것에 만족함','stays faithful to the ruler':'통치자에게 충실함','quick to rise up':'쉽게 들고일어남','loves money, hates taxes':'돈을 좋아하고 세금을 싫어함','cares little for money':'돈에 관심이 적음','loves company':'함께 있기를 좋아함','prefers to be alone':'혼자 있기를 좋아함','finds joy in temples':'신전에서 기쁨을 찾음','minds taxes and spending':'세금과 지출을 신경 씀','loves a good meal':'맛있는 식사를 좋아함','bad news hurts less':'나쁜 소식에 덜 상처받음','bad news hurts more':'나쁜 소식에 더 상처받음','love and marriage matter most':'사랑과 결혼이 가장 중요함',"cares about the nation's glory":'나라의 영광을 중시함','unbothered by glory':'영광에 관심 없음','sees the bright side':'밝은 면을 봄','expects the worst':'최악을 예상함','rules by Divine Right: chosen by the gods, never voted out, and the people are calmer under them':'신권으로 다스림: 신들이 선택했고, 투표로 물러나지 않으며, 백성이 더 평온함',
+/* feelings */
+'had a baby':'아기를 낳음','got married':'결혼함','is expecting a child':'아이를 가짐','fell ill':'병에 걸림','recovered from the plague':'역병에서 회복함','was cured by medicine':'약으로 치료됨','was blessed by the gods':'신들의 축복을 받음','was caught in a fire':'불길에 휩싸임','lived through a meteor strike':'운석 충돌에서 살아남음','was shelled from the sea':'바다에서 포격을 받음','enjoyed a meal at the market':'시장에서 식사를 즐김','enjoyed good company':'좋은 사람들과 즐거운 시간을 보냄','bought fine clothes':'좋은 옷을 삼','bought good tools':'좋은 도구를 삼','bought jewelry':'장신구를 삼','furnished the home':'집에 가구를 들임','wore out their tools':'도구가 닳음','earned good money':'돈을 잘 벎','paid heavy taxes':'무거운 세금을 냄','found faith':'신앙을 찾음','heard a sermon':'설교를 들음','changed faith':'신앙을 바꿈','founded a religion':'종교를 세움','took holy orders':'성직에 들어섬','published an autobiography':'자서전을 펴냄','wrote holy scripture':'경전을 씀','wrote a sacred commentary':'경전 해설을 씀','came to power':'권력을 잡음','was chosen by the gods to rule':'신들에게 통치자로 선택됨','awed by the divine ruler':'신성한 통치자에게 경외심을 느낌','was converted by a friend':'친구에게 개종됨','was converted by a preacher':'설교자에게 개종됨','was won over at the temple':'신전에서 마음을 돌림','was made to adopt the state religion':'국교를 강요받음','struck gold':'금을 찾음','found silver':'은을 찾음','lost a loved one':'사랑하는 이를 잃음','is hungry':'배고픔','went hungry':'굶주림',
+/* goods & books */
+'Hot meal':'따뜻한 식사','Fine clothes':'좋은 옷','Furniture':'가구','Good tools':'좋은 도구','Medicine':'약','Book':'책','Jewelry':'장신구','Radio':'라디오','Television':'텔레비전','Smartphone':'스마트폰','Hand-copied book':'필사본','Printed book':'인쇄본','Sales':'판매','Raw goods':'원자재','Prices':'가격',
+'poem':'시','epic':'서사시','history':'역사서','play':'희곡','work of philosophy':'철학서','scientific treatise':'과학 논문','novel':'소설','travel book':'여행기','science fiction novel':'공상 과학 소설','holy scripture':'경전','religious commentary':'종교 해설서','book of sermons':'설교집','hymnal':'찬송집','work of theology':'신학서','life of a holy figure':'성인전','autobiography':'자서전',
+/* resources & misc words */
+'Animals':'동물','Wolves':'늑대','Year':'연도','Season':'계절','Winter':'겨울','Spring':'봄','Summer':'여름','Autumn':'가을','Unknown':'알 수 없음','unknown':'알 수 없음','Nothing':'없음','Gone':'사라짐','gone':'사라짐','Yes.':'예.','Info.':'정보.','Under a year':'1년 미만','under a year':'1년 미만',
+/* eras */
+'Stone Age':'석기 시대','Neolithic':'신석기 시대','Bronze Age':'청동기 시대','Classical Era':'고전 시대','Medieval Era':'중세 시대','Renaissance':'르네상스','Industrial Age':'산업 시대','Modern Age':'근대','Atomic Age':'원자력 시대','Information Age':'정보화 시대','Space Age':'우주 시대','Future Age':'미래 시대',
+/* heritages */
+'European':'유럽인','Persian':'페르시아인','Jewish':'유대인','Japanese':'일본인','Korean':'한국인','Chinese':'중국인','Indian':'인도인','Arab':'아랍인','African':'아프리카인','Mesoamerican':'메소아메리카인','Polynesian':'폴리네시아인',
+'Cathedral and castle builders: faster building, more stone':'대성당과 성의 건축가: 더 빠른 건축, 더 많은 돌','Royal Road messengers and qanat-watered gardens: faster travel, richer farms':'왕의 길 전령과 카나트 정원: 더 빠른 이동, 더 풍요로운 농장','Strong community life: friendships form faster and the sick are well cared for':'끈끈한 공동체: 우정이 빨리 생기고 아픈 이를 잘 돌봄','Master swordsmiths and steadfast defenders: faster smithing, tougher soldiers':'명검 장인과 굳건한 수비자: 더 빠른 제련, 더 강한 병사','Hangul, movable metal type and mountain fortresses: faster research, tougher defenders':'한글, 금속 활자, 산성: 더 빠른 연구, 더 강한 수비','Rice terraces and the four great inventions: richer farms, faster research':'계단식 논과 4대 발명: 더 풍요로운 농장, 더 빠른 연구','Mathematicians of zero and river-valley farmers: faster research, more food':'0을 만든 수학자와 강 유역 농부: 더 빠른 연구, 더 많은 식량','Astronomers of the Golden Age and desert caravans: faster research and travel':'황금시대의 천문학자와 사막 대상: 더 빠른 연구와 이동','Early iron smelters and the great trading empires of Mali: more iron, higher income':'초기 제철 장인과 말리의 무역 제국: 더 많은 철, 더 높은 소득','Chinampa farmers and pyramid builders: richer farms, faster building':'치남파 농부와 피라미드 건축가: 더 풍요로운 농장, 더 빠른 건축','Wayfinders who settled the far Pacific: more fish, faster settling':'먼 태평양에 정착한 항해자: 더 많은 물고기, 더 빠른 정착',
+/* weapons & armour */
+'Fists':'맨주먹','Stone Spear':'돌창','Bow':'활','Bronze Sword':'청동 검','Iron Sword':'철검','Crossbow':'석궁','Steel Sword':'강철 검','Musket':'머스킷','Rifle':'소총','Machine Gun':'기관총','Laser Rifle':'레이저 소총','Plasma Rifle':'플라스마 소총','Leather':'가죽 갑옷','Bronze Mail':'청동 갑옷','Iron Armor':'철 갑옷','Steel Plate':'강철 판금','Kevlar Vest':'방탄 조끼','Power Armor':'파워 아머',
+'Bronze Geom':'청동검','Iron Hwando':'철 환도','Steel Hwando':'강철 환도','Bronze Lamellar':'청동 찰갑','Iron Dujeong-gap':'철 두정갑','Steel Dujeong-gap':'강철 두정갑',
+/* settings of the new-damage system */
+'Clearing the rubble':'잔해를 치우는 중',
+};
+/* technologies: names and what they do */
+Object.assign(KO,{
+'Fire Making':'불 피우기','Cooked food goes further':'익힌 음식이 더 오래감','Spoken Language':'말','Stories pass on knowledge':'이야기가 지식을 전함','Stone Tools':'석기','Stone spears, faster gathering':'돌창, 더 빠른 채집','Foraging Lore':'채집 지식','Know which berries are safe':'안전한 열매를 앎','Hunting':'사냥','Better hunts, leather armor':'더 나은 사냥, 가죽 갑옷','Carpentry':'목공','Wooden huts, settlers':'나무 오두막, 정착민','Fishing':'낚시','Fishing and docks':'낚시와 부두','Mysticism':'신비주의','Spirits bless families':'영혼이 가족을 축복함','Herbalism':'약초학','Herbs heal wounds':'약초가 상처를 치료함','Tanning':'무두질','More hides from every hunt':'사냥마다 가죽이 더 많음','Archery':'궁술','Bows add to every strike':'활이 모든 공격을 강화함','Thatching':'초가 이엉','Builders work faster':'건축가가 더 빨리 일함','Rafts':'뗏목','Fish farther from shore':'해안에서 더 멀리 낚시함',
+'Agriculture':'농업','Farms':'농장','Leadership':'지도력','Tribes can found countries':'부족이 나라를 세울 수 있음','Pottery':'도자기','Granaries store more food':'곡물 창고에 식량을 더 저장함','Masonry':'석공술','Stone houses, towns':'돌집, 읍','Animal Husbandry':'목축','Herds feed the village':'가축이 마을을 먹여 살림','Weaving':'직조','Warm homes hold more people':'따뜻한 집에 더 많은 사람이 삶','Irrigation':'관개','Watered fields':'물 댄 밭','Tribal Law':'부족법','Customs settle disputes':'관습이 다툼을 해결함','The Wheel':'바퀴','Carts move goods':'수레로 물건을 옮김','Calendar':'달력','Plant at the right time':'알맞은 때에 심음',
+'Mining':'채광','Better quarries':'더 나은 채석장','Writing':'문자','Libraries boost research':'도서관이 연구를 돕다','Bronze Working':'청동 가공','Mining ore, smithies, bronze swords':'광석 채굴, 대장간, 청동 검','Copper Smelting':'구리 제련','Richer ore yields':'더 많은 광석','Glassblowing':'유리 공예','Windows and lenses':'창문과 렌즈','Horseback Riding':'승마','Riders travel fast':'기수는 빨리 이동함','Sailing':'항해','Boats with sails':'돛단배','Shields':'방패','Shields soften blows':'방패가 타격을 줄임','Religion':'종교','Temples':'신전','Literature':'문학','Epics and chronicles':'서사시와 연대기','Warfare':'전쟁술','Barracks, metal armor':'병영, 금속 갑옷','Currency':'화폐','Countries mint their own money; towns build markets':'나라가 화폐를 발행하고 도시가 시장을 지음','Code of Laws':'법전','Written laws':'성문법',
+'Mathematics':'수학','+15% research':'연구 +15%','Iron Working':'철기','Iron swords and armor':'철검과 철 갑옷','Construction':'건설','Scaffolds and cranes':'비계와 기중기','Medicine':'의학','Healers lengthen lives':'치료사가 수명을 늘림','Chariots':'전차','Chariot charges':'전차 돌격','Monarchy':'군주제','Crowned rulers':'왕관을 쓴 통치자','Astronomy':'천문학','Stars guide scholars':'별이 학자를 이끔','Trade':'교역','Busier trade, better relations':'더 활발한 교역, 더 좋은 관계','Road Building':'도로 건설','Paved roads':'포장도로','Iron Plow':'철 쟁기','Deeper furrows':'더 깊은 고랑','Aqueducts':'수도교','Clean water, aqueducts':'깨끗한 물, 수도교',
+'Engineering':'공학','Defensive towers':'방어탑','Philosophy':'철학','+25% research':'연구 +25%','Cartography':'지도 제작','Maps for settlers':'정착민을 위한 지도','Banking':'은행업','Banks pay interest':'은행이 이자를 줌','Democracy':'민주주의','Citizens vote for peace':'시민이 평화에 투표함','Theology':'신학','Faith unites peoples':'신앙이 민족을 하나로 묶음','Education':'교육','Universities':'대학','Fortification':'축성술','Stronger towers':'더 강한 탑','Crossbows':'석궁','Crossbows pierce armor':'석궁이 갑옷을 뚫음',
+'Feudalism':'봉건제','Castles, cities':'성, 도시','Steel':'강철','Steel swords and plate':'강철 검과 판금 갑옷','Chivalry':'기사도','Knights in armor':'갑옷 입은 기사','Guilds':'길드','Master craftsmen':'장인','Windmills':'풍차','Wind grinds the grain':'바람이 곡식을 빻음','Compass':'나침반','Never lost again':'다시는 길을 잃지 않음','Optics':'광학','Lenses and spectacles':'렌즈와 안경','Social Contract':'사회 계약','Rights of the people':'백성의 권리','Printing Press':'인쇄기','Books for everyone':'모두를 위한 책','Metallurgy':'야금학','Better alloys':'더 나은 합금',
+'Gunpowder':'화약','Muskets':'머스킷','Navigation':'항법','Ocean voyages, far trade':'대양 항해, 원거리 교역','Physics':'물리학','Laws of motion':'운동 법칙','Economics':'경제학','Markets understood':'시장을 이해함','Chemistry':'화학','Compounds and cures':'화합물과 치료제','Military Tactics':'군사 전술','Drilled formations':'훈련된 대형','Scientific Method':'과학적 방법','Experiment and proof':'실험과 증명','Anatomy':'해부학','Surgeons save lives':'외과의가 생명을 구함','Nationalism':'민족주의','Pride in the nation':'나라에 대한 자부심','Mercantilism':'중상주의','Overseas trade':'해외 무역','Crop Rotation':'윤작','Fields never rest':'밭이 쉬지 않음','Theory of Gravity':'중력 이론','Universal laws':'보편 법칙',
+'Rifling':'강선','Rifles':'소총','Sanitation':'위생','Sewers end plagues':'하수도가 역병을 끝냄','Steam Power':'증기력','Engines drive industry':'엔진이 산업을 움직임','Conscription':'징병제','Every citizen a soldier':'모든 시민이 병사','Railroad':'철도','Trains cross the land':'기차가 땅을 가로지름','Industrialization':'산업화','Factories':'공장','Vaccination':'예방 접종','Diseases conquered':'질병을 정복함','Dynamite':'다이너마이트','Blasting rock':'바위를 폭파함','Fertilizer':'비료','Bumper harvests':'대풍작','Ballistics':'탄도학','Artillery science':'포병 과학','Electricity':'전기','Lightning tamed':'번개를 길들임',
+'Telegraph':'전신','Instant messages':'즉각적인 소식','Refrigeration':'냉장','Food keeps for months':'음식이 몇 달 동안 보관됨','Combustion':'내연 기관','Motor engines':'모터 엔진','Electronics':'전자 공학','Circuits and radios':'회로와 라디오','Antibiotics':'항생제','Infections cured':'감염을 치료함','Mass Media':'대중 매체','News for all':'모두를 위한 뉴스','Flight':'비행','Wings over the world':'세계를 나는 날개','Computers':'컴퓨터','Thinking machines':'생각하는 기계','Globalization':'세계화','One connected world':'하나로 연결된 세계','Stock Exchange':'증권 거래소','Shares make citizens richer':'주식이 시민을 부유하게 함','Central Banking':'중앙은행','Steadier currency':'더 안정된 화폐',
+'Plastics':'플라스틱','Cheap durable goods':'싸고 튼튼한 물건','Voices across nations':'나라를 넘는 목소리','Automatic Weapons':'자동 화기','Machine guns':'기관총','Armored Vehicles':'장갑차','Steel on tracks':'궤도 위의 강철','Air Power':'공군력','Bombers and fighters':'폭격기와 전투기','Modern Surgery':'현대 외과','Operating theatres':'수술실','Mechanized Farming':'기계화 농업','Tractors and harvesters':'트랙터와 수확기','Assembly Line':'조립 라인','Mass production':'대량 생산','Atomic Theory':'원자론','The atom revealed':'원자가 밝혀짐','Nuclear Fission':'핵분열','Splitting the atom':'원자를 쪼갬','Nuclear Power':'원자력','Reactors power cities':'원자로가 도시에 전력을 공급함','Kevlar':'케블라','Kevlar vests':'방탄 조끼','Suburbs':'교외','Homes spread out':'집이 넓게 퍼짐','Labor Unions':'노동조합','Fair wages':'공정한 임금','Public Health':'공중 보건','Clinics everywhere':'곳곳의 진료소','Ecology':'생태학','Living with nature':'자연과 함께 삶','Radar':'레이더','Towers see further':'탑이 더 멀리 봄','Rocketry':'로켓 공학','Rockets reach the sky':'로켓이 하늘에 닿음',
+'Transistors':'트랜지스터','Tiny switches':'작은 스위치','Internet':'인터넷','A connected world':'연결된 세계','Satellites':'인공위성','Eyes in orbit':'궤도 위의 눈','Spaceflight':'우주 비행','Humans in space, spaceports':'우주의 인간, 우주 기지','Robotics':'로봇 공학','Robot workers':'로봇 노동자','Genetics':'유전학','Reading DNA':'DNA 해독','Green Revolution':'녹색 혁명','Super crops':'슈퍼 작물','Lasers':'레이저','Laser rifles':'레이저 소총','Stealth':'스텔스','Unseen armies':'보이지 않는 군대','Global Finance':'세계 금융','Money moves at light speed':'돈이 빛의 속도로 움직임','Renewable Energy':'재생 에너지','Sun and wind power':'태양과 바람의 힘','Smartphones':'스마트폰','Everyone in touch':'모두가 연결됨','Cloning':'복제','Copies of life':'생명의 복제','Artificial Intelligence':'인공지능','Thinking machines help research':'생각하는 기계가 연구를 도움','Drones':'드론','Robot soldiers':'로봇 병사','Nanotechnology':'나노 기술','Machines the size of cells':'세포 크기의 기계','Fusion Power':'핵융합','Star power on earth':'땅 위의 별의 힘','Powered Exoskeleton':'동력 외골격','Power armor':'파워 아머','Vertical Farms':'수직 농장','Farms in towers':'탑 속의 농장','Quantum Computing':'양자 컴퓨팅','Impossible calculations':'불가능한 계산','Longevity Therapy':'장수 요법','Aging slowed':'노화가 느려짐',
+'Lunar Colony':'달 식민지','A home on the moon':'달 위의 집','Plasma Weapons':'플라스마 무기','Plasma rifles':'플라스마 소총','Arcologies':'아콜로지','Cities in a single tower':'탑 하나 속의 도시','Neural Interfaces':'신경 인터페이스','Mind to machine':'마음에서 기계로','Space Elevator':'우주 엘리베이터','A cable to orbit':'궤도까지 이어진 케이블','Asteroid Mining':'소행성 채굴','Metals from the sky':'하늘에서 온 금속','Terraforming':'테라포밍','Shaping worlds':'세계를 빚음','Energy Shields':'에너지 방패','Force fields':'역장','World Government':'세계 정부','One voice for all':'모두를 위한 하나의 목소리','Post-Scarcity Economy':'탈희소 경제','Plenty for everyone':'모두에게 풍족함','Mars Colony':'화성 식민지','A second planet':'두 번째 행성','Cybernetics':'사이버네틱스','Augmented soldiers':'강화된 병사','Climate Control':'기후 제어','Weather on demand':'원하는 대로 날씨를','Warp Theory':'워프 이론','Bending space':'공간을 휘게 함',
+'Digital Consciousness':'디지털 의식','Minds live forever':'마음이 영원히 삶','Antimatter':'반물질','Perfect energy':'완벽한 에너지','Dyson Swarm':'다이슨 스웜','Harvesting the sun':'태양을 수확함','Warp Drive':'워프 드라이브','Faster than light':'빛보다 빠르게','Starships':'우주선','Voyages to the stars':'별로 가는 항해','Interstellar Trade':'성간 무역','Commerce among the stars':'별들 사이의 상업','Utopia':'유토피아','A perfect society':'완벽한 사회','Technological Singularity':'기술적 특이점','Intelligence explodes':'지능이 폭발함','Transcendence':'초월','The final discovery':'마지막 발견',
+});
+/* game words for phrases no rule covers */
+const KO_WORDS=[['Year','년'],['years old','세'],['years','년'],['yrs','년'],['soldiers lost','명의 병사를 잃음'],['soldiers','명의 병사'],['people','명'],['ppl','명'],['towns','개 도시'],['tiles','칸'],['enemies slain','명의 적 처치'],['enemies','명의 적'],['housing','주거'],['on guard','명 경계 중'],['per person','1인당'],['gold left to heirs','금을 상속인에게 남김'],['gold per person','1인당 금'],['gold','금'],['silver','은'],['readings of their books','번 읽힌 책'],['reads','번 읽힘'],['sold','판매'],['this year','올해'],['last year','작년'],['more','더 보기'],['living relatives','명의 살아 있는 친척'],['undecided','미정'],['won','승리'],['lost','패배'],['discovered','발견'],['damage','피해'],['added to favorites','즐겨찾기에 추가됨'],['pts','점'],
+  ['Wars','전쟁'],['People','사람'],['Animals','동물'],['Countries','나라'],['of rubble to clear','더미의 잔해를 치워야 함'],['damaged building','채의 손상된 건물'],['damaged buildings','채의 손상된 건물'],['pile','더미'],['piles','더미'],];
+const KO_WORD_RX=KO_WORDS.slice().sort((a,b)=>b[0].length-a[0].length).map(([e,k])=>[new RegExp('(^|[^A-Za-z])'+e.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[^A-Za-z])','g'),k]);
+
+/* ---------------- sentences ---------------- */
+const KO_CAUSE=c=>{let m;c=String(c);
+  if(KO_CAUSES[c])return KO_CAUSES[c];
+  if((m=/^slain by (.+)$/.exec(c)))return NM(m[1])+'에게 죽임을 당함';
+  if((m=/^killed by an? (.+)$/.exec(c)))return (KO[cap1(m[1])]||m[1])+'에게 죽임을 당함';
+  if((m=/^shot by a tower of (.+)$/.exec(c)))return m[1]+'의 탑에서 쏜 화살에 맞음';
+  if((m=/^shelled by the (.+)$/.exec(c)))return NM(m[1])+'의 포격';
+  return tr(c);};
+const KO_CAUSES={'old age':'노환','starvation':'굶주림','plague':'역병','burned':'불에 탐','drowned':'익사','crushed by rocks':'바위에 깔림','struck by lightning':'벼락에 맞음','killed by a meteor':'운석에 맞음','lost at sea':'바다에서 실종','unknown':'알 수 없음','killed in war':'전사'};
+const KO_LEVEL={Camp:'야영지',Village:'마을',Town:'읍',City:'도시'};
+const KO_LAWS={wars:'전쟁',truces:'휴전',alliances:'동맹',independence:'독립',revolts:'반란','automatic eras':'자동 시대',weather:'날씨'};
+const KO_POLICY={normal:'보통',peaceful:'평화적',aggressive:'공격적',balanced:'균형',defensive:'방어적'};
+const KO_SHIP={warship:'전함',battleship:'철갑 전함'};
+const TT=s=>tr(s);
+const KO_RX=[
+  [/^(\d+ [A-Z][a-z]{2,8},? Year \d+|Year \d+|\d+년(?: \d+월 \d+일)?): (.+)$/,m=>TT(m[1])+': '+TT(m[2])],
+  [/^A new world was born$/,()=>'새로운 세계가 탄생했습니다'],
+  [/^(Chief|Chieftess) (.+) of (.+) has died \((.+)\)$/,m=>`${m[3]}의 ${KO_TITLE[m[1]]} ${iga(m[2])} 세상을 떠났습니다 (${KO_CAUSE(m[4])})`],
+  [/^(.+) is the new (leader|chief|chieftess) of (.+)$/,m=>`${iga(NM(m[1]))} ${m[3]}의 새 ${{leader:'지도자',chief:'족장',chieftess:'여족장'}[m[2]]}${J({leader:'지도자',chief:'족장',chieftess:'여족장'}[m[2]],'이','가')} 되었습니다`],
+  [/^(.+) was made General of the (.+) of the (.+)$/,m=>`${iga(m[1])} ${NM(m[3])} ${NM(m[2])}의 장군이 되었습니다`],
+  [/^(.+) has no believers left$/,m=>`${NM(m[1])}의 신자가 모두 사라졌습니다`],
+  [/^(.+) completed a grand palace in (.+)$/,m=>`${iga(NM(m[1]))} ${m[2]}에 웅장한 궁전을 완공했습니다`],
+  [/^(.+) founded the (.+) culture and the tribe of (.+)$/,m=>`${iga(m[1])} ${m[2]} 문화와 ${m[3]} 부족을 세웠습니다`],
+  [/^(.+) founded (.+) in (.+?)(, moved by a sign from the gods)?$/,m=>`${iga(NM(m[1]))} ${m[3]}에서 ${eulreul(NM(m[2]))} 창시했습니다${m[4]?' — 신의 계시를 받았습니다':''}`],
+  [/^(.+) united (.+) and founded the (.+)!$/,m=>`${iga(m[1]==='The people'?'사람들':NM(m[1]))} ${eulreul(m[2])} 통합하고 ${eulreul(NM(m[3]))} 세웠습니다!`],
+  [/^(Gold|Silver) was found near (.+)! A rush begins$/,m=>`${m[2]} 근처에서 ${m[1]==='Gold'?'금':'은'}이 발견되었습니다! 러시가 시작됩니다`],
+  [/^(.+) joined the (.+) people of (.+)$/,m=>`${iga(m[1])} ${m[3]}의 ${m[2]} 사람들에 합류했습니다`],
+  [/^(.+) led wandering (.*?) ?folk to found (.+)$/,m=>`${iga(m[1])} 떠돌던 ${m[2]?m[2]+' ':''}사람들을 이끌고 ${eulreul(m[3])} 세웠습니다`],
+  [/^(.+) of (.+) finished writing "(.+)", an? (.+)$/,m=>`${m[2]}의 ${iga(m[1])} ${KO[m[4]]||m[4]} 「${m[3]}」의 집필을 마쳤습니다`],
+  [/^(.+), published an autobiography: "(.+)"$/,m=>`${iga(NM(m[1]))} 자서전 「${m[2]}」을 펴냈습니다`],
+  [/^(.+) completed a (.+)$/,m=>`${iga(m[1])} ${eulreul(TT(m[2]))} 완공했습니다`],
+  [/^(.+) declared independence from the (.+), forming the (.+)!$/,m=>`${iga(m[1])} ${NM(m[2])}로부터 독립을 선언하고 ${eulreul(NM(m[3]))} 세웠습니다!`],
+  [/^(.+) has adopted the (.+) culture$/,m=>`${iga(m[1])} ${m[2]} 문화를 받아들였습니다`],
+  [/^(.+) has grown into an? (Camp|Village|Town|City)$/,m=>`${iga(m[1])} ${euro(KO_LEVEL[m[2]])} 성장했습니다`],
+  [/^(.+) peacefully joined the (.+)$/,m=>`${iga(m[1])} 평화롭게 ${NM(m[2])}에 합류했습니다`],
+  [/^(.+) unveiled the (.+)$/,m=>`${iga(m[1])} ${eulreul(NM(m[2]))} 공개했습니다`],
+  [/^(.+) was (abandoned|destroyed)$/,m=>`${iga(m[1])} ${m[2]==='abandoned'?'버려졌습니다':'파괴되었습니다'}`],
+  [/^A drought has struck the land around (.+)$/,m=>`${m[1]} 주변에 가뭄이 들었습니다`],
+  [/^By divine law, (.+) (are allowed again|are forbidden)$/,m=>`신의 법에 따라 ${iga(KO_LAWS[m[1]]||TT(m[1]))} ${m[2]==='are forbidden'?'금지됩니다':'다시 허용됩니다'}`],
+  [/^By divine law, the world may hold ([\d,]+) people$/,m=>`신의 법에 따라 세상은 ${m[1]}명까지 품을 수 있습니다`],
+  [/^By divine decree, all wars have ended\. Countries will no longer start wars\.$/,()=>'신의 칙령으로 모든 전쟁이 끝났습니다. 이제 나라들은 전쟁을 시작하지 않습니다.'],
+  [/^The gods allow war once more\.$/,()=>'신들이 다시 전쟁을 허락했습니다.'],
+  [/^Every alliance in the world was dissolved$/,()=>'세상의 모든 동맹이 해체되었습니다'],
+  [/^By the will of the gods, the (.+) entered the (.+)$/,m=>`신들의 뜻에 따라 ${iga(NM(m[1]))} ${TT(m[2])}에 들어섰습니다`],
+  [/^Enemy soldiers are destroying (.+)!$/,m=>`적군이 ${eulreul(m[1])} 파괴하고 있습니다!`],
+  [/^General (.+) of the (.+?)(?: \((.+)\))? fell in battle$/,m=>`${NM(m[2])}${m[3]?' ('+NM(m[3])+')':''}의 ${m[1]} 장군이 전사했습니다`],
+  [/^Inflation! The (.+) printed money and the (.+) lost (\d+)% of its value$/,m=>`인플레이션! ${iga(NM(m[1]))} 돈을 찍어내 ${m[2]}의 가치가 ${m[3]}% 떨어졌습니다`],
+  [/^Merchants opened a trade route between the (.+) and the (.+)$/,m=>`상인들이 ${gwawa(NM(m[1]))} ${NM(m[2])} 사이에 무역로를 열었습니다`],
+  [/^Riots in (.+) broke against the divine authority of (.+)$/,m=>`${m[1]}의 폭동이 ${NM(m[2])}의 신성한 권위 앞에 무너졌습니다`],
+  [/^Riots in (.+) brought down (.+) of the (.+)$/,m=>`${m[1]}의 폭동으로 ${NM(m[3])}의 ${iga(m[2]==='the government'?'정부':NM(m[2]))} 무너졌습니다`],
+  [/^Royal wedding! (.+) married (.+)$/,m=>`왕실 결혼식! ${iga(NM(m[1]))} ${gwawa(m[2])} 결혼했습니다`],
+  [/^Settlers from (.+) broke away from the (.+) and formed the (.+) culture at (.+)$/,m=>`${m[1]==='afar'?'먼 곳':m[1]}에서 온 정착민들이 ${m[2]}에서 떨어져 나와 ${m[4]}에서 ${m[3]} 문화를 이루었습니다`],
+  [/^Settlers from (.+) founded (.+)$/,m=>`${m[1]==='afar'?'먼 곳':m[1]}에서 온 정착민들이 ${eulreul(m[2])} 세웠습니다`],
+  [/^The (stone|iron|gold|silver) (quarry|mine) at (.+) has run dry$/,m=>`${m[3]==='a town'?'어느 도시':m[3]}의 ${KO[cap1(m[1])]} ${m[2]==='quarry'?'채석장':'광산'}이 바닥났습니다`],
+  [/^The alliance between the (.+) and the (.+) has ended$/,m=>`${gwawa(NM(m[1]))} ${NM(m[2])}의 동맹이 끝났습니다`],
+  [/^The (.+) and the (.+) formed an alliance$/,m=>`${gwawa(NM(m[1]))} ${iga(NM(m[2]))} 동맹을 맺었습니다`],
+  [/^The (.+) and the (.+) opened a trade route$/,m=>`${gwawa(NM(m[1]))} ${iga(NM(m[2]))} 무역로를 열었습니다`],
+  [/^The (.+) are ready to enter the (.+) and await your approval$/,m=>`${iga(m[1])} ${TT(m[2])}에 들어설 준비를 마치고 당신의 승인을 기다립니다`],
+  [/^The (.+) culture has vanished$/,m=>`${m[1]} 문화가 사라졌습니다`],
+  [/^The (.+) discovered (.+)!$/,m=>`${iga(m[1])} ${eulreul(TT(m[2]))} 발견했습니다!`],
+  [/^The (.+) of (.+) was rebuilt as an? (.+)$/,m=>`${m[2]}의 ${iga(TT(m[1]))} ${euro(TT(m[3]))} 재건되었습니다`],
+  [/^The (.+) of (.+) fell(?: to the (.+))?!$/,m=>`${m[2]}의 ${iga(TT(m[1]))} ${m[3]?NM(m[3])+'에게 ':''}함락되었습니다!`],
+  [/^The (.+) (?:became|.+?) a tributary state of the (.+)$/,m=>`${iga(NM(m[1]))} ${NM(m[2])}의 조공국이 되었습니다`],
+  [/^The (.+) adopted an? (.+) war policy$/,m=>`${iga(NM(m[1]))} ${KO_POLICY[m[2]]||m[2]} 전쟁 정책을 채택했습니다`],
+  [/^The (.+) converted (\d+) people to (.+)$/,m=>`${iga(NM(m[1]))} ${m[2]}명을 ${euro(NM(m[3]))} 개종시켰습니다`],
+  [/^The (.+) is no longer a tributary of the (.+)$/,m=>`${eunneun(NM(m[1]))} 더 이상 ${NM(m[2])}의 조공국이 아닙니다`],
+  [/^The (.+) launched the (warship|battleship) (.+) from (.+)$/,m=>`${iga(NM(m[1]))} ${m[4]}에서 ${KO_SHIP[m[2]]} ${eulreul(m[3])} 진수했습니다`],
+  [/^The (.+) lowered taxes to (\d+)% to calm its people$/,m=>`${iga(NM(m[1]))} 백성을 달래려 세금을 ${m[2]}%로 낮췄습니다`],
+  [/^The (.+) made (.+) its state religion$/,m=>`${iga(NM(m[1]))} ${eulreul(NM(m[2]))} 국교로 삼았습니다`],
+  [/^The (.+) minted its own money: the (.+) \(1 (.+) = ([\d.]+) gold\)$/,m=>`${iga(NM(m[1]))} 자국 화폐 ${eulreul(m[2])} 발행했습니다 (1 ${m[3]} = 금 ${m[4]})`],
+  [/^The (.+) moved its capital to (.+)$/,m=>`${iga(NM(m[1]))} 수도를 ${euro(m[2])} 옮겼습니다`],
+  [/^The (.+) opened a railway from (.+) to (.+)$/,m=>`${iga(NM(m[1]))} ${m[2]}에서 ${m[3]}까지 철도를 개통했습니다`],
+  [/^The (.+) rose up against its overlord, the (.+)!$/,m=>`${iga(NM(m[1]))} 종주국 ${NM(m[2])}에 맞서 봉기했습니다!`],
+  [/^The (.+) ceded (.+) to the (.+) in the peace treaty$/,m=>`${iga(NM(m[1]))} 평화 조약으로 ${eulreul(m[2])} ${NM(m[3])}에 넘겼습니다`],
+  [/^The (.+) captured (.+?) from the (.+?)(?: and renamed it (.+))?!$/,m=>`${iga(NM(m[1]))} ${m[3]==='locals'?'원주민':NM(m[3])}에게서 ${eulreul(m[2])} 점령했습니다${m[4]?' — 이름을 '+euro(m[4])+' 바꿨습니다':''}!`],
+  [/^The (.+) was scuttled when its country fell$/,m=>`나라가 무너지자 ${iga(m[1])} 자침되었습니다`],
+  [/^The (.+) joined the war to defend its ally, the (.+)$/,m=>`${iga(NM(m[1]))} 동맹국 ${eulreul(NM(m[2]))} 지키려 참전했습니다`],
+  [/^The (.+) was (.+?) by the (.+)!$/,m=>`${iga(NM(m[1]))} ${NM(m[3])}에 ${m[2]==='annexed'?'병합':TT(m[2])}되었습니다!`],
+  [/^The drought(?: around (.+))? has broken$/,m=>`${m[1]?m[1]+' 주변의 ':''}가뭄이 끝났습니다`],
+  [/^The people of (.+) cast out (.+) and chose (.+)$/,m=>`${m[1]} 사람들이 ${eulreul(m[2]==='their chief'?'족장':m[2])} 쫓아내고 ${eulreul(m[3])} 택했습니다`],
+  [/^The throne of the (.+) stands empty$/,m=>`${NM(m[1])}의 왕좌가 비어 있습니다`],
+  [/^Unrest boiled over in (.+)!$/,m=>`${m[1]}에서 불만이 폭발했습니다!`],
+  [/^Unrest is spreading in (.+) — its people are miserable$/,m=>`${m[1]}에 불안이 번지고 있습니다 — 사람들이 비참합니다`],
+  [/^⚓ The\s+(?:(.+)'s )?(warship|battleship) (.+?) was sunk(?: by the (.+?)(?: of the (.+))?)?!$/,m=>`⚓ ${m[1]?NM(m[1])+'의 ':''}${KO_SHIP[m[2]]} ${iga(m[3])} ${m[4]?(m[5]?NM(m[5])+'의 ':'')+m[4]+'에 의해 ':''}격침되었습니다!`],
+  [/^⚔ The (.+) declared war on the (.+)!$/,m=>`⚔ ${iga(NM(m[1]))} ${NM(m[2])}에 선전포고했습니다!`],
+  [/^⚡ The gods chose (.+) to rule the (.+) — (?:he|she) rules by Divine Right$/,m=>`⚡ 신들이 ${eulreul(NM(m[1]))} ${NM(m[2])}의 통치자로 택했습니다 — 신권으로 다스립니다`],
+  [/^👑 (.+) was raised to rule the (.+)$/,m=>`👑 ${iga(NM(m[1]))} ${NM(m[2])}의 통치자로 추대되었습니다`],
+  [/^👑 (.+?)(?: \(born (.+)\))? is the new ruler of the (.+?)(?:, succeeding (?:his|her) (father|mother))?$/,m=>`👑 ${NM(m[1])}${m[2]?' (본명 '+m[2]+')':''}${J(NM(m[1])+(m[2]?')':''),'이','가')} ${m[4]?(m[4]==='father'?'아버지':'어머니')+'의 뒤를 이어 ':''}${NM(m[3])}의 새 통치자가 되었습니다`],
+  [/^👑 (.+) leads the new (.+)$/,m=>`👑 ${iga(NM(m[1]))} 새로운 ${eulreul(NM(m[2]))} 이끕니다`],
+  [/^👑 (.+) of the (.+) has died \((.+)\) at age (\d+)$/,m=>`👑 ${NM(m[2])}의 ${iga(NM(m[1]))} ${m[4]}세에 세상을 떠났습니다 (${KO_CAUSE(m[3])})`],
+  [/^🔥 (.+) rose in revolt against the (.+) and proclaimed the (.+?)!(?: (.+) joined the rebels\.)?$/,m=>`🔥 ${iga(m[1])} ${NM(m[2])}에 맞서 반란을 일으키고 ${eulreul(NM(m[3]))} 선포했습니다!${m[4]?' '+iga(m[4])+' 반란군에 합류했습니다.':''}`],
+  [/^🕊 The (.+) and the (.+) signed a truce$/,m=>`🕊 ${gwawa(NM(m[1]))} ${iga(NM(m[2]))} 휴전에 서명했습니다`],
+  [/^🕊 The (.+) granted (.+) independence — it is now the (.+)$/,m=>`🕊 ${iga(NM(m[1]))} ${m[2]}에 독립을 허락했습니다 — 이제 ${NM(m[3])}입니다`],
+  [/^🗳 (.+) was elected (.+) of the (.+)$/,m=>`🗳 ${iga(NM(m[1]))} ${NM(m[3])}의 ${euro(KO_TITLE[m[2]]||m[2])} 선출되었습니다`],
+  [/^🗳 (.+) was re-elected in the (.+)$/,m=>`🗳 ${iga(NM(m[1]))} ${NM(m[2])}에서 재선되었습니다`],
+  [/^(.+) became the (.+?)(?: \((.+)\))?$/,m=>`${iga(NM(m[1]))} ${NM(m[2])}${J(NM(m[2]),'이','가')} 되었습니다${m[3]?' ('+TT(m[3])+')':''}`],
+  [/^A great fire swept through (.+)$/,m=>`큰불이 ${eulreul(m[1])} 휩쓸었습니다`],
+  [/^A wildfire burned the land$/,()=>'들불이 땅을 태웠습니다'],
+  [/^A meteor struck near (.+)$/,m=>`${m[1]} 근처에 운석이 떨어졌습니다`],
+  [/^A meteor struck the earth$/,()=>'운석이 땅에 떨어졌습니다'],
+  [/^A plague broke out in the wilds$/,()=>'야생에서 역병이 돌았습니다'],
+  [/^A plague broke out in (.+)$/,m=>`${m[1]}에 역병이 돌았습니다`],
+  /* panel fragments */
+  [/^Year (\d+)$/,m=>`${m[1]}년`],
+  [/^(\d+) (January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec),? Year (\d+)$/,m=>`${m[3]}년 ${monIdx(m[2])+1}월 ${m[1]}일`],
+  [/^(\d+) (January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/,m=>`${monIdx(m[2])+1}월 ${m[1]}일`],
+  [/^(\d+) years? old$/,m=>`${m[1]}세`],
+  [/^(\d+) soldiers?$/,m=>`병사 ${m[1]}명`],
+  [/^(\d+) people$/,m=>`${m[1]}명`],
+  [/^Building an? (.+)$/,m=>`${eulreul(TT(m[1]))} 짓는 중`],
+  [/^Clearing the rubble of an? (.+)$/,m=>`${TT(m[1])} 잔해를 치우는 중`],
+  [/^Repairing an? (.+)$/,m=>`${eulreul(TT(m[1]))} 고치는 중`],
+  [/^Hunting an? (.+)$/,m=>`${eulreul(TT(cap1(m[1])))} 사냥하는 중`],
+  [/^Chatting with (.+)$/,m=>`${gwawa(m[1])} 이야기하는 중`],
+  [/^Spending time with (.+)$/,m=>`${gwawa(m[1])} 시간을 보내는 중`],
+  [/^Courtship dance with (.+)$/,m=>`${gwawa(m[1])} 구애의 춤을 추는 중`],
+  [/^Going to read (.+)$/,m=>`${eulreul(m[1])} 읽으러 가는 중`],
+  [/^Going to write (.+)$/,m=>`${eulreul(m[1])} 쓰러 가는 중`],
+  [/^Going to the market for (.+)$/,m=>`${TT(m[1])} 사러 시장에 가는 중`],
+  [/^Heading to (.+)$/,m=>`${euro(m[1])} 가는 중`],
+  [/^Marching on (.+)$/,m=>`${euro(m[1])} 진군 중`],
+  [/^Travelling to join (.+)$/,m=>`${m[1]}에 합류하러 가는 중`],
+  [/^Besieging the (.+) of (.+) \((\d+)%\)$/,m=>`${m[2]}의 ${TT(m[1])} 포위 중 (${m[3]}%)`],
+  [/^Besieging (.+?)(?: — (\d+)% occupied)?$/,m=>`${m[1]} 포위 중${m[2]?' — '+m[2]+'% 점령':''}`],
+  [/^(.+), then (.+)$/,m=>`${TT(cap1(m[1]))} → ${TT(cap1(m[2]))}`],
+  [/^(.+) people — (.+)\. They join a culture or found their own\.$/,m=>`${TT(m[1])} — ${TT(m[2])}. 문화에 합류하거나 스스로 세웁니다.`],
+  [/^Speed (½|[\d.]+)x \(key (\d)\)$/,m=>`속도 ${m[1]}배 (키 ${m[2]})`],
+  [/^Brush radius (\d+)$/,m=>`붓 반지름 ${m[1]}`],
+  [/^Eras \((\d+)\)$/,m=>`시대 (${m[1]})`],
+  [/^Crown them ruler of the (.+) — they gain Divine Right$/,m=>`${NM(m[1])}의 통치자로 세웁니다 — 신권을 얻습니다`],
+  [/^(\d+) damaged buildings?$/,m=>`손상된 건물 ${m[1]}채`],
+  [/^(\d+) piles? of rubble to clear$/,m=>`치워야 할 잔해 ${m[1]}더미`],
+  [/^(\d+) damaged buildings? · (\d+) piles? of rubble to clear$/,m=>`손상된 건물 ${m[1]}채 · 치워야 할 잔해 ${m[2]}더미`],
+  [/^(\d+) forts? holding$/,m=>`요새 ${m[1]}곳 버티는 중`],
+  [/^(\d+)% · (\d+) on guard$/,m=>`${m[1]}% · ${m[2]}명 경계 중`],
+  [/^Wars (\d+)$/,m=>`전쟁 ${m[1]}`],
+];
+/* ---------------- more panel wording ---------------- */
+Object.assign(KO,{
+  'Type':'종류','Grumbling':'투덜거림','Calm':'평온','On the brink of revolt':'반란 직전',
+  'Rich':'부유함','Wealthy':'넉넉함','Comfortable':'여유로움','Modest':'소박함','Poor':'가난함',
+  'ARMORY':'무기고','ARMS':'무기','BUILDINGS':'건물','CURRENCIES (VALUE IN GOLD)':'화폐 (금 기준 가치)','RICHEST PERSON ALIVE':'살아 있는 최고 부자',
+  'SETTLEMENTS':'정착지','RULERS':'역대 통치자','CURRENT WARS':'진행 중인 전쟁','PAST WARS':'지난 전쟁','NAVY':'해군','RELIGIOUS BOOKS':'종교 서적',
+  'Cannon':'대포','Color':'색','Economy (GDP)':'경제 (GDP)','Elevation':'고도','Killed in war':'전사자','Offspring':'자손','Raised in':'자란 곳',
+  'Record':'전적','Road':'도로','Temperament':'기질','Tile':'칸','Trade':'무역','Tribute in':'받는 조공','Tribute paid':'바친 조공','Split from':'갈라져 나온 곳','State religion of':'국교로 삼은 나라',
+  'Background':'배경','Colours':'색','Symbol':'문양','Map colour':'지도 색','Map = flag colour':'지도 = 깃발 색',"Use the flag's first colour on the map":'깃발의 첫 색을 지도 색으로 씁니다',
+  'Tense':'긴장','Neutral':'중립','Friendly':'우호','Cordial':'원만','Hostile':'적대',
+  'ONGOING':'진행 중','ENDED':'종료','attacked':'→ 공격 →','At peace':'평화','Peace imposed by the gods':'신들이 강요한 평화','Truce signed':'휴전 서명','Truce — neither side prevailed':'휴전 — 어느 쪽도 이기지 못함',
+  'Declared by the will of the gods':'신들의 뜻으로 선포됨','Began before records were kept':'기록이 시작되기 전에 시작됨','faded':'사라짐','vanished':'사라짐','now':'현재',
+  'ALLOWED':'허용','FORBIDDEN':'금지',
+  'The most people the world can hold. Births stop at the cap; nobody is harmed if it is lowered. Higher caps run slower.':'세상이 품을 수 있는 최대 인구입니다. 한도에 이르면 출산이 멈추며, 낮춰도 아무도 해를 입지 않습니다. 한도가 높을수록 느려집니다.',
+  'Hover a graph (or focus it and use ← →) to read any year.':'그래프에 마우스를 올리면(또는 선택 후 ← →) 그해의 값을 볼 수 있습니다.',
+  'Private wealth (all citizens)':'개인 재산 (전체 시민)','Happiness (average)':'행복 (평균)','Happiness (world average)':'행복 (세계 평균)',
+  'Culture & science':'문화와 과학','The first century':'첫 세기',
+  'Independence, revolts, founding a nation and more are in the':'독립, 반란, 나라 세우기 등은','tools.':'도구에 있습니다.',
+  'To declare war, make peace, ally, take tribute, annex or free a country, open the':'전쟁 선포, 강화, 동맹, 조공, 병합, 해방은',
+  'tools and click countries on the map. Relations drift with culture, borders, trade and temperament.':'도구를 열고 지도에서 나라를 클릭하세요. 관계는 문화, 국경, 무역, 기질에 따라 변합니다.',
+  'set by you':'당신이 정함','the ruler decides':'통치자가 정함','ruler decides':'통치자가 정함','over 10% makes people unhappy':'10%를 넘으면 백성이 불행해집니다',
+  'Skirmish Line':'산개진','Encirclement':'포위진','Warband':'무리',
+  'Aggressive':'공격적','Balanced':'균형','Defensive':'방어적','aggressive':'공격적','balanced':'균형','defensive':'방어적',
+  'At ease':'휴식','Drilling':'훈련','Advance':'전진','Charge':'돌격','Hold the line':'전선 유지','Volley fire':'일제 사격','Flanking attack':'측면 공격','Encircle the town':'도시 포위',
+  'Marching':'진군 중','English':'English',
+});
+const KO_ENDR={'term ended':'임기 만료','left the country':'나라를 떠남','died in office':'재임 중 사망','overthrown':'축출됨','deposed':'폐위됨','abdicated':'퇴위','killed':'피살','now':'현재'};
+const KO_FAME={'the ruler of':'통치자','former ruler of':'전 통치자','royal consort of':'왕실 배우자','heir of':'후계자'};
+/* "Name, heir of the X" / "Name, the war hero" → "X 후계자 Name" */
+function KO_WHO(s){let m;
+  if((m=/^(.+?), (the ruler of|former ruler of|royal consort of|heir of) (?:the )?(.+)$/.exec(s)))return `${NM(m[3])}의 ${KO_FAME[m[2]]} ${NM(m[1])}`;
+  if((m=/^(.+?), the (wealthy|war hero)$/.exec(s)))return `${m[2]==='wealthy'?'부자':'전쟁 영웅'} ${NM(m[1])}`;
+  return NM(s);}
+const KO_WHYW={'border disputes':'국경 분쟁','competition for land':'땅 다툼','rival cultures':'서로 다른 문화','a warlike temperament':'호전적인 기질'};
+function KO_WHY(s){const out=[];for(const p0 of s.split(', ')){const p=p0.charAt(0).toLowerCase()+p0.slice(1);let m;
+  if(KO_WHYW[p])out.push(KO_WHYW[p]);
+  else if((m=/^the (.+)'s aggressive war policy$/.exec(p)))out.push(`${NM(m[1])}의 공격적 전쟁 정책`);
+  else if((m=/^(friendly|cordial|neutral|tense|hostile) relations \((-?\d+)\)$/.exec(p)))out.push(`${KO[cap1(m[1])]} 관계 (${m[2]})`);
+  else return null;}
+  return out.join(', ');}
+const KO_RX_PRE=[
+  [/^World of Year (\d+)$/,m=>`${m[1]}년의 세계`],
+  [/^(.+), published an autobiography: "(.+)"$/,m=>`${iga(KO_WHO(m[1]))} 자서전 「${m[2]}」을 펴냈습니다`],
+  [/^(.+) wrote the (.+), declared the divine scripture of (.+)$/,m=>`${iga(m[1])} 「${m[2]}」을 썼고, ${NM(m[3])}의 경전으로 선포되었습니다`],
+  [/^(.+) wrote (.+'s Commentary on the .+)$/,m=>`${iga(m[1])} 「${m[2]}」을 썼습니다`],
+  [/^(King|Queen|Emperor|Empress|Chief|Chieftess|President|Sultan|Sultana|Duke|Duchess|Lord|Lady|Overlord|Overlady|Shogun|General|Prince|Princess|Mayor) of (?:the )?(.+)$/,m=>`${NM(m[2])} ${KO_TITLE[m[1]]}`],
+  [/^Y(\d+)–(now|\d+)(?: · (.+))?$/,m=>`${m[1]}–${m[2]==='now'?'현재':m[2]+'년'}${m[3]?' · '+(KO_ENDR[m[3]]||TT(m[3])):''}`],
+  [/^\((\d+) terms\)$/,m=>`(${m[1]}회 재임)`],
+  [/^(.+?) – now(?: · (?:(under a year)|(\d+) years?))?$/,m=>`${TT(m[1])} – 현재${m[2]?' · 1년 미만':m[3]?' · '+m[3]+'년':''}`],
+  [/^(.+?) – (.+?) · (?:(under a year)|(\d+) years?)$/,m=>`${TT(m[1])} – ${TT(m[2])} · ${m[3]?'1년 미만':m[4]+'년'}`],
+  [/^([A-Z][A-Z &]+) \((\d+)\)$/,m=>KO[m[1]]?`${KO[m[1]]} (${m[2]})`:null],
+  [/^(Camp|Village|Town|City) · (\d+)$/,m=>`${KO_LEVEL[m[1]]} · ${m[2]}명`],
+  [/^(\d+) · (.+)$/,m=>{const t=tr(m[2]);return t!==m[2]?`${m[1]} · ${t}`:null;}],
+  [/^([\d,]+) tiles(?: · room for ([\d,]+)| \(full for its size\))?$/,m=>`${m[1]}칸`+(/full/.test(m[0])?' (크기에 비해 가득 참)':m[2]?` · 최대 ${m[2]}칸`:'')],
+  [/^(\d+) \/ (\d+) housing$/,m=>`${m[1]} / ${m[2]} 주거`],
+  [/^building (.+)…$/,m=>`${TT(m[1])} 짓는 중…`],
+  [/^(.+) ×(\d+)$/,m=>`${TT(m[1])} ×${m[2]}`],
+  [/^(\d+) divisions? · (\d+) soldiers$/,m=>`${m[1]}개 사단 · 병사 ${m[2]}명`],
+  [/^· (\d+) soldiers?(?: · Gen\. (.+))?$/,m=>`· 병사 ${m[1]}명${m[2]?' · '+m[2]+' 장군':''}`],
+  [/^(.+) — ([A-Z][a-z]+(?: Line)?), (aggressive|balanced|defensive), (.+)$/,m=>`${TT(m[1])} — ${TT(m[2])}, ${KO[m[3]]}, ${TT(cap1(m[4]))}`],
+  [/^In battle(?: near (.+))? against (\d+) enemies$/,m=>`${m[1]?m[1]+' 근처에서 ':''}적 ${m[2]}명과 전투 중`],
+  [/^In camp at (.+)$/,m=>`${m[1]==='home'?'본국':m[1]}에서 주둔 중`],
+  [/^Marching on (.+?)( \(by sea\))?$/,m=>`${euro(m[1])} 진군 중${m[2]?' (바다로)':''}`],
+  [/^(\d+) enemies slain · (\d+) soldiers lost$/,m=>`적 ${m[1]}명 처치 · 병사 ${m[2]}명 잃음`],
+  [/^(\d+) won · (\d+) lost · (\d+) undecided$/,m=>`${m[1]}승 · ${m[2]}패 · ${m[3]}무`],
+  [/^(\d+) wars?$/,m=>`전쟁 ${m[1]}건`],
+  [/^(.+)–(.+) War(?: \((\d+) killed\))?$/,m=>`${m[1]}–${m[2]} 전쟁${m[3]?' (전사 '+m[3]+'명)':''}`],
+  [/^killed — (.+) lost (\d+), (.+) lost (\d+)$/,m=>`명 전사 — ${NM(m[1])} ${m[2]}명, ${NM(m[3])} ${m[4]}명 손실`],
+  [/^(.+) sank (\d+) · (.+) sank (\d+)$/,m=>`${NM(m[1])} ${m[2]}척 · ${NM(m[3])} ${m[4]}척 격침`],
+  [/^(.+?) (\d+) · (.+?) (\d+)( soldiers)?$/,m=>`${NM(m[1])} ${m[2]} · ${NM(m[3])} ${m[4]}${m[5]?'명':''}`],
+  [/^(.+) leads \(war score (\d+) to (\d+)\)$/,m=>`${NM(m[1])} 우세 (전쟁 점수 ${m[2]} 대 ${m[3]})`],
+  [/^\(then (.+)\)$/,m=>`(당시 ${NM(m[1])})`],
+  [/^(Border disputes|Competition for land|Rival cultures|A warlike temperament|The .+'s aggressive war policy|(?:Friendly|Cordial|Neutral|Tense|Hostile) relations)/,m=>KO_WHY(m.input)],
+  [/^Came to the defence of its ally, the (.+)$/,m=>`동맹국 ${eulreul(NM(m[1]))} 지키려 참전`],
+  [/^Called to arms by its overlord, the (.+)$/,m=>`종주국 ${NM(m[1])}의 부름을 받음`],
+  [/^Revolt: (.+) rose up against the (.+)$/,m=>`반란: ${iga(m[1])} ${NM(m[2])}에 맞서 봉기`],
+  [/^Uprising of a tributary against its overlord, the (.+)$/,m=>`조공국이 종주국 ${NM(m[1])}에 맞서 봉기`],
+  [/^Truce — the (.+) ceded (.+) to the (.+)$/,m=>`휴전 — ${iga(NM(m[1]))} ${eulreul(m[2])} ${NM(m[3])}에 넘김`],
+  [/^Truce — the (.+) was forced to become a tributary of the (.+)$/,m=>`휴전 — ${iga(NM(m[1]))} ${NM(m[2])}의 조공국이 됨`],
+  [/^Truce — the (.+) prevailed$/,m=>`휴전 — ${NM(m[1])} 승리`],
+  [/^(Ended when )?[Tt]he (.+) fell to the (.+)$/,m=>`${NM(m[2])}${J(NM(m[2]),'이','가')} ${NM(m[3])}에 무너짐${m[1]?'으로 종료':''}`],
+  [/^The (.+) collapsed$/,m=>`${iga(NM(m[1]))} 붕괴함`],
+  [/^(Ended when )?[Tt]he (.+) became a tributary of the (.+)$/,m=>`${iga(NM(m[2]))} ${NM(m[3])}의 조공국이 됨${m[1]?'으로 종료':''}`],
+  [/^1 (\S+) = ([\d.]+) gold$/,m=>`1 ${m[1]} = 금 ${m[2]}`],
+  [/^(\S+) value$/,m=>`${m[1]} 가치`],
+  [/^(?:(trade): )?exports ([\d,]+) · imports ([\d,]+) gold\/yr$/,m=>`${m[1]?'무역: ':''}수출 ${m[2]} · 수입 ${m[3]} 금/년`],
+  [/^avg ([\d,]+) gold per person$/,m=>`1인당 평균 금 ${m[1]}`],
+  [/^\(≈ ([\d,]+) gold\)$/,m=>`(≈ 금 ${m[1]})`],
+  [/^([\d,]+) gold\/yr$/,m=>`금 ${m[1]}/년`],
+  [/^Years (\d+)–(\d+)$/,m=>`${m[1]}–${m[2]}년`],
+  [/^WAR ×(\d+)$/,m=>`전쟁 ×${m[1]}`],
+  [/^([\d,]+) (?:ppl|people) · (\d+) techs?$/,m=>`${m[1]}명 · 기술 ${m[2]}개`],
+  [/^([\d,]+) believers(?: · (\d+) states?)?$/,m=>`신자 ${m[1]}명${m[2]?' · '+m[2]+'개국':''}`],
+  [/^Show (\d+) more \((\d+) left\)$/,m=>`${m[1]}개 더 보기 (${m[2]}개 남음)`],
+  [/^Highlight (.+)$/,m=>`${TT(m[1])} 강조`],
+  [/^Died in year (\d+) \((.+)\)$/,m=>`${m[1]}년 사망 (${KO_CAUSE(m[2])})`],
+  [/^The (.+) has no soldiers under arms\. Towns train soldiers when the country goes to war or feels threatened\.$/,m=>`${NM(m[1])}에는 무장한 병사가 없습니다. 나라가 전쟁을 하거나 위협을 느끼면 도시들이 병사를 훈련합니다.`],
+];
+KO_RX.unshift(...KO_RX_PRE);
+/* last resort before the word list: "<label> <number>" */
+KO_RX.push([/^(.+?) · (.+)$/,m=>{const a=tr(m[1]),b=tr(m[2]);return a!==m[1]&&b!==m[2]?a+' · '+b:null;}]);
+KO_RX.push([/^(.+?) ([\d,.]+)$/,m=>{const t=tr(m[1]);return t!==m[1]?`${t} ${m[2]}`:null;}]);
+
+/* memories (shown capitalised in a person's panel) */
+Object.assign(KO,{
+  'a new chief was chosen':'새 족장이 뽑힘','a new era began':'새 시대가 열림','awed by the divine ruler':'신성한 통치자에게 경외심을 느낌','became a grandparent':'조부모가 됨',
+  'bought fine clothes':'좋은 옷을 삼','bought good tools':'좋은 도구를 삼','bought jewelry':'장신구를 삼','came to power':'권력을 잡음','changed faith':'개종함','earned good money':'돈을 잘 벎',
+  'enjoyed a meal at the market':'시장에서 식사를 즐김','enjoyed good company':'즐거운 시간을 보냄','fell ill':'병에 걸림','found faith':'신앙을 얻음','founded a religion':'종교를 창시함',
+  'furnished the home':'집에 가구를 들임','got married':'결혼함','had a baby':'아기를 낳음','heard a sermon':'설교를 들음','is expecting a child':'아이를 가짐',
+  'lived through a meteor strike':'운석 충돌에서 살아남음','lost a close friend':'친한 친구를 잃음','lost a parent':'부모를 잃음','lost a sibling':'형제자매를 잃음','lost the war':'전쟁에서 짐',
+  'paid heavy taxes':'무거운 세금을 냄','prayed at the temple':'신전에서 기도함','published an autobiography':'자서전을 펴냄','recovered from the plague':'역병에서 회복함',
+  'rose up against hated rule':'미운 통치에 맞서 일어남','said a prayer':'기도를 드림','the hated rulers fell':'미운 통치자들이 무너짐','the war ended':'전쟁이 끝남',
+  'their town was conquered':'마을이 정복당함','war broke out':'전쟁이 일어남','was blessed by the gods':'신들의 축복을 받음','was caught in a fire':'불길에 휩싸임',
+  'was chosen by the gods to rule':'신들이 통치자로 택함','was cured by medicine':'약으로 나음','was shelled from the sea':'바다에서 포격을 당함','won independence':'독립을 얻음',
+  'won the war':'전쟁에서 이김','wore out their tools':'도구가 닳음','wrote a sacred commentary':'경전 주해를 씀','wrote holy scripture':'경전을 씀','struck gold':'금을 찾음','devout':'독실함',
+  'Deep Ocean':'깊은 바다','Shallow Water':'얕은 물','Beach':'해변','Grassland':'초원','Hills':'언덕','Mountains':'산','Snowy Peaks':'설산','Deposit':'매장층',
+  'Unclaimed land. Use the Life tools to bring it to life.':'주인 없는 땅입니다. 생명 도구로 생명을 불어넣으세요.',
+  'lines lead from its requirements,':'선은 선행 기술에서 이어지고,','lines to what it unlocks.':'선은 해금되는 기술로 이어집니다.','blue':'파란',
+  'none yet':'아직 없음','needs Warfare':'전술 필요','Drilling with':'훈련 중:','Serving in':'복무 중:','WAR':'전쟁',
+  'click a town or its land to choose it':'도시나 그 땅을 클릭해 고르세요','click a person':'사람을 클릭하세요','grandparents & grandchildren':'조부모와 손주',
+  'attack':'공격력','defense':'방어력','spouse':'배우자','parents':'부모','children':'자녀','siblings':'형제자매',
+});
+KO_RX.unshift(
+  [/^Learned of (.+)$/,m=>`${eulreul(TT(m[1]))} 알게 됨`],
+  [/^Lost their (child|spouse) (.+)$/,m=>`${m[1]==='child'?'자식':'배우자'} ${eulreul(m[2])} 잃음`],
+  [/^Read "(.+)"$/,m=>`「${m[1]}」을 읽음`],
+  [/^Finished writing "(.+)"$/,m=>`「${m[1]}」 집필을 마침`],
+  [/^The (.+) culture$/,m=>`${m[1]} 문화`],
+  [/^(.+) the (Human|Sheep|Cow|Deer|Rabbit|Chicken|Wolf|Bear|Horse|Pig|Goat|Fish|Boar|Fox)$/,m=>`${TT(m[2])} ${m[1]}`],
+  [/^General (\S+) (marched the division in column|ordered a flanking attack|ordered a wedge to charge|ordered the town encircled|sent a wedge round the enemy's flank|spread the ranks against enemy fire)$/,m=>`${m[1]} 장군이 ${{'marched the division in column':'사단을 종대로 진군시켰습니다','ordered a flanking attack':'측면 공격을 명령했습니다','ordered a wedge to charge':'쐐기진 돌격을 명령했습니다','ordered the town encircled':'도시 포위를 명령했습니다',"sent a wedge round the enemy's flank":'쐐기진을 적의 측면으로 돌렸습니다','spread the ranks against enemy fire':'적의 사격에 맞서 대열을 벌렸습니다'}[m[2]]}`],
+  [/^(.+) of$/,m=>{const t=NM(m[1]);return t!==m[1]?t+' —':null;}],
+  [/^of$/,()=>'·'],
+  [/^\((\d+) kills\)$/,m=>`(${m[1]}명 처치)`],
+  [/^(.+) in ([^\d]+)$/,m=>/[A-Za-z]/.test(m[1])?null:`${m[2]}, ${m[1]}`],
+  [/^by (.+), Y(\d+)$/,m=>`${m[1]} 지음, ${m[2]}년`],
+  [/^· holy scripture by (.+)$/,m=>`· ${m[1]}의 경전`],
+  [/^· latest:$/,()=>'· 최근:'],
+  [/^\((.+), Y(\d+), read (\d+)×\)$/,m=>`(${TT(m[1])}, ${m[2]}년, ${m[3]}번 읽힘)`],
+  [/^· researching (.+) \((\d+)%, about (\d+) (?:yrs?|years?) left\)$/,m=>`· ${TT(m[1])} 연구 중 (${m[2]}%, 약 ${m[3]}년 남음)`],
+  [/^Research speed: ([\d,]+) pts\/yr(?: \(yearly cap ([\d,]+)\)| — held at the yearly cap of ([\d,]+))(.*)$/,m=>`연구 속도: ${m[1]}점/년${m[2]?` (연간 한도 ${m[2]})`:` — 연간 한도 ${m[3]}에 묶임`}${m[4]}`],
+  [/^war slows research by (\d+)%$/,m=>`전쟁으로 연구가 ${m[1]}% 느려짐`],
+  [/^Researching now \((\d+)%\)$/,m=>`지금 연구 중 (${m[1]}%)`],
+  [/^([+-]\d+%?) (.+)$/,m=>{const t=tr(m[2]);return t!==m[2]?`${t} ${m[1]}`:null;}],
+  [/^([A-Z][A-Z' -]+[A-Z])$/,m=>{const k=m[1].toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());return KO[k]!==undefined?KO[k]:null;}],
+);
+KO_RX.push([/^([^—]+?) — (.+)$/,m=>{const a=tr(m[1]),b=tr(m[2]);return a!==m[1]&&b!==m[2]?a+' — '+b:null;}]);
+KO_RX.push([/^(.+?): (.+)$/,m=>{const a=tr(m[1]),b=tr(m[2]);return a!==m[1]&&b!==m[2]?a+': '+b:null;}]);
+function monIdx(m){const i=MONTHS.findIndex(x=>x===m||x.slice(0,3)===m);return i<0?0:i;}
+
+/* ---------------- the translator ---------------- */
+const TR_CACHE=new Map();
+function tr(s){
+  if(LANG!=='ko'||!s)return s;
+  let r=TR_CACHE.get(s);if(r!==undefined)return r;
+  r=trCore(s);
+  if(TR_CACHE.size>6000)TR_CACHE.clear();
+  TR_CACHE.set(s,r);return r;
+}
+function trCore(s){
+  if(!/[A-Za-z]/.test(s))return s;
+  if(KO[s]!==undefined)return KO[s];
+  const t=s.trim();if(t!==s){const r=tr(t);return r===t?s:s.replace(t,r);}
+  /* "Label: value" pairs, bullets and decorations around a phrase */
+  let m=/^([•·★☆♛⚔🕊🗳👑⚡🔥⚓🛡⚙▶❚\-—(]+\s*)(.+?)(\s*[)…:.!]*)$/u.exec(s);
+  if(/[:.!…]$/.test(s)&&KO[s.slice(0,-1)]!==undefined)return KO[s.slice(0,-1)]+s.slice(-1);
+  if(KO[cap1(s)]!==undefined&&/^[a-z]/.test(s))return KO[cap1(s)];
+  if(/^[A-Z][a-z]/.test(s)){const lo=s[0].toLowerCase()+s.slice(1);if(KO[lo]!==undefined)return cap1(KO[lo]);}
+  for(const [rx,fn] of KO_RX){const mm=rx.exec(s);if(mm){const out=fn(mm);if(out!==null&&out!==undefined)return out;}}
+  if(m&&(m[1].trim()||m[3])){const c=tr(m[2]);if(c!==m[2])return m[1]+c+m[3];const c2=tr(m[2]+m[3].trim());if(c2!==m[2]+m[3].trim())return m[1]+c2;}
+  const n=trName(s);if(n!==s)return n;
+  /* nothing matched: translate the game words it contains */
+  let w=s;for(const [rx,k] of KO_WORD_RX)w=w.replace(rx,(a,pre)=>pre+k);
+  return w;
+}
+const L=s=>LANG==='ko'&&typeof s==='string'?tr(s):s;
+
+/* translate the page as it changes */
+const TR_ATTRS=['title','placeholder','aria-label'];
+function trTextNode(n){
+  const v=n.nodeValue;if(!v||!/[A-Za-z]/.test(v))return;
+  const p=n.parentNode;if(!p||p.nodeName==='SCRIPT'||p.nodeName==='STYLE'||p.nodeName==='TEXTAREA'||p.closest&&p.closest('[data-notr]'))return;
+  const r=tr(v);if(r!==v)n.nodeValue=r;
+}
+function trElement(el){
+  if(el.nodeType===3){trTextNode(el);return;}
+  if(el.nodeType!==1||el.nodeName==='SCRIPT'||el.nodeName==='STYLE'||el.hasAttribute&&el.hasAttribute('data-notr'))return;
+  for(const a of TR_ATTRS){const v=el.getAttribute(a);if(v&&/[A-Za-z]/.test(v)){const r=tr(v);if(r!==v)el.setAttribute(a,r);}}
+  if(el.nodeName==='INPUT'&&(el.type==='button'||el.type==='submit')&&el.value){const r=tr(el.value);if(r!==el.value)el.value=r;}
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+  let n=w.nextNode();
+  while(n){
+    if(n.nodeType===3)trTextNode(n);
+    else if(n.nodeName!=='SCRIPT'&&n.nodeName!=='STYLE'){for(const a of TR_ATTRS){const v=n.getAttribute(a);if(v&&/[A-Za-z]/.test(v)){const r=tr(v);if(r!==v)n.setAttribute(a,r);}}}
+    n=w.nextNode();
+  }
+}
+let TR_OBS=null;
+function startTranslating(){
+  if(TR_OBS)return;
+  TR_OBS=new MutationObserver(muts=>{
+    for(const m of muts){
+      if(m.type==='characterData')trTextNode(m.target);
+      else if(m.type==='attributes'){const el=m.target,v=el.getAttribute(m.attributeName);if(v&&/[A-Za-z]/.test(v)){const r=tr(v);if(r!==v)el.setAttribute(m.attributeName,r);}}
+      else for(const n of m.addedNodes)trElement(n);
+    }
+  });
+  TR_OBS.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:TR_ATTRS});
+}
+function stopTranslating(){if(TR_OBS){TR_OBS.disconnect();TR_OBS=null;}}
+function setLanguage(l,quiet){
+  const prev=LANG;LANG=l==='ko'?'ko':'en';SETTINGS.lang=LANG;
+  document.documentElement.lang=LANG;document.body.classList.toggle('lang-ko',LANG==='ko');
+  TR_CACHE.clear();
+  if(typeof LABELS!=='undefined'){LABELS.clear();LABEL_W.clear();}
+  if(LANG==='ko'){startTranslating();trElement(document.body);}
+  else{stopTranslating();if(prev==='ko')restoreEnglish();}
+  if(!quiet)saveSettings();
+}
+/* back to English: rebuild what was translated in place */
+function restoreEnglish(){
+  for(const [id,txt] of RESTORE_TEXT){const el=$(id);if(el)el.textContent=txt;}
+  for(const [id,t] of RESTORE_TITLE){const el=$(id);if(el)el.title=t;}
+  $('view').setAttribute('aria-label','World map');$('mini').title='Minimap — click to jump';
+  const sp=$('speeds');if(sp)sp.setAttribute('aria-label','Simulation speed');
+  buildToolbar();setSpeed(UI.speed);setSound(AUDIO.on);
+  const bn=$('bNames');if(bn)bn.textContent='Names';
+  UI.statsHtml='';updateStats();
+  const be=$('bEras');if(be)be.dataset.n='';
+  $('toasts').innerHTML='';
+  if(UI.panel)renderPanel(true);
+  updateHint();
+  if(!$('modal').hidden)hideModal();
+}
+const RESTORE_TEXT=[['bWorld','World'],['bEras','Eras'],['bLaws','Laws'],['bSaves','Saves'],['bNew','New World'],['bSettings','⚙ Settings'],['bHelp','?'],['paused','PAUSED — press Space or ▶ Play']];
+const RESTORE_TITLE=[['bWorld','Countries, cultures, history and stats'],['bEras','Cultures waiting for your approval to enter a new era'],['bLaws','World laws: allow or forbid wars, truces, alliances, independence and revolts'],['bSound','Turn sound effects on or off'],['bNames','Toggle place names'],['bSaves','Save, load, export or import worlds'],['bNew','Create a new world'],['bSettings','Language and graphics quality'],['bHelp','How to play'],['pFav','Add to favorites'],['pFollow','Follow with camera'],['pClose','Close']];
+
+/* ---------------- help in Korean ---------------- */
+const HELP_KO=`<h2>픽셀 제네시스</h2>
+  <p>당신은 작은 세계의 신입니다. 땅을 빚고, 생명을 심고, 문명이 일어나는 것을 지켜보세요.</p>
+  <div class="sec">생명은 이렇게 움직입니다</div>
+  <p>• <b>생명</b> 도구에서 민족을 고르세요 — 유럽인, 페르시아인, 유대인, 일본인, 한국인, 중국인, 인도인, 아랍인, 아프리카인, 메소아메리카인, 폴리네시아인. 민족마다 이름, 옷, 건축, 그리고 역사에서 온 두 가지 장점이 있습니다.<br>
+  • 태어난 사람들은 떠돌다가 가까운 문화에 <b>합류</b>하거나 모여서 <b>새 문화를 세웁니다</b>.<br>
+  • 부족은 식량, 나무, 돌, 광석을 모으고 집과 농장을 지으며 자신만의 <b>기술 나무</b>를 연구합니다.<br>
+  • 지도력을 익힌 부족은 <b>나라</b>를 세웁니다. 나라는 교역하고, 동맹하고, <b>전쟁</b>하고, <b>휴전</b>합니다.<br>
+  • 모든 생명에게는 이름, 나이, 배고픔이 있습니다. 동물은 번식하고 늑대와 곰은 사냥합니다.<br>
+  • 사람을 살펴보면 <b>가계도</b>와 <b>재산</b>을, 나라를 살펴보면 <b>이름 바꾸기</b>, <b>전쟁 정책</b>, <b>세금</b>, <b>화폐와 환율, 교역</b>을 볼 수 있습니다.<br>
+  • <b>국가</b> 도구: 선전포고, 평화, 동맹, 조공국, 해방, 병합, 도시 할양, 독립, 반란, 건국, 수도 이전 — 도구를 고른 뒤 지도에서 나라나 도시를 클릭하세요.<br>
+  • <b>국경</b>: 새 도시는 작은 땅을 가지며, 사람들이 걸어 다니는 곳으로 조금씩 넓어지다가 다른 도시의 국경에서 멈춥니다. <b>국경 그리기</b>와 <b>국경 지우기</b>(지도 도구)로 직접 바꿀 수 있습니다.<br>
+  • <b>깃발</b>: 나라마다 깃발이 있습니다. 나라의 개요 탭에서 무늬, 색, 상징을 바꿀 수 있습니다.<br>
+  • <b>왕족</b>: 군주의 가족은 금테 가계도로 표시되고, 군주는 왕관을 쓰며 왕자와 공주는 칭호를 얻습니다.<br>
+  • <b>군대</b>: 도시의 병사들은 <b>사단</b>을 이루어 함께 야영하고, 행군하고, 포위하고, 싸웁니다. <b>전쟁술</b>을 익히면 <b>장군</b>이 대형(종대, 횡대, 쐐기진, 포위진), 태세, 공격 기동을 정합니다. 포위된 도시는 <b>점령률</b>을 보여 주며 100%가 되면 함락됩니다.<br>
+  • <b>요새</b>: 전쟁술을 익힌 나라의 도시는 둘레에 요새를 짓습니다 — 나무 <b>목책 요새</b>, 축성술의 <b>석조 요새</b>, 화약까지 익히면 대포를 갖춘 <b>성형 요새</b>. 병사들이 성벽에 올라 지키며, 요새가 하나라도 서 있으면 적은 도시를 점령할 수 없습니다. 조용한 해에는 저절로 수리됩니다.<br>
+  • <b>피해와 잔해</b>: 전쟁, 불, 번개, 운석, 포격에 맞은 건물은 금이 가고 부서집니다. 무너진 건물은 <b>잔해</b>를 남기며, 건축가들이 잔해를 치워야 그 자리에 다시 지을 수 있습니다. 손상된 건물은 평화로울 때 수리됩니다.<br>
+  • <b>달력</b>: 1년은 30일짜리 12달입니다. 위쪽 막대에 오늘의 날짜와 계절이 나오며, 1배속에서는 1초에 3일이 흐릅니다(1년은 2분).<br>
+  • <b>개혁과 즉위</b>: 나라의 개요 탭에서 정부 형태를 바꾸거나(일본인의 연합은 <b>막부</b>가 됩니다) 아무 시민이나 통치자로 세울 수 있습니다. 신이 고른 통치자는 <b>신권</b>을 얻어 투표로 물러나지 않습니다.<br>
+  • <b>Esc</b>는 살펴보기 도구로 돌아갑니다(한 번 더 누르면 패널을 닫습니다).<br>
+  • <b>지도</b> 도구는 나라, 정착지, 민족, 문화, 종교, 행복별로 땅을 칠합니다.<br>
+  • 모든 사람에게는 <b>네 가지 특성</b>과 <b>행복</b>이 있습니다. 오랜 불행은 반란이나 폭동으로 이어집니다.<br>
+  • 신비주의를 아는 문화에서 <b>종교</b>가 생겨나고, 화폐를 아는 도시에는 <b>시장</b>이 서며, 글을 아는 문화는 <b>책</b>을 씁니다.<br>
+  • 문화는 새 시대에 들어가기 전에 <b>당신의 승인</b>을 기다립니다 — 위쪽 막대의 <b>시대</b>를 쓰세요.<br>
+  • 위쪽 막대의 <b>세계</b>에서 연대기, 전쟁, 순위, 통계를 볼 수 있고, <b>저장</b>에서 6개의 저장 칸과 3분마다 자동 저장을 씁니다.<br>
+  • <b>⚙ 설정</b>에서 언어(English / 한국어)와 그래픽 품질(낮음, 중간, 높음 — 셰이더)을 바꿀 수 있습니다.<br>
+  • 위쪽 막대는 옆으로 밀어서(또는 마우스 휠로) 모든 버튼을 볼 수 있습니다.</p>
+  <div class="sec">조작</div>
+  <div class="kv"><span>지도 이동</span><span>오른쪽/가운데 드래그, 살펴보기로 드래그, 또는 <kbd>WASD</kbd></span><span>확대/축소</span><span>마우스 휠, 핀치, 또는 <kbd>+</kbd> <kbd>-</kbd></span><span>일시정지</span><span><kbd>Space</kbd> 또는 일시정지 버튼 — 멈춘 동안에도 모든 도구를 쓸 수 있습니다</span><span>속도</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½배, 1배, 3배, 10배, 30배, 100배, 250배. 1배속에서는 1초에 3일이 흐릅니다</span><span>패널 닫기</span><span><kbd>Esc</kbd></span></div>
+  <div class="btns"><button id="mClose">생명이 있으라</button></div>`;
+
+/* =====================================================================
    MAIN: world setup & loop
    ===================================================================== */
 function randomLand(pred,tries){
@@ -8894,16 +9753,19 @@ function frame(now){
       while(acc>=1){simTick();acc-=1;if(performance.now()-t0>budget){acc=Math.min(acc,.999);break;}}
     }
     G.alpha=UI.speed>0?clamp(acc,0,1):1;
+    if(UI.speed>0)ANIM_T+=Math.min(dt*TICK_HZ*UI.speed,dt*12);
     updateFx();
     ambientSounds();
     autosaveCheck(now);
-    {const r0=performance.now();render();renderMs=renderMs*.9+(performance.now()-r0)*.1;}
+    {const r0=performance.now();render();glRender();renderMs=renderMs*.9+(performance.now()-r0)*.1;}
     if(now-lastUI>400){lastUI=now;updateStats();renderPanel(false);}
   }catch(e){acc=0;if(!frame.errs||frame.errs<5){frame.errs=(frame.errs||0)+1;console.error(e);}}
   requestAnimationFrame(frame);
 }
 function boot(){
   compilePalettes();
+  setGraphics(SETTINGS.gfx,true);
+  setLanguage(SETTINGS.lang,true);
   buildToolbar();
   bindUI();
   setSpeed(1);
