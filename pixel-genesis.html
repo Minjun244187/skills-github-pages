@@ -93,6 +93,11 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 #bEras.alert{background:#7a5a10;box-shadow:inset 0 0 0 1px var(--gold),inset -2px -2px 0 rgba(0,0,0,.4);color:#fff6d8;animation:pulse 1.2s steps(2) infinite}
 @keyframes pulse{50%{background:#a07a18}}
 @media (prefers-reduced-motion:reduce){#bEras.alert{animation:none}}
+.bkic{image-rendering:pixelated;width:24px;height:28px;flex:none;vertical-align:middle;margin-right:2px}
+.inv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;margin:0 0 6px}
+.islot{display:flex;gap:6px;align-items:center;background:#120f1c;border:2px solid #000;box-shadow:inset 0 0 0 1px var(--hi);padding:3px 6px;line-height:1.05}
+.islot.empty{opacity:.55}
+.iic{font-size:18px;width:22px;text-align:center;flex:none}
 .eraBox{background:#3a2e12;border:2px solid #000;box-shadow:inset 0 0 0 1px var(--gold);padding:5px 8px;margin:0 0 8px}
 .toast.era{box-shadow:inset 0 0 0 2px #e0b840,4px 4px 0 rgba(0,0,0,.5)}
 .slots{display:flex;flex-direction:column;gap:5px;margin-top:8px}
@@ -232,6 +237,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .toast{pointer-events:auto;padding:5px 9px;cursor:pointer;font-size:17px;line-height:1.1;animation:tin .25s steps(4)}
 .toast.war,.toast.capture,.toast.fall{border-color:#000;box-shadow:inset 0 0 0 2px #a03a30,4px 4px 0 rgba(0,0,0,.5)}
 .toast.peace,.toast.alliance{box-shadow:inset 0 0 0 2px #3a8ac0,4px 4px 0 rgba(0,0,0,.5)}
+.toast.disease{box-shadow:inset 0 0 0 2px #6aa040,4px 4px 0 rgba(0,0,0,.5);color:#d8f0c0}
 .toast.royal{box-shadow:inset 0 0 0 2px #ffd23a,4px 4px 0 rgba(0,0,0,.5);color:#ffe9a0}
 .toast.royaldeath{box-shadow:inset 0 0 0 2px #8a7aa8,4px 4px 0 rgba(0,0,0,.5);color:#d8cfe8}
 .toast.country,.toast.culture{box-shadow:inset 0 0 0 2px var(--gold),4px 4px 0 rgba(0,0,0,.5)}
@@ -634,7 +640,9 @@ const BUILD={
   barracks:{name:'Barracks', cost:{wood:30,stone:25}, time:180,tech:'warfare'},
   market:  {name:'Market',   cost:{wood:25,stone:15}, time:150,tech:'currency'},
   tower:   {name:'Tower',    cost:{wood:5,stone:30},  time:160,tech:'engineering'},
-  fort:    {name:'Fort',     cost:{wood:30,stone:20}, time:220,tech:'warfare'},
+  fort:    {name:'Fort',     cost:{wood:30,stone:20}, time:220},
+  wall:    {name:'Wall',     cost:{wood:3},           time:40, tech:'warfare'},
+  gate:    {name:'Gate',     cost:{wood:9},           time:90, tech:'warfare'},
   castle:  {name:'Castle',   cost:{wood:40,stone:120},time:400,cap:12,tech:'feudalism'},
   aqueduct:{name:'Aqueduct', cost:{stone:60},         time:220,tech:'aqueducts'},
   university:{name:'University',cost:{wood:30,stone:50},time:260,tech:'education'},
@@ -686,7 +694,7 @@ const G=freshState();
 function resetState(){Object.assign(G,freshState());}
 resetState();
 
-const LOUD_KINDS=new Set(['faith','unrest','era','war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath','fort']);
+const LOUD_KINDS=new Set(['faith','unrest','era','war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath','fort','disease']);
 /* ---------------- calendar ----------------
    A year has 12 months of 30 days; each month lasts 20 simulation ticks. */
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -1905,12 +1913,94 @@ const ICON_ROWS={
 };
 const ICON_PAL={k:'#111111',Y:'#ffd23a',g:'#3d8f35',G:'#66b84e',o:'#2a6a28',t:'#6b4423',b:'#3277b8',B:'#5fa0d8',s:'#555a60',S:'#b8c0c8',w:'#e8e8e8',E:'#ff6a1a',e:'#ffb02a',y:'#fff27a'};
 function rowIcon(name){return iconCanvas(x=>drawRows(x,ICON_ROWS[name],ICON_PAL));}
+/* the plague icon recoloured for each disease */
+function diseaseIcon(d){const D=DISEASES[d];return iconCanvas(x=>drawRows(x,ICON_ROWS.plague,Object.assign({},ICON_PAL,{g:sh(D.col,.75),G:D.col})));}
+/* a wild-eyed red face */
+function madnessIcon(){return iconCanvas(x=>drawRows(x,[
+  "................",
+  ".....rrrrrr.....",
+  "...rrRRRRRRrr...",
+  "..rRRRRRRRRRRr..",
+  "..rRwwkRRkwwRr..",
+  ".rRRwkwRRwkwRRr.",
+  ".rRRwwwRRwwwRRr.",
+  ".rRRRRRRRRRRRRr.",
+  ".rRRkkkkkkkkRRr.",
+  ".rRRkwkwkwkkRRr.",
+  "..rRRkkkkkkRRr..",
+  "..rrRRRRRRRRrr..",
+  "....rrrRRrrr....",
+  "......rrrr......",
+  "................",
+  "................"],{r:'#7a1a14',R:'#e0402e',w:'#ffffff',k:'#111111'}));}
 function animalIcon(sp){
   return iconCanvas(x=>{const s=animalSprite(sp,0,1,true);let sc=Math.min(16/s.width,16/s.height);sc=sc>=1?Math.floor(sc):sc;const w=Math.round(s.width*sc),h=Math.round(s.height*sc);x.drawImage(s,Math.floor((16-w)/2),Math.floor((16-h)/2),w,h);});
 }
 function humanIcon(h){
   const H=HERITAGE[h];
   return iconCanvas(x=>{const fake={age:25,sex:1,village:0,culture:0,hair:H.hair[0],skin:H.skin[0],armor:0,weapon:0,id:-1,dir:1,eth:h,iconCloth:H.iconCloth||H.accent2};const s=humanSprite(fake,0);x.drawImage(s,Math.floor((16-s.width)/2),0);});
+}
+
+/* ---------------- town walls (20 x 16+H) ----------------
+   One tile of wall: a post in the middle and an arm toward each linked neighbour (an
+   8-bit mask, bit k for direction WALL_DIRS[k]). Each arm is drawn as a row of upright
+   slices, back to front, so walls running north-south show their top walk and walls
+   running east-west show their face. The tile's ground centre sits at (10, H+8). */
+const WALL_DIRS=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+const wallCache=new Map();
+function wallSprite(tier,kind,mask,flag){
+  const key=tier+'|'+kind+'|'+mask+'|'+flag;
+  let c=wallCache.get(key);if(c)return c;
+  const H=tier===3?9:tier===2?13:12,TW=kind==='tower'?(tier===3?5:7):0,GH=kind==='gate'?4:0;
+  const Wd=20,Ht=16+H+TW+GH+(kind!=='wall'?4:0),p=painter(Wd,Ht),gy0=Ht-8,cx=10;
+  /* colours per wall kind */
+  const PAL=tier===1?{f:'#8a5a30',d:'#6a4224',t:'#b07a48',m:'#4a2c18'}
+    :tier===2?{f:'#a8a39a',d:'#8a857c',t:'#c8c3ba',m:'#6e6a62'}
+    :{f:'#b0aba2',d:'#8a857c',t:'#7a9a4a',m:'#5a7a34'};
+  /* one upright slice of wall, w wide, h tall, standing on ground point (gx,gy) */
+  const slice=(gx,gy,w,h,ns)=>{
+    const x0=Math.round(gx-w/2),top=Math.round(gy)-h;
+    for(let x=x0;x<x0+w;x++){
+      const lx=((x-2)%16+16)%16,edge=x===x0||x===x0+w-1;
+      for(let y=top;y<Math.round(gy);y++){
+        const ry=y-top;let col;
+        if(tier===1){col=(lx>>1)%2?PAL.f:PAL.d;if(ry===0)col=lx%2?null:PAL.t;else if(ry===1)col=PAL.t;if(ry===Math.round(h*.45))col=PAL.m;}
+        else if(tier===2){col=ry<2?PAL.t:((ry%4)===3||((lx+((ry>>2)%2)*2)%4)===0)?PAL.m:PAL.f;}
+        else{col=ry<3?(ry===2?PAL.m:PAL.t):ry===3?PAL.d:(ry%3===2?PAL.d:PAL.f);}
+        if(col&&edge&&ns&&ry>1)col=sh(col,.82);
+        if(col)p.px(x,y,col);
+      }
+    }
+  };
+  /* ground points of every slice, sorted back to front */
+  const pts=[];
+  for(let k=0;k<8;k++){if(!(mask>>k&1))continue;const [dx,dy]=WALL_DIRS[k];
+    for(let s=1;s<=8;s++)pts.push({x:cx+dx*s,y:gy0+dy*s,ns:dx===0||dy!==0});}
+  pts.sort((a,b)=>a.y-b.y||a.x-b.x);
+  /* a gatehouse or tower stands over the wall that runs into it, so its arms go first */
+  const big=kind!=='wall',front=big?[]:pts.filter(q=>q.y>gy0),back=big?pts:pts.filter(q=>q.y<=gy0);
+  for(const q of back)slice(q.x,q.y,q.ns?6:5,H,q.ns);
+  /* the middle: a plain post, a tower or a gatehouse */
+  if(kind==='tower'){
+    const w=tier===3?12:10,h=H+TW;slice(cx,gy0+1,w,h,false);
+    const top=gy0+1-h;
+    if(tier===1){p.rect(cx-w/2,top+2,w,1,PAL.m);p.rect(cx-1,top+5,2,2,'#2a1a10');}
+    else{for(let x=cx-w/2;x<cx+w/2;x+=3)p.rect(x,top-2,2,2,tier===3?PAL.f:PAL.t);p.rect(cx-1,top+5,2,3,'#2a2a2a');if(tier===3){p.rect(cx-4,top+4,2,1,'#2a2a2a');p.rect(cx+2,top+4,2,1,'#2a2a2a');}}
+    p.rect(cx,top-8,1,7,'#5a4a3a');p.rect(cx+1,top-8,4,3,flag);p.rect(cx+1,top-6,4,1,sh(flag,.7));
+  }else if(kind==='gate'){
+    const w=16,h=H+GH;slice(cx,gy0+1,w,h,false);
+    const top=gy0+1-h,ay=gy0+1-Math.round(h*.62);
+    /* the arch and its doors */
+    p.rect(cx-3,ay,6,gy0+1-ay,'#2a1a10');p.rect(cx-2,ay-1,4,1,'#2a1a10');
+    for(let y=ay+1;y<gy0+1;y+=2)p.rect(cx-3,y,6,1,'#5a3a20');p.rect(cx,ay,1,gy0+1-ay,'#3a2414');
+    if(tier!==1)for(let x=cx-8;x<cx+8;x+=3)p.rect(x,top-2,2,2,tier===3?PAL.f:PAL.t);
+    else for(const x of [cx-8,cx+6]){p.rect(x,top-3,2,3,PAL.d);p.px(x,top-4,PAL.t);}
+    p.rect(cx-6,top-9,1,8,'#5a4a3a');p.rect(cx-5,top-9,4,3,flag);p.rect(cx-5,top-7,4,1,sh(flag,.7));
+  }else slice(cx,gy0,6,H+(tier===2?2:1),true);
+  for(const q of front)slice(q.x,q.y,q.ns?6:5,H,q.ns);
+  /* stone walls carry battlements along their east-west runs */
+  if(tier===2&&kind==='wall')for(const k of [0,4])if(mask>>k&1){const s=k?-1:1;for(let t=2;t<=8;t+=3)p.rect(cx+s*t-1,gy0-H-2,2,2,PAL.t);}
+  c=p.c;if(wallCache.size>600)wallCache.clear();wallCache.set(key,c);return c;
 }
 
 /* =====================================================================
@@ -2423,6 +2513,7 @@ function updateUnit(u){
   if(u.age>=u.maxAge){killUnit(u,'old age');return;}
   if(u.sick){diseaseTick(u);if(u.dead)return;}
   if(u.preg>0){if(--u.preg===0){if(onWaterOrAir(u))u.preg=1;else giveBirth(u);}}
+  if(u.mad&&madTick(u))return;
   if(u.sp==='human')humanTick(u);else animalTick(u,S);
 }
 function killUnit(u,cause,killer){
@@ -2458,22 +2549,7 @@ function giveBirth(m){
   m.pregBy=0;
 }
 
-/* ---------------- disease ----------------
-   The sick lose health every tick and spread it to their own kind nearby.
-   Few recover (people do better with medicine and hospitals); survivors are immune. */
-// u.sick holds the strain's strength: each passing-on weakens it a little, so outbreaks burn out.
-function infect(u,str=1){if(u.dead||u.sick||u.immune||str<.3)return false;u.sick=str;u.sickT=G.tick;mood(u,-10,'fell ill');return true;}
-function diseaseTick(u){
-  u.hp-=u.maxHp*.0022;
-  if(u.hp<=0){killUnit(u,'plague');return;}
-  if((G.tick+u.id)%30!==0)return;
-  let rec=.012;
-  if(u.sp==='human'){rec+=.008*(bonusOf(u.culture).heal||0);const v=villageOf(u);if(v&&v.hasHospital)rec+=.03;}
-  if(chance(rec)){u.sick=0;u.immune=true;addFx('star',u.x,u.y-1);mood(u,12,'recovered from the plague');return;}
-  const human=u.sp==='human',slow=human&&has(cult(u),'sanitation')?.5:1;
-  const s2=u.sick*.93;forNear(u.x,u.y,1.6,o=>{if(o!==u&&(human?o.sp==='human':o.sp===u.sp)&&chance(.18*slow*u.sick))infect(o,s2);});
-  if(chance(.25))addFx('plague',u.x,u.y-.5,{r:.4});
-}
+/* diseases live in 05b_disease.js */
 
 /* ---------------- combat ---------------- */
 function attack(a,b){
@@ -2492,7 +2568,7 @@ function attack(a,b){
   else if(wk==='musket'||wk==='rifle'||wk==='mg'||wk==='laser'||wk==='plasma')addFx('shot',a.x,a.y-.5,{tx:b.x,ty:b.y-.5,col:wk==='laser'?'#ff4040':wk==='plasma'?'#40f0ff':'#ffe14a',k:wk});
   if(b.hp<=0){
     if(a.sp==='human'&&b.sp==='human'&&(a.army||b.army))armyKill(a,b);
-    killUnit(b,a.sp==='human'?'slain by '+a.name:'killed by a '+SPECIES[a.sp].name.toLowerCase(),a);
+    killUnit(b,a.sp==='human'?'slain by '+a.name+(a.mad?' in a fit of madness':''):'killed by a '+(a.mad?'mad ':'')+SPECIES[a.sp].name.toLowerCase(),a);
     if(a.sp==='human')a.kills++;
     return;
   }
@@ -2622,6 +2698,175 @@ function spawnHuman(x,y,o){
   const i=(y|0)*W+(x|0);if(!walkable(i))return null;
   if(G.humans>=HUMAN_CAP)return null;
   return newUnit('human',(x|0)+.5,(y|0)+.5,o);
+}
+
+/* =====================================================================
+   DISEASES
+   Five sicknesses, each with its own course:
+     Plague     — deadly; few recover, survivors are immune for life
+     Cholera    — spreads through foul water; fierce but short; aqueducts and sewers check it
+     Smallpox   — very catching; survivors are immune; Vaccination ends it
+     Influenza  — the most catching and the mildest; immunity wears off after a few years
+     Leprosy    — creeps slowly from person to person and lingers for years; it wastes the body
+                  but seldom kills by itself
+   The sick lose health every tick and pass it to their own kind nearby. Every passing-on
+   weakens the strain a little (u.sick holds its strength), so outbreaks burn out.
+   Crowded towns now and then fall sick on their own; the chronicle announces each outbreak,
+   each town it reaches and the end of it.
+   ===================================================================== */
+const DISEASES={
+  plague:  {name:'Plague',   col:'#7ad04a',dark:'#3a7a2a',dmg:.0022, rec:.012,spread:.18,range:1.6,imm:0,     w:14},
+  cholera: {name:'Cholera',  col:'#5ab8e8',dark:'#24648e',dmg:.0034, rec:.035,spread:.11,range:2.4,imm:TPY*6, w:22,water:true},
+  smallpox:{name:'Smallpox', col:'#e8735f',dark:'#962c24',dmg:.0016, rec:.022,spread:.26,range:1.8,imm:0,     w:16,vaccine:true},
+  flu:     {name:'Influenza',col:'#f0d070',dark:'#9a8430',dmg:.0007, rec:.07, spread:.32,range:1.8,imm:TPY*4, w:30},
+  leprosy: {name:'Leprosy',  col:'#c8b090',dark:'#6e5e46',dmg:.0003, rec:.006,spread:.004,range:1.1,imm:0,    w:8,floor:.3},
+};
+const DISEASE_IDS=Object.keys(DISEASES);
+const DISEASE_TOOLS={plague:'plague',d_cholera:'cholera',d_smallpox:'smallpox',d_flu:'flu',d_leprosy:'leprosy'};
+const disOf=u=>DISEASES[u.dis]?u.dis:'plague';
+const disLower=d=>d==='flu'?'influenza':DISEASES[d].name.toLowerCase();
+/* a survivor's protection: for life, or for some years */
+function isImmune(u,d){
+  if(d==='plague'&&u.immune)return true;          /* worlds saved before there were several diseases */
+  const t=u.imm&&u.imm[d];return t===true||(!!t&&t>G.tick);
+}
+function immunities(u){
+  const out=[];if(u.immune)out.push('plague');
+  if(u.imm)for(const d in u.imm)if(DISEASES[d]&&!out.includes(d)&&isImmune(u,d))out.push(d);
+  return out;
+}
+/* catch a disease; how: 'start' (a fresh outbreak), 'god' (the gods' tool) or undefined (caught from someone) */
+function infect(u,str=1,d='plague',how){
+  if(u.dead||u.sick||str<.3||!DISEASES[d]||isImmune(u,d))return false;
+  if(u.sp==='human'&&DISEASES[d].vaccine&&has(cult(u),'vaccines'))return false;
+  u.sick=str;u.dis=d;u.sickT=G.tick;
+  if(u.sp==='human'){mood(u,-10,'fell ill');const v=villageOf(u);if(v&&v.alive)noteOutbreak(v,d,how,u.x,u.y);}
+  return true;
+}
+/* get well (or be cured), with the immunity the disease leaves */
+function cure(u){
+  const d=disOf(u),D=DISEASES[d];u.sick=0;
+  if(!u.imm)u.imm={};u.imm[d]=D.imm?G.tick+D.imm:true;
+}
+function diseaseTick(u){
+  const d=disOf(u),D=DISEASES[d];
+  if(!D.floor||u.hp>u.maxHp*D.floor)u.hp-=u.maxHp*D.dmg;
+  if(u.hp<=0){const v=u.sp==='human'?villageOf(u):null;if(v&&v.outb&&v.outb[d])v.outb[d].dead++;killUnit(u,disLower(d));return;}
+  if((G.tick+u.id)%30!==0)return;
+  let rec=D.rec;
+  const human=u.sp==='human',v=human?villageOf(u):null;
+  if(human){rec+=.008*(bonusOf(u.culture).heal||0);if(v&&v.hasHospital)rec+=d==='leprosy'?.01:.03;}
+  if(chance(rec)){cure(u);addFx('star',u.x,u.y-1);mood(u,12,'recovered from '+disLower(d));return;}
+  let slow=1;
+  if(human){const c=cult(u);if(has(c,'sanitation'))slow*=D.water?.35:.5;if(D.water&&v&&v.hasAqueduct)slow*=.5;}
+  const s2=u.sick*.93;
+  forNear(u.x,u.y,D.range,o=>{if(o!==u&&(human?o.sp==='human':o.sp===u.sp)&&chance(D.spread*slow*u.sick))infect(o,s2,d);});
+  if(chance(.25))addFx('plague',u.x,u.y-.5,{r:.4,col:D.col});
+}
+
+/* ---------------- outbreaks in towns ---------------- */
+function noteOutbreak(v,d,how,x,y){
+  if(!v.outb)v.outb={};
+  const o=v.outb[d];if(o){o.n++;return;}
+  v.outb[d]={t:G.tick,n:1,dead:0};
+  if(how==='god')return;    /* the gods' own deed is written by the tool */
+  const D=DISEASES[d];
+  log(how==='start'?`An outbreak of ${disLower(d)} began in ${v.name}`:`${D.name} spread to ${v.name}`,'disease',x,y);
+}
+function outbreakSick(v,d){let n=0;for(const m of v.members)if(!m.dead&&m.sick&&disOf(m)===d)n++;return n;}
+/* how likely a town is to fall sick on its own this year */
+function outbreakRisk(v){
+  if(v.pop<10)return 0;
+  const c=G.cultures.get(v.culture);
+  let p=.004+(v.pop-10)/5000;
+  if(v.pop>v.cap)p*=2;
+  if(v.hasHospital)p*=.6;
+  if(has(c,'sanitation'))p*=.45;
+  return Math.min(.03,p);
+}
+function pickDisease(v){
+  const c=G.cultures.get(v.culture),san=has(c,'sanitation');
+  const w=DISEASE_IDS.map(d=>{let x=DISEASES[d].w;
+    if(d==='cholera'&&(san||v.hasAqueduct))x*=.3;
+    if(d==='plague'&&san)x*=.5;
+    if(d==='smallpox'&&has(c,'vaccines'))x=0;
+    return x;});
+  let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let k=0;k<w.length;k++){r-=w[k];if(r<=0)return DISEASE_IDS[k];}
+  return 'flu';
+}
+function startOutbreak(v,d){
+  const pool=v.members.filter(m=>!m.dead&&!m.sick&&!m.migr&&!isImmune(m,d));if(!pool.length)return false;
+  const n=Math.min(pool.length,randi(1,3));let got=0,first=null;
+  for(let k=0;k<n;k++){const m=pool.splice(randi(0,pool.length-1),1)[0];if(infect(m,.8,d,'god')){got++;first=first||m;}}
+  if(!got)return false;
+  log(`An outbreak of ${disLower(d)} began in ${v.name}`,'disease',first.x,first.y);
+  return true;
+}
+/* once a year: new outbreaks, and old ones that have run their course */
+function diseaseYear(){
+  for(const v of G.villages.values()){
+    if(!v.alive){if(v.outb)v.outb=null;continue;}
+    if(v.outb)for(const d of Object.keys(v.outb)){
+      const o=v.outb[d];if(!DISEASES[d]){delete v.outb[d];continue;}
+      if(G.tick-o.t<30||outbreakSick(v,d))continue;
+      log(`The ${disLower(d)} in ${v.name} has passed${o.dead?` — ${o.dead} dead`:''}`,'diseaseEnd',v.x,v.y);
+      delete v.outb[d];
+    }
+    if(chance(outbreakRisk(v)))startOutbreak(v,pickDisease(v));
+  }
+}
+/* the sicknesses going round a town, for its panel */
+function outbreakSummary(v){
+  if(!v.outb)return '';
+  const out=[];for(const d in v.outb){if(!DISEASES[d])continue;const o=v.outb[d],n=outbreakSick(v,d);
+    out.push(`${DISEASES[d].name} · ${n} sick${o.dead?` · ${o.dead} dead`:''}`);}
+  return out.join('<br>');
+}
+
+/* =====================================================================
+   MADNESS
+   The gods' Madness tool drives creatures out of their minds: for a year and a half a mad
+   creature goes for anything alive it can see — people, animals, its own family — and
+   those it attacks fight back or run. A mad human keeps whatever weapon they carry.
+   When the madness passes they come to their senses (if they live that long).
+   ===================================================================== */
+const MAD_TIME=360,MAD_SIGHT=7;
+function madden(u){
+  if(u.dead||u.sp==='human'&&u.age<4)return false;
+  if(u.sp==='human'){if(onWaterOrAir(u))return false;if(u.task)endTask(u);u.fort=0;if(u.army){u.army=0;u.general=0;}mood(u,-15,'was driven mad by the gods','war');}
+  else{u.task=null;u.path=null;}
+  u.mad=G.tick+MAD_TIME;u.madTarget=0;u.madKills=u.madKills||0;
+  addFx('bang',u.x,u.y-1);
+  return true;
+}
+function madTick(u){
+  if(G.tick>=u.mad){
+    u.mad=0;u.madTarget=0;u.path=null;
+    if(u.sp==='human'){mood(u,-4,'came to their senses');}
+    addFx('star',u.x,u.y-1);return false;
+  }
+  if(u.sp==='human'){if(u.task)endTask(u);}else u.task=null;
+  /* madness drives out hunger */
+  if(u.food<40)u.food=40;
+  let p=u.madTarget?G.byId.get(u.madTarget):null;
+  if(!p||p.dead||p.hidden||dist(u.x,u.y,p.x,p.y)>MAD_SIGHT+3||(p.sp==='human'&&onWaterOrAir(p))){
+    p=nearest(u.x,u.y,MAD_SIGHT,o=>o!==u&&!o.hidden&&!(o.sp==='human'&&onWaterOrAir(o))&&!avoided(u,o));
+    u.madTarget=p?p.id:0;u.path=null;
+  }
+  if(!p){
+    /* nothing in sight: roam about looking for something */
+    if(!u.path&&(G.tick+u.id)%20===0){const gi=findTile(u.x+rand(-6,6),u.y+rand(-6,6),2,walkable);if(gi>=0){u.path=findPath(idxOf(u),gi,300);u.pi=0;}}
+    if(u.path)stepMove(u,1.1);
+    return true;
+  }
+  const range=u.sp==='human'?rangeOf(u):.9;
+  if(dist(u.x,u.y,p.x,p.y)<=range){
+    u.path=null;u.dir=p.x>u.x?1:-1;
+    const was=p.dead;attack(u,p);
+    if(!was&&p.dead){u.madKills++;u.madTarget=0;}
+  }else if(!chase(u,p,1.2)){giveUp(u,p.id);u.madTarget=0;}
+  return true;
 }
 
 /* =====================================================================
@@ -2835,7 +3080,7 @@ function takeUpgrades(u,v){
 
 /* ---------------- soldiers ---------------- */
 function soldierThink(u,v,k){
-  if(u.fort){const b=G.buildings.get(u.fort);if(fortStands(b)&&b.v===v.id){u.task={type:'garrison',b:b.id,t:0,life:k&&k.wars.size?600:300,spot:(u.id>>1)%FORT_SPOTS.length};return true;}u.fort=0;}
+  if(u.fort){const b=G.buildings.get(u.fort);if(fortStands(b)&&b.v===v.id){u.task={type:'garrison',b:b.id,t:0,life:k&&k.wars.size?600:300};return true;}u.fort=0;}
   const a=armyOf(u);
   if(a&&a.v===v.id){u.task={type:'army',t:0};return true;}
   if(!k||!k.wars.size){
@@ -2951,9 +3196,9 @@ function tryConceive(u,v){
 }
 function joinVillage(u,v){
   if(!u.culture){u.culture=v.culture;const c=G.cultures.get(v.culture);if(c)log(`${u.name} joined the ${c.name} people of ${v.name}`,'join',v.x,v.y);}
-  u.village=v.id;u.joined=G.year;u.homeFail=0;u.badV.length=0;
+  u.village=v.id;u.joined=G.year;u.homeFail=0;u.homeless=false;u.badV.length=0;
 }
-function leaveVillage(u){u.village=0;u.job='idle';u.soldier=false;u.homeFail=0;}
+function leaveVillage(u){u.village=0;u.homeless=false;u.job='idle';u.soldier=false;u.homeFail=0;}
 
 /* ---------------- task runner ---------------- */
 function endTask(u){if(u.trip||u.veh)endTrip(u);u.boatAt=-1;const t=u.task;if(t&&t.res&&t.tile!==undefined)resv[t.tile]=0;if(t&&(t.type==='build'||t.type==='clear'||t.type==='repair')){const b=G.buildings.get(t.bid);if(b&&b.builders>0)b.builders--;}u.task=null;u.path=null;}
@@ -3178,9 +3423,9 @@ function runHumanTask(u){
         if(r==='arrived'){u.task={type:'siege',vid:tv.id,t:0,life:260};}
       }else{
         if(t.t>t.life){endTask(u);return;}
-        /* the town's forts must fall first */
+        /* while the town's wall stands whole, it must be breached first */
         const fg=siegeFortGoal(tv,u.x,u.y);
-        if(fg){if(dist(u.x,u.y,fg.b.x+.5,fg.b.y+.5)<=Math.max(1.4,isRanged(u)?rangeOf(u):0))attackFort(u,fg.b);else moveNear(u,fg.x,fg.y);return;}
+        if(fg){if(dist(u.x,u.y,fg.b.x+.5,fg.b.y+.5)<=Math.max(1.8,isRanged(u)?rangeOf(u):0))attackFort(u,fg.b);else moveNear(u,fg.x,fg.y);return;}
         if(!u.path&&chance(.04)){const gi=findTile(tv.x+rand(-3,3),tv.y+rand(-3,3),2,walkable);if(gi>=0){u.path=findPath(idxOf(u),gi,300);u.pi=0;}}
         if(u.path)stepMove(u);
       }
@@ -3428,9 +3673,10 @@ function moodTick(u){
   if(u.sick)b-=10;
   const o=u.own;if(o){if(o.furniture)b+=2;if(o.gadget)b+=3;if(o.clothes&&G.year-o.clothes<8)b+=has4(u,'proud')?3:1;if(o.jewel)b+=has4(u,'greedy')||has4(u,'proud')?3:1;}
   if(u.hp<u.maxHp*.5)b-=5;
-  if(!v)b-=u.culture?8:3;
+  if(!v)b-=u.culture?8:3;           /* no town: sleeping rough on the road */
   else{
-    if(v.pop>v.cap)b-=8;
+    if(u.homeless)b-=has4(u,'content')||has4(u,'humble')?8:12;
+    else if(v.pop>v.cap)b-=2;
     b+=v.level*.5;
     if(v.hasTemple)b+=has4(u,'devout')?8:2;
     if(v.hasMarket)b+=1;
@@ -3583,8 +3829,43 @@ function approveEra(c){
   for(const vv of G.villages.values())if(vv.alive&&vv.culture===c.id)moodAll(vv.members,6,'a new era began','learn');
   chooseResearch(c);
 }
+/* ---------------- the gods' hand in research ---------------- */
+function cultureSeat(c){for(const v of G.villages.values())if(v.alive&&v.culture===c.id)return v;return null;}
+/* everything still missing on the way to a technology, prerequisites first */
+function techPrereqs(c,id){const out=[],seen=new Set();const go=x=>{if(seen.has(x)||c.techs.has(x))return;seen.add(x);for(const r of TECH[x].req)go(r);out.push(x);};go(id);return out;}
+/* a technology and every known one that rests on it */
+function techDependents(c,id){const out=new Set([id]);let grew=true;
+  while(grew){grew=false;for(const t of TECHS)if(c.techs.has(t.id)&&!out.has(t.id)&&t.req.some(r=>out.has(r))){out.add(t.id);grew=true;}}
+  return out;}
+function giveTech(c,id){
+  if(!c||!c.alive||!TECH[id]||c.techs.has(id))return 0;
+  const add=techPrereqs(c,id);for(const x of add)c.techs.add(x);
+  recomputeBonus(c);c.eraOk=Math.max(c.eraOk||0,...add.map(x=>eraIdx(TECH[x].depth)));
+  if(c.research&&c.techs.has(c.research)){c.research=null;c.progress=0;}
+  const v=cultureSeat(c);
+  log(`By the will of the gods, the ${c.name} learned ${TECH[id].name}${add.length>1?` and ${add.length-1} other technolog${add.length>2?'ies':'y'}`:''}`,'tech',v?v.x:undefined,v?v.y:undefined);
+  if(v){addFx('tech',v.x+.5,v.y-1);for(const vv of G.villages.values())if(vv.alive&&vv.culture===c.id)moodAll(vv.members,2,'learned of '+TECH[id].name,'learn');}
+  if(!c.research)chooseResearch(c);
+  return add.length;
+}
+function takeTech(c,id){
+  if(!c||!c.alive||!TECH[id]||!c.techs.has(id))return 0;
+  const gone=techDependents(c,id);for(const x of gone)c.techs.delete(x);
+  recomputeBonus(c);
+  if(c.research&&TECH[c.research].req.some(r=>!c.techs.has(r))){c.research=null;c.progress=0;}
+  const v=cultureSeat(c);
+  log(`The gods took ${TECH[id].name} from the ${c.name}${gone.size>1?` and ${gone.size-1} technolog${gone.size>2?'ies':'y'} that rest on it`:''}`,'tech',v?v.x:undefined,v?v.y:undefined);
+  if(!c.research)chooseResearch(c);
+  return gone.size;
+}
+function toggleResearch(c){
+  if(!c||!c.alive)return;
+  c.paused=!c.paused;
+  log(c.paused?`The gods halted the research of the ${c.name}`:`The gods let the ${c.name} return to their research`,'tech');
+}
 function erasPending(){let n=0;for(const c of G.cultures.values())if(c.alive&&c.eraWait)n++;return n;}
 function researchTick(c,ticks){
+  if(c.paused){c.rate=0;c.warSlow=0;return;}
   if(!c.alive||!c.research)return;
   let rate=.05;
   for(const v of G.villages.values()){
@@ -3707,7 +3988,7 @@ function raidBuilding(u,tv){
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
     const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;
     const b=G.buildings.get(bldAt[y*W+x]);
-    if(!b||b.v!==tv.id||b.id===tv.centerB||b.type==='campfire'||b.type==='fort'||b.type==='rubble')continue;
+    if(!b||b.v!==tv.id||b.id===tv.centerB||b.type==='campfire'||b.type==='fort'||isWallB(b)||b.type==='rubble')continue;
     const stone=b.type==='castle'||b.type==='tower'||b.type==='palace';
     if(blast&&chance(.3)){addFx('boom',b.x+.5,b.y+.3,{r:.8});damageBuilding(b,stone?rand(.25,.45):rand(.45,.75));burnNote(tv);return;}
     if(burn&&!stone&&!b.fire&&chance(.4)){b.fire=G.tick+200;addFx('fire',b.x+.5,b.y+.3);return;}
@@ -3757,6 +4038,19 @@ function levelOf(v,c){
 function capacity(v){let cap=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.done&&BUILD[b.type].cap)cap+=BUILD[b.type].cap;}
   const B=bonusOf(v.culture);return Math.floor(cap*(1+(B.cap||0)+(v.hasAqueduct?.2:0)));}
 
+/* homes go to the longest-settled families first; whoever is left over when the town is full sleeps rough */
+function housePeople(v){
+  const ms=v.members.filter(m=>!m.dead);
+  if(ms.length<=v.cap){for(const m of ms)if(m.homeless){m.homeless=false;mood(m,5,'found a home','home');}return;}
+  const key=new Map();
+  for(const m of ms)key.set(m.id,(m.joined||0)*1e7+m.id);
+  /* children share their parents' lot */
+  const fam=m=>{if(m.age>=16)return key.get(m.id);for(const pid of [m.mother,m.father])if(key.has(pid)){const p=G.people.get(pid);if(p&&p.age>=16)return key.get(pid)+.5;}return key.get(m.id);};
+  ms.sort((a,b)=>fam(a)-fam(b));
+  for(let i=0;i<ms.length;i++){const m=ms[i],out=i>=v.cap;
+    if(out&&!m.homeless){m.homeless=true;m.homelessT=G.tick;mood(m,-6,'lost their home','home');}
+    else if(!out&&m.homeless){m.homeless=false;mood(m,5,'found a home','home');}}
+}
 function manageVillage(v){
   if(v.pop===0){v.emptyT+=60;if(v.emptyT>TPY*1.5)abandonVillage(v,'abandoned');return;}
   v.emptyT=0;
@@ -3780,6 +4074,7 @@ function manageVillage(v){
   const nr=Math.min(24,5+Math.floor(Math.sqrt(v.pop)*1.3)+v.level*2);
   if(nr!==v.radius){v.radius=nr;G.territoryDirty=true;}
   v.cap=capacity(v);
+  housePeople(v);
   v.stockCap=Math.round((80+v.level*60+(countB(v,'granary')?150:0))*(1+(bonusOf(v.culture).stock||0)));
   v.foodCap=Math.round(v.stockCap*1.5);
   for(const k in v.stock)v.stock[k]=Math.min(v.stock[k],k==='food'?v.foodCap:v.stockCap);
@@ -3798,7 +4093,10 @@ function manageVillage(v){
 }
 function planBuilding(v,c){
   /* rubble must be cleared before the town starts anything new */
-  let pending=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&(!b.done||b.type==='rubble'))pending++;}
+  /* the whole wall counts as one project, however many sections are going up */
+  let pending=0,wallJob=0;for(const id of v.bids){const b=G.buildings.get(id);if(!b||!(!b.done||b.type==='rubble'))continue;
+    if(isWallB(b)||WALL_TYPES.has(b.was))wallJob=1;else pending++;}
+  pending+=wallJob;
   if(pending>=(v.level>=2?2:1))return;
   v.want=null;
   let choice=null;
@@ -3819,7 +4117,7 @@ function planBuilding(v,c){
       ['barracks',()=>v.country&&v.level>=1&&!countB(v,'barracks')],
       ['market',()=>v.level>=1&&v.pop>=16&&!countB(v,'market')],
       ['tower',()=>v.level>=1&&countB(v,'tower')<v.level],
-      ['fort',()=>countB(v,'fort')<fortTarget(v)],
+      ['wall',()=>wallWanted(v)],
       ['aqueduct',()=>v.level>=2&&!countB(v,'aqueduct')],
       ['university',()=>v.level>=2&&!countB(v,'university')],
       ['factory',()=>v.level>=2&&!countB(v,'factory')],
@@ -3834,7 +4132,7 @@ function planBuilding(v,c){
     ];
     for(const [t,cond] of specials){
       if(!has(c,BUILD[t].tech)||!cond())continue;
-      if(afford(v.stock,BUILD[t].cost)){choice=t;break;}
+      if(afford(v.stock,t==='wall'?wallBatchCost(v,c):BUILD[t].cost)){choice=t;break;}
       v.want=t;break;
     }
   }
@@ -3855,14 +4153,18 @@ function upgradeHousing(v,c){
   v.cap=capacity(v);
 }
 function placeBuilding(v,type){
-  if(type==='fort')return placeFort(v);
+  if(type==='wall')return placeWall(v);
   const field=type==='farm'||type==='plantation';
   const r=field||type==='dock'?v.radius:Math.max(3,Math.floor(v.radius*.75));
   const minD=field?Math.max(3,v.radius*.45):0;
+  /* the palace and castle stand inside the walls */
+  let inner=(type==='palace'||type==='castle')&&v.wall?v.wall.R-1:0;
   const ok=(i,x,y)=>{
     if(!walkable(i)||bldAt[i]||road[i]||dep[i])return false;
     if(owner[i]&&owner[i]!==v.id)return false;
+    if(onWallPlan(v,i))return false;
     const dx=x-v.x,dy=y-v.y;
+    if(inner&&dx*dx+dy*dy>inner*inner)return false;
     if(Math.abs(dx)<=1&&Math.abs(dy)<=1)return false;
     if(type==='dock')return adjWater(i);
     if(field)return ter[i]===GRASS&&dx*dx+dy*dy>=minD*minD;
@@ -3870,7 +4172,8 @@ function placeBuilding(v,type){
     if(adjWater(i))return false;
     return true;
   };
-  const i=findTile(v.x,v.y,r,ok);
+  let i=findTile(v.x,v.y,r,ok);
+  if(i<0&&inner){inner=0;i=findTile(v.x,v.y,r,ok);}
   if(i<0)return false;
   pay(v.stock,BUILD[type].cost);
   addBuilding(v,type,i%W,(i/W)|0);
@@ -3925,7 +4228,7 @@ function assignJobs(v,c){
   const lg=canDig&&rest>=3&&(v.noSrc.gold||0)<=G.tick?looseGoldNear(v):0;
   const gold=lg?Math.min(rest-1,Math.max(1,Math.round(rest*((v.rush||0)>G.tick?.45:.15))),2+lg*((v.rush||0)>G.tick?3:1),16):0;rest-=gold;
   const foodTarget=Math.max(20,Math.min(v.pop*4+10,v.foodCap*.9));
-  const want=v.want?BUILD[v.want].cost:{};
+  const want=v.want?(v.want==='wall'?wallBatchCost(v,c):BUILD[v.want].cost):{};
   const wf=.6+clamp((foodTarget-v.stock.food)/foodTarget,0,1)*2;
   const ww=.25+clamp(((want.wood||0)+25-v.stock.wood)/40,0,1);
   const mn=minesOf(v);
@@ -4121,9 +4424,9 @@ function captureCheck(v){
   });
   if(v.hasBarracks)defense*=1.2;
   for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.done&&(b.type==='tower'||b.type==='castle'))defense+=b.type==='castle'?6:2;}
-  /* while a single fort stands, no enemy can take any of the town */
-  const forts=standingForts(v).length;v.occHold=enemies>0?forts:0;
-  if(forts&&enemies>0){if(v.occ>0)v.occ=Math.max(0,v.occ-8);v.captureT=v.occ>0?1:0;return;}
+  /* while the town wall stands whole, no enemy can take any of the town */
+  const walled=wallHolds(v);v.occHold=enemies>0&&walled?1:0;
+  if(walled&&enemies>0){if(v.occ>0)v.occ=Math.max(0,v.occ-8);v.captureT=v.occ>0?1:0;return;}
   occupationCheck(v,enemies,defense,by);
 }
 function captureVillage(v,nk){
@@ -4455,6 +4758,7 @@ function yearly(){
   buildRailways();
   navyYear();
   ruinsYear();
+  diseaseYear();
   fillLandGaps();
   faithYear();
   weatherYear();
@@ -4797,7 +5101,7 @@ const CHRON_CAT={
   country:'nations',fall:'nations',found:'nations',join:'nations',abandon:'nations',grow:'nations',world:'nations',
   culture:'culture','culture-shift':'culture',tech:'culture',
   economy:'economy',trade:'economy',
-  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war',faith:'culture',book:'culture',army:'war',fort:'war'
+  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war',faith:'culture',book:'culture',army:'war',fort:'war',disease:'disasters',diseaseEnd:'disasters'
 };
 const CHRON_MINOR=new Set(['book','tech','wedding','grow','join','abandon','culture-shift','army']);
 const CHRON_CATS=[['all','All'],['war','Wars'],['rulers','Rulers'],['nations','Nations'],['culture','Culture & science'],['economy','Economy'],['disasters','Disasters']];
@@ -4816,10 +5120,10 @@ function chronicle(e){
 }
 /* the gods' own deeds go into the chronicle, at most once every few seconds per power */
 const GOD_ACT={};
-function godDeed(tool,tx,ty,text){
+function godDeed(tool,tx,ty,text,kind){
   const now=performance.now();if(GOD_ACT[tool]&&now-GOD_ACT[tool]<4000)return;GOD_ACT[tool]=now;
   const v=nearestVillage(tx,ty,14);
-  log(text(v?v.name:null),'disaster',tx,ty);
+  log(text(v?v.name:null),kind||'disaster',tx,ty);
 }
 
 /* ---------------- yearly series ---------------- */
@@ -5294,7 +5598,7 @@ function buyGood(u,v,gid){
     case 'clothes':own.clothes=G.year;mood(u,has4(u,'proud')?6:4,'bought fine clothes','money');break;
     case 'furniture':own.furniture=1;mood(u,4,'furnished the home','money');break;
     case 'tools':own.tools=1;mood(u,2,'bought good tools','work');break;
-    case 'medicine':if(u.sick&&chance(.6)){u.sick=0;u.immune=true;mood(u,10,'was cured by medicine');}u.hp=Math.min(u.maxHp,u.hp+u.maxHp*.35);break;
+    case 'medicine':if(u.sick&&chance(disOf(u)==='leprosy'?.25:.6)){cure(u);mood(u,10,'was cured by medicine');}u.hp=Math.min(u.maxHp,u.hp+u.maxHp*.35);break;
     case 'book':{const bk=pickBookToRead(c,u);if(bk){bk.reads=(bk.reads||0)+1;own.read=(own.read||0)+1;own.bought=(own.bought||0)+1;own.lastBook=bk.title;extra=bk.title;
       /* the author earns a share of every copy sold */
       const a=G.people.get(bk.author);if(a&&a!==u){a.fame=(a.fame||0)+1;if(!a.dead){const roy=price*.3;payPerson(a,roy);m.till=Math.max(0,m.till-roy);}}
@@ -5725,10 +6029,10 @@ function armyStep(a){
     const ex=fx/foeN,ey=fy/foeN,d=dist(a.ax,a.ay,ex,ey);
     if(d>.1){a.hx=(ex-a.ax)/d;a.hy=(ey-a.ay)/d;}
     if(prev!=='battle'||G.tick>=a.decT){generalDecide(a,k,'battle');a.decT=G.tick+90;}
-    /* fighting under a town's walls: the division presses on to its nearest fort */
+    /* fighting under a town's walls: the division presses on to the nearest stretch of wall */
     const fb=tv&&dist(a.ax,a.ay,tv.x+.5,tv.y+.5)<tv.radius+4?nearestFort(tv,a.ax,a.ay):null;
     a.fort=fb?fb.id:0;
-    if(fb){if(dist(a.ax,a.ay,fb.x+.5,fb.y+.5)>1)moveAnchor(a,fb.x+.5,fb.y+.5,.06);}
+    if(fb){const g=wallOutside(tv,fb);a.ringR=Math.min(2.2,1+a.mem.length*.05);if(dist(a.ax,a.ay,g.x,g.y)>1)moveAnchor(a,g.x,g.y,.06);}
     /* the anchor closes in unless the order is to stand */
     else if(a.move!=='hold'&&a.move!=='volley'&&d>3)moveAnchor(a,ex,ey,.06);
     a.sea=false;a.path=null;
@@ -5741,9 +6045,9 @@ function armyStep(a){
       if(a.state==='siege'){a.ax=tv.x+.5;a.ay=tv.y+.5;a.ringR=Math.min(5,2.5+a.mem.length*.12);if(prev!=='siege'){generalDecide(a,k,'siege');}}
     }else if(dc<=near||prevFort&&dc<=tv.radius+3){
       a.state='siege';a.ax=tv.x+.5;a.ay=tv.y+.5;a.ringR=Math.min(5,2.5+a.mem.length*.12);
-      /* forts first: the division closes round the nearest one still standing */
+      /* the wall first: the division gathers outside the nearest stretch and batters a breach */
       const fb=nearestFort(tv,cx,cy);a.fort=fb?fb.id:0;
-      if(fb){a.ax=fb.x+.5;a.ay=fb.y+.5;a.ringR=Math.min(2.4,1.2+a.mem.length*.05);}
+      if(fb){const g=wallOutside(tv,fb);a.ax=g.x;a.ay=g.y;a.ringR=Math.min(2.2,1+a.mem.length*.05);}
       if(prev!=='siege'||G.tick>=a.decT){generalDecide(a,k,'siege');a.decT=G.tick+240;}
     }else{
       a.state='march';
@@ -5820,10 +6124,10 @@ function armyMember(u,t){
         default:R=5;
       }
       const foe=nearest(u.x,u.y,R,o=>o.sp==='human'&&o.age>=14&&isEnemyOf(k,o)&&canEngage(u,o));
-      /* at a fort: anyone in reach of its walls batters it */
+      /* at the wall: anyone in reach of it batters it */
       const tvF=(a.state==='siege'||a.state==='battle')&&a.tv?G.villages.get(a.tv):null;
       const fb=a.fort?G.buildings.get(a.fort):tvF?nearestFort(tvF,u.x,u.y):null;
-      if(fortStands(fb)&&(!foe||dist(u.x,u.y,foe.x,foe.y)>rangeOf(u))){const d=dist(u.x,u.y,fb.x+.5,fb.y+.5);if(d<=Math.max(a.fort?(a.ringR||2)+.9:1.5,isRanged(u)?rangeOf(u):0)){u.path=null;attackFort(u,fb);return;}}
+      if(fortStands(fb)&&(!foe||dist(u.x,u.y,foe.x,foe.y)>rangeOf(u))){const d=dist(u.x,u.y,fb.x+.5,fb.y+.5);if(d<=Math.max(a.fort?(a.ringR||2)+1.6:1.8,isRanged(u)?rangeOf(u):0)){u.path=null;attackFort(u,fb);return;}}
       if(foe){
         const d=dist(u.x,u.y,foe.x,foe.y);
         if(d<=rg){u.path=null;u.dir=foe.x>u.x?1:-1;attack(u,foe);return;}
@@ -5915,67 +6219,157 @@ function occupationCheck(v,enemies,defense,by){
 }
 
 /* =====================================================================
-   FORTS
-   Countries that know Warfare ring their towns with forts: a wooden palisade fort
-   first, a stone fort with Fortification, and a low star fort with cannon once
-   they also know Gunpowder. The town's soldiers climb up and stand guard on them in
-   peace and war, shooting down at attackers and taking less harm. A besieging enemy
-   must batter every fort down before it can occupy any of the town. Forts repair
-   themselves in quiet times and grow stronger when their builders learn more.
+   TOWN WALLS
+   Countries that know Warfare ring their towns with a wall: a log palisade first, stone
+   walls with Fortification, and low angled bastion walls once they also know Gunpowder.
+   Builders raise it section by section around the town's heart (homes, temple and palace
+   inside, fields outside), with a gate wherever a road passes and towers along the way.
+   Soldiers keep watch from the towers and gatehouses and shoot down at attackers.
+   While the circuit is whole no enemy can take any of the town: a besieger has to batter
+   a breach first. A broken section turns to rubble that builders clear and build again;
+   the walls mend in quiet times and are rebuilt stronger when the builders learn more.
    ===================================================================== */
 const FORT_TIERS=[null,
-  {name:'Palisade Fort',hp:160,gar:2,lift:6},
-  {name:'Stone Fort',hp:340,gar:3,lift:8},
-  {name:'Star Fort',hp:560,gar:4,lift:5}];
+  {name:'Palisade',gate:'Palisade Gate',tower:'Palisade Tower',hp:80,lift:7,cost:{wood:3}},
+  {name:'Stone Wall',gate:'Stone Gatehouse',tower:'Stone Tower',hp:160,lift:9,cost:{wood:1,stone:4}},
+  {name:'Bastion Wall',gate:'Bastion Gate',tower:'Bastion',hp:260,lift:7,cost:{stone:5,ore:1}}];
+const WALL_TYPES=new Set(['wall','gate']);
+const isWallB=b=>!!b&&WALL_TYPES.has(b.type);
 function fortTier(c){return has(c,'fortify')?(has(c,'gunpowder')?3:2):has(c,'warfare')?1:0;}
-function fortDef(b){return FORT_TIERS[b.tier||1];}
-function fortName(b){return fortDef(b).name;}
-function fortsOf(v){const out=[];for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.type==='fort')out.push(b);}return out;}
-function fortStands(b){return !!b&&b.type==='fort'&&b.done&&!b.ruin&&(b.hp||0)>0;}
+function fortDef(b){return FORT_TIERS[b.tier||1]||FORT_TIERS[1];}
+function fortName(b){const d=fortDef(b);return b.type==='gate'?d.gate:b.tower?d.tower:d.name;}
+/* soldiers a section holds: gatehouses three, towers two, the plain wall walk none */
+function wallGar(b){return b.type==='gate'?3:b.tower?2:0;}
+function wallMaxHp(b,tier){return Math.round(FORT_TIERS[tier].hp*(b.type==='gate'?.85:b.tower?1.3:1));}
+function wallCost(gate,tier){const c=FORT_TIERS[tier].cost,o={};for(const k in c)o[k]=gate?c[k]*3:c[k];return o;}
+/* the town's wall sections, looked up once per tick */
+const WALL_CACHE=new WeakMap();
+function fortsOf(v){
+  let e=WALL_CACHE.get(v);if(e&&e.t===G.tick&&e.n===v.bids.length)return e.segs;
+  const segs=[];for(const id of v.bids){const b=G.buildings.get(id);if(isWallB(b))segs.push(b);}
+  WALL_CACHE.set(v,{t:G.tick,n:v.bids.length,segs});return segs;
+}
+function fortStands(b){return isWallB(b)&&b.done&&!b.ruin&&(b.hp||0)>0;}
 function standingForts(v){return fortsOf(v).filter(fortStands);}
-/* how many forts a town wants: two for a village, three for a town, four for a city */
-function fortTarget(v){return v.country&&v.level>=1?Math.min(4,v.level+1):0;}
-/* soldiers on a fort's walls */
+/* soldiers on the walls */
 function onFort(o){return !!(o&&o.task&&o.task.type==='garrison'&&o.task.on);}
-/* soldiers with swords and spears can't reach the men on the walls: they have to break the fort */
+/* soldiers with swords and spears can't reach the men on the walls: they have to break in */
 function canEngage(u,o){return !(onFort(o)&&!isRanged(u));}
+const usableWallTile=(v,i)=>walkable(i)&&!dep[i]&&!(owner[i]&&owner[i]!==v.id);
 
-/* forts stand out along the town's edge, first on the side facing its nearest foreign neighbour */
-function placeFort(v){
-  const forts=fortsOf(v),d=clamp(Math.round(v.radius*.6),3,7);
-  let near=null,nd=1e9;
-  for(const o of G.villages.values()){if(!o.alive||o===v||o.country===v.country)continue;const dd=dist(o.x,o.y,v.x,v.y);if(dd<nd){nd=dd;near=o;}}
-  const base=near?Math.atan2(near.y-v.y,near.x-v.x):0;
-  const ok=i=>{
-    if(!walkable(i)||bldAt[i]||dep[i]||adjWater(i))return false;
-    if(owner[i]&&owner[i]!==v.id)return false;
-    const x=i%W,y=(i/W)|0;
-    for(const f of forts)if(Math.abs(f.x-x)+Math.abs(f.y-y)<4)return false;
-    return true;
-  };
-  for(let k=0;k<8;k++){
-    const a=base+[0,Math.PI,Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4,3*Math.PI/4,-3*Math.PI/4][k];
-    const i=findTile(v.x+Math.cos(a)*d,v.y+Math.sin(a)*d,2,ok);
-    if(i<0)continue;
-    pay(v.stock,BUILD.fort.cost);
-    const b=addBuilding(v,'fort',i%W,(i/W)|0);
-    b.tier=Math.max(1,fortTier(G.cultures.get(v.culture)));b.maxHp=fortDef(b).hp;b.hp=b.maxHp;
-    return true;
+/* ---------------- planning the circuit ---------------- */
+const WALL_SKIP=new Set(['farm','plantation','mine','dock','rubble','wall','gate','fort']);
+function planWall(v){
+  /* the ring runs a little outside the town's heart, so the palace and temple stand inside */
+  let R=3.5;
+  for(const id of v.bids){const b=G.buildings.get(id);if(!b||WALL_SKIP.has(b.type))continue;
+    const d=dist(b.x,b.y,v.x,v.y);if(d>v.radius*.9&&b.type!=='palace'&&b.type!=='castle')continue;R=Math.max(R,d+1.6);}
+  R=Math.min(R,14);
+  /* trace the circle tile by tile, then drop corner tiles that only double up the line */
+  const ring=[],n=Math.ceil(Math.PI*2*R*3);
+  for(let k=0;k<n;k++){const a=k/n*Math.PI*2,x=Math.round(v.x+Math.cos(a)*R),y=Math.round(v.y+Math.sin(a)*R);
+    if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;if(ring[ring.length-1]!==i&&ring[0]!==i)ring.push(i);}
+  const cheb=(a,b)=>Math.max(Math.abs(a%W-b%W),Math.abs(((a/W)|0)-((b/W)|0)));
+  for(let guard=0,k=0;k<ring.length&&ring.length>8&&guard<ring.length*3;guard++){
+    const p=ring[(k-1+ring.length)%ring.length],q=ring[(k+1)%ring.length];
+    if(cheb(p,q)<=1)ring.splice(k,1);else k++;
   }
+  /* water, rock, mines and other buildings already close the line where they stand */
+  const tiles=ring.filter(i=>usableWallTile(v,i)&&!bldAt[i]);
+  if(tiles.length<6){v.wallFail=G.year;return false;}
+  /* a gate wherever a road crosses, at most four, kept apart */
+  const gates=[];
+  for(let k=0;k<ring.length;k++){
+    const i=ring[k];if(!road[i]||!tiles.includes(i))continue;
+    if(gates.some(g=>cheb(g,i)<4))continue;
+    gates.push(i);if(gates.length>=4)break;
+  }
+  if(!gates.length){
+    /* no road yet: one gate on the side facing the nearest neighbour */
+    let near=null,nd=1e9;for(const o of G.villages.values()){if(!o.alive||o===v)continue;const d=dist(o.x,o.y,v.x,v.y);if(d<nd){nd=d;near=o;}}
+    const ax=near?near.x-v.x:0,ay=near?near.y-v.y:1;let best=tiles[0],bs=-1e9;
+    for(const i of tiles){const s=(i%W-v.x)*ax+(((i/W)|0)-v.y)*ay;if(s>bs){bs=s;best=i;}}
+    gates.push(best);
+  }
+  /* a tower every few sections, never right beside a gate */
+  const towers=[];let run=0;
+  for(const i of ring){if(!tiles.includes(i)||gates.includes(i)){run=0;continue;}
+    if(++run>=5&&!gates.some(g=>cheb(g,i)<2)){towers.push(i);run=0;}}
+  v.wall={R:Math.round(R*10)/10,tiles,gates,towers,ring,year:G.year};
+  return true;
+}
+/* a tile kept free for the wall */
+function onWallPlan(v,i){return !!(v.wall&&v.wall.tiles.includes(i));}
+/* a whole circuit: every planned section built and standing */
+const HOLD_CACHE=new WeakMap();
+function wallHolds(v){
+  if(!v||!v.wall)return false;
+  const e=HOLD_CACHE.get(v);if(e&&e.t===G.tick)return e.ok;
+  let ok=standingForts(v).length>0;
+  if(ok)for(const i of v.wall.tiles){
+    if(!usableWallTile(v,i))continue;
+    const b=G.buildings.get(bldAt[i]);
+    if(!b){ok=false;break;}
+    if(isWallB(b)){if(b.v!==v.id||!fortStands(b)){ok=false;break;}}
+    else if(b.type==='rubble'||b.v!==v.id){ok=false;break;}
+  }
+  HOLD_CACHE.set(v,{t:G.tick,ok});return ok;
+}
+function wallUnfinished(v){for(const b of fortsOf(v))if(!b.done)return true;return false;}
+/* the planner wants the wall while sections remain to be raised */
+function wallWanted(v){
+  if(!v.country||v.level<1||fortTier(G.cultures.get(v.culture))<1)return false;
+  if(wallUnfinished(v))return false;
+  if(!v.wall)return !(v.wallFail&&G.year-v.wallFail<8);
+  for(const i of v.wall.tiles)if(!bldAt[i]&&usableWallTile(v,i))return true;
   return false;
 }
+/* lay out the next few sections: gates first, then outward from them round the ring */
+function placeWall(v){
+  const c=G.cultures.get(v.culture),tier=Math.max(1,fortTier(c));
+  if(!v.wall&&!planWall(v))return false;
+  const P=v.wall,order=[];
+  for(const g of P.gates)order.push(g);
+  const k0=Math.max(0,P.ring.indexOf(P.gates[0]));
+  for(let s=1;s<=P.ring.length;s++)for(const sg of [1,-1]){const i=P.ring[((k0+sg*s)%P.ring.length+P.ring.length)%P.ring.length];if(!order.includes(i))order.push(i);}
+  let placed=0;
+  for(const i of order){
+    if(placed>=4)break;
+    if(!P.tiles.includes(i)||bldAt[i]||!usableWallTile(v,i))continue;
+    const gate=P.gates.includes(i),cost=wallCost(gate,tier);
+    if(!afford(v.stock,cost)){if(!placed)v.want='wall';break;}
+    pay(v.stock,cost);
+    const rd=road[i];
+    const b=addBuilding(v,gate?'gate':'wall',i%W,(i/W)|0);
+    if(gate&&rd){road[i]=rd;renderTileN(i);}
+    b.tier=tier;b.tower=!gate&&P.towers.includes(i);b.maxHp=wallMaxHp(b,tier);b.hp=b.maxHp;
+    placed++;
+  }
+  return placed>0;
+}
+/* the old single forts of earlier worlds come down; the town raises a proper wall instead */
+function clearOldForts(v){
+  for(const id of v.bids.slice()){const b=G.buildings.get(id);if(!b||b.type!=='fort')continue;
+    for(const m of v.members)if(m.fort===b.id){m.fort=0;if(m.task&&m.task.type==='garrison')endTask(m);}
+    destroyBuilding(b,true);}
+}
 
-/* every 60 ticks: keep forts manned, mended and up to date */
+/* every 60 ticks: keep the walls manned, mended and up to date */
+const GATE_SPOTS=[[-.3,-.05],[.3,-.05],[0,-.2]],TOWER_SPOTS=[[-.16,-.1],[.16,-.1]];
+const FORT_SPOTS=GATE_SPOTS;
 function fortsTick(v,c,k){
-  const forts=fortsOf(v);if(!forts.length)return;
+  clearOldForts(v);
+  const segs=fortsOf(v);if(!segs.length)return;
   const tier=Math.max(1,fortTier(c)),war=!!(k&&k.wars.size);
-  for(const b of forts){
+  let upFrom=0;
+  for(const b of segs){
+    if(!b.tier){b.tier=tier;b.maxHp=wallMaxHp(b,tier);b.hp=b.maxHp;}
     if(!b.done)continue;
-    if(!b.tier){b.tier=tier;b.maxHp=fortDef(b).hp;b.hp=b.maxHp;}
-    if(b.tier<tier){const old=fortName(b);b.tier=tier;const mx=fortDef(b).hp;b.hp+=mx-(b.maxHp||mx);b.maxHp=mx;log(`The ${old} of ${v.name} was rebuilt as a ${fortName(b)}`,'build',b.x,b.y);}
+    if(b.tier<tier){upFrom=upFrom||b.tier;const mx=wallMaxHp(b,tier);b.hp+=mx-(b.maxHp||mx);b.maxHp=mx;b.tier=tier;}
     /* quiet times: the walls are mended */
     if(b.hp<b.maxHp&&G.tick-(b.hitT||-1e9)>TPY*.4)b.hp=Math.min(b.maxHp,b.hp+b.maxHp*.04);
   }
+  if(upFrom){const p=v.wall&&v.wall.tiles[0];log(`The ${FORT_TIERS[upFrom].name} of ${v.name} was rebuilt as a ${FORT_TIERS[tier].name}`,'build',p?p%W:v.x,p?(p/W)|0:v.y);}
   /* the garrison: up to a third of the town's soldiers, the best shots first, never the general */
   for(const m of v.members)if(m.fort&&!m.soldier)m.fort=0;
   const sold=v.members.filter(m=>!m.dead&&m.soldier&&m.age>=16);
@@ -5984,33 +6378,33 @@ function fortsTick(v,c,k){
   for(const m of sold){
     if(!m.fort)continue;
     const b=G.buildings.get(m.fort);
-    if(!fortStands(b)||b.v!==v.id||m.general){m.fort=0;continue;}
-    const L=by.get(b.id)||[];if(L.length>=fortDef(b).gar||held>=cap){m.fort=0;continue;}
-    L.push(m);by.set(b.id,L);held++;
+    if(!fortStands(b)||b.v!==v.id||m.general||!wallGar(b)){m.fort=0;continue;}
+    const L=by.get(b.id)||[];if(L.length>=wallGar(b)||held>=cap){m.fort=0;continue;}
+    m.fortSpot=L.length;L.push(m);by.set(b.id,L);held++;
   }
   const free=sold.filter(m=>!m.fort&&!m.general).sort((p,q)=>(isRanged(q)-isRanged(p))||(q.weapon-p.weapon)||p.id-q.id);
-  for(const b of forts){
-    if(!fortStands(b))continue;
+  /* gates first, then towers; in war every post is filled, in peace only the gates */
+  const posts=segs.filter(b=>fortStands(b)&&wallGar(b)&&(war||b.type==='gate')).sort((a,b)=>(b.type==='gate')-(a.type==='gate'));
+  for(const b of posts){
     const L=by.get(b.id)||[];
-    while(L.length<fortDef(b).gar&&held<cap&&free.length){const m=free.shift();m.fort=b.id;L.push(m);held++;
+    while(L.length<wallGar(b)&&held<cap&&free.length){const m=free.shift();m.fort=b.id;m.fortSpot=L.length;L.push(m);held++;
       if(m.army){m.army=0;m.general=0;}if(m.task&&m.task.type==='army')endTask(m);}
   }
   v.garrison=held;
 }
 
-/* a soldier on guard (task 'garrison'): climb the fort, keep watch, shoot down at enemies */
-const FORT_SPOTS=[[-.28,0],[.28,0],[0,-.08],[-.05,.08]];
+/* a soldier on guard (task 'garrison'): climb the gatehouse or tower, keep watch, shoot down at enemies */
 function garrisonTask(u,t){
   const b=G.buildings.get(t.b),v=villageOf(u);
   if(!fortStands(b)||!v||b.v!==v.id||u.fort!==b.id||!u.soldier){u.fort=fortStands(b)&&u.fort===b.id?u.fort:0;endTask(u);return;}
   if(++t.t>t.life){endTask(u);return;}
   const k=v.country?G.countries.get(v.country):null;
   if(!t.on){
-    const s=FORT_SPOTS[(t.spot|0)%FORT_SPOTS.length];
+    const S=b.type==='gate'?GATE_SPOTS:TOWER_SPOTS,s=S[(u.fortSpot|0)%S.length];
     const gx=b.x+.5+s[0],gy=b.y+.55+s[1];
     if(moveNear(u,gx,gy))return;
     if(dist(u.x,u.y,gx,gy)>.5){if(t.t>160)endTask(u);return;}
-    t.on=true;u.x=gx;u.y=gy;u.path=null;u.moving=false;t.lift=fortDef(b).lift;t.depth=b.y+.985;
+    t.on=true;u.x=gx;u.y=gy;u.path=null;u.moving=false;t.lift=fortDef(b).lift+(b.tower?6:b.type==='gate'?5:0);t.depth=b.y+.985;
   }
   u.moving=false;
   if(!k||!k.wars.size){if((G.tick+u.id)%90===0)u.dir=-u.dir;return;}
@@ -6021,9 +6415,15 @@ function garrisonTask(u,t){
   if(foe){u.dir=foe.x>u.x?1:-1;attack(u,foe);}
 }
 
-/* attackers batter a fort: blades and spears do little, powder and cannon a great deal */
+/* attackers batter the wall: blades and spears do little, powder and cannon a great deal */
 const FORT_DMG={none:.04,spear:.08,blade:.1,bow:.04,crossbow:.06,musket:.22,rifle:.26,mg:.3,laser:.45,plasma:.55};
-function nearestFort(v,x,y){let best=null,bd=1e9;for(const b of fortsOf(v)){if(!fortStands(b))continue;const d=dist(x,y,b.x+.5,b.y+.5);if(d<bd){bd=d;best=b;}}return best;}
+/* the nearest standing section, but only while the circuit is whole: once breached, the wall no longer matters */
+function nearestFort(v,x,y){
+  if(!wallHolds(v))return null;
+  let best=null,bd=1e9;for(const b of fortsOf(v)){if(!fortStands(b))continue;const d=dist(x,y,b.x+.5,b.y+.5);if(d<bd){bd=d;best=b;}}return best;
+}
+/* just outside a section, away from the town's heart */
+function wallOutside(v,b,off){const dx=b.x-v.x,dy=b.y-v.y,d=Math.hypot(dx,dy)||1;return {x:b.x+.5+dx/d*(off||1.3),y:b.y+.5+dy/d*(off||1.3)};}
 function attackFort(u,b){
   if(u.cd>0||!fortStands(b))return;
   u.cd=18;u.atkT=G.tick;
@@ -6042,14 +6442,30 @@ function attackFort(u,b){
 }
 function fortFalls(b,by){
   const v=G.villages.get(b.v),k=by&&G.countries.get(countryOf(by));
-  if(v)log(`The ${fortName(b)} of ${v.name} fell${k?' to the '+k.name:''}!`,'fort',b.x,b.y);
-  addFx('boom',b.x+.5,b.y+.4,{r:1.4,big:true});
+  /* was the circuit whole up to this blow? */
+  let was=false;if(v){const hp=b.hp;b.hp=1;HOLD_CACHE.delete(v);was=wallHolds(v);b.hp=hp;HOLD_CACHE.delete(v);}
+  addFx('boom',b.x+.5,b.y+.4,{r:1,big:true});
   for(const m of v?v.members:[])if(m.fort===b.id){m.fort=0;if(m.task&&m.task.type==='garrison')endTask(m);}
   wreckBuilding(b);
-  if(v){G.ovDirty=true;}
+  if(v){HOLD_CACHE.delete(v);G.ovDirty=true;
+    if(was)log(`The walls of ${v.name} were breached${k?' by the '+k.name:''}!`,'fort',b.x,b.y);}
 }
-/* where besiegers should stand: next to the nearest standing fort */
-function siegeFortGoal(tv,x,y){const b=nearestFort(tv,x,y);return b?{b,x:b.x+.5,y:b.y+1.3}:null;}
+/* where besiegers should stand: outside the nearest standing section */
+function siegeFortGoal(tv,x,y){const b=nearestFort(tv,x,y);if(!b)return null;const g=wallOutside(tv,b);return {b,x:g.x,y:g.y};}
+/* a few words on the wall for the town panel */
+function wallSummary(v){
+  const segs=fortsOf(v);if(!segs.length&&!v.wall)return '';
+  const done=segs.filter(b=>b.done),tier=done.reduce((m,b)=>Math.max(m,b.tier||1),0)||1;
+  const plan=v.wall?v.wall.tiles.filter(i=>usableWallTile(v,i)).length:segs.length;
+  const gates=segs.filter(b=>b.type==='gate'&&fortStands(b)).length,towers=segs.filter(b=>b.tower&&fortStands(b)).length;
+  const hurt=done.filter(b=>b.hp<b.maxHp*.999);
+  const st=wallHolds(v)?(hurt.length?`whole · ${Math.round(hurt.reduce((s,b)=>s+b.hp/b.maxHp,0)/hurt.length*100)}% where struck`:'whole'):segs.some(b=>b.done)&&done.length+segs.filter(b=>!b.done).length>=plan&&!segs.some(b=>!b.done)?'breached':'being built';
+  return `${FORT_TIERS[tier].name} · ${done.length}/${plan} sections · ${gates} gate${gates===1?'':'s'}, ${towers} tower${towers===1?'':'s'} · ${st}${v.garrison?` · ${v.garrison} on guard`:''}`;
+}
+/* what the next few sections will cost, for the planner and the gatherers */
+function wallBatchCost(v,c){const o={},b=wallCost(false,Math.max(1,fortTier(c)));for(const k in b)o[k]=b[k]*4;return o;}
+/* a building's name, walls by their kind and strength */
+function bldLabel(b,type){if(WALL_TYPES.has(type)){const d=FORT_TIERS[b.tier||1]||FORT_TIERS[1];return type==='gate'?d.gate:b.tower?d.tower:d.name;}return BUILD[type].name;}
 
 /* =====================================================================
    DAMAGE & RUBBLE
@@ -6060,7 +6476,7 @@ function siegeFortGoal(tv,x,y){const b=nearestFort(tv,x,y);return b?{b,x:b.x+.5,
    ===================================================================== */
 /* how damaged a building looks: 0 sound, 1 cracked, 2 badly broken */
 function dmgStage(b){
-  if(b.type==='fort'){if(!fortStands(b))return 0;const f=(b.hp||0)/(b.maxHp||1);return f<.34?2:f<.67?1:0;}
+  if(isWallB(b)){if(!fortStands(b))return 0;const f=(b.hp||0)/(b.maxHp||1);return f<.34?2:f<.67?1:0;}
   if(b.ruin)return 2;
   const d=b.dmg||0;return d>=.6?2:d>=.25?1:0;
 }
@@ -6068,7 +6484,7 @@ function rubbleWork(was){const B=BUILD[was];return Math.round(clamp((B?B.time:80
 /* harm a building: amt is a share of its strength (1 knocks it down) */
 function damageBuilding(b,amt,silent){
   if(!b||!G.buildings.has(b.id)||b.type==='rubble'||b.type==='campfire')return;
-  if(b.type==='fort'&&fortStands(b)){b.hp-=amt*b.maxHp;b.hitT=G.tick;if(b.hp<=0)fortFalls(b,null);return;}
+  if(fortStands(b)){b.hp-=amt*b.maxHp;b.hitT=G.tick;if(b.hp<=0)fortFalls(b,null);return;}
   if(!b.done){if(amt>=.5)wreckBuilding(b,silent);else b.prog=Math.max(0,b.prog-b.need*amt);return;}
   b.dmg=(b.dmg||0)+amt;b.dmgT=G.tick;
   if(b.dmg>=1)wreckBuilding(b,silent);
@@ -6097,7 +6513,7 @@ function clearRubble(b){
   destroyBuilding(b,true);
 }
 /* builders' work, nearest first: building sites, rubble, then repairs */
-function needsRepair(b){return b.done&&b.type!=='rubble'&&b.type!=='fort'&&(b.dmg||0)>.04&&!b.fire&&G.tick-(b.dmgT||-1e9)>40;}
+function needsRepair(b){return b.done&&b.type!=='rubble'&&b.type!=='fort'&&!isWallB(b)&&(b.dmg||0)>.04&&!b.fire&&G.tick-(b.dmgT||-1e9)>40;}
 function builderWork(u,v){
   let best=null,bd=1e9,kind='';
   for(const id of v.bids){
@@ -6396,7 +6812,7 @@ function drawFx(ctx){
       case 'bless':{ctx.globalAlpha=1-p;ctx.fillStyle=f.t%4<2?'#fff27a':'#ffffff';for(let k=0;k<9;k++){const a=k*1.7+f.x;ctx.fillRect(R(X+Math.cos(a)*(f.r||2)*T*.7*((k+1)/9)),R(Y+Math.sin(a)*(f.r||2)*T*.5-p*20),2,2);}break;}
       case 'rain':{ctx.globalAlpha=.7*(1-p);ctx.fillStyle='#8ec8ff';const r=(f.r||3)*T;for(let k=0;k<40;k++){const ox=(hash2(k,f.x*7|0,1)*2-1)*r,oy=((hash2(k,f.y*7|0,2)*2-1)*r+p*80+k*6)%(r*2)-r;ctx.fillRect(R(X+ox),R(Y+oy),1,6);}break;}
       case 'fire':{ctx.globalAlpha=1-p;for(let k=0;k<6;k++){ctx.fillStyle=k%2?'#ff8a2a':'#ffe14a';ctx.fillRect(R(X-5+k*2+Math.sin(f.t+k)*2),R(Y-4-p*16-k*2),2,4);}break;}
-      case 'plague':{ctx.globalAlpha=(1-p)*.8;ctx.fillStyle='#7ad04a';for(let k=0;k<8;k++)ctx.fillRect(R(X+Math.sin(k*2.1+f.t*.1)*(f.r||2)*T*.6),R(Y+Math.cos(k*1.7)*(f.r||2)*T*.4-p*16),3,3);break;}
+      case 'plague':{ctx.globalAlpha=(1-p)*.8;ctx.fillStyle=f.col||'#7ad04a';for(let k=0;k<8;k++)ctx.fillRect(R(X+Math.sin(k*2.1+f.t*.1)*(f.r||2)*T*.6),R(Y+Math.cos(k*1.7)*(f.r||2)*T*.4-p*16),3,3);break;}
     }
   }
   ctx.globalAlpha=1;
@@ -6408,6 +6824,7 @@ function bldFrame(b){return b.type==='campfire'?((G.frame>>3)%2):0;}
 function drawBuilding(ctx,b){
   const v=G.villages.get(b.v),c=v?G.cultures.get(v.culture):null,k=v&&v.country?G.countries.get(v.country):null;
   const roof=c?c.color:'#a05030',flag=k&&k.alive?k.color:roof,st=c&&c.eth||'';
+  if(isWallB(b)||(b.type==='rubble'&&WALL_TYPES.has(b.was))){drawWall(ctx,b,flag);return;}
   let type=b.type==='mine'?'mine'+(b.dep||1):b.type==='fort'?'fort'+(b.tier||1):b.type;
   if(type==='farm'&&b.done){const age=G.tick-b.harvest;type=age<90?'farmY':age>220?'farmR':'farm';}
   if(type==='plantation'&&b.done){const age=G.tick-b.harvest;type=age<90?'plantY':age>220?'plantR':'plantation';}
@@ -6438,6 +6855,27 @@ function drawBuilding(ctx,b){
   if(!GFX.ambient)return;
   if((b.type==='smithy'||b.type==='factory')&&G.frame%26===0)addFx('smoke',b.x+(b.type==='factory'?.2:.8),b.y-.6);
   if(b.type==='house'&&G.frame%70===(b.id%70))addFx('smoke',b.x+.75,b.y-.4);
+}
+/* a section of town wall, joined to the sections beside it */
+function wallMask(b){
+  let m=0;
+  for(let k=0;k<8;k++){const x=b.x+WALL_DIRS[k][0],y=b.y+WALL_DIRS[k][1];if(x<0||y<0||x>=W||y>=H)continue;
+    const o=G.buildings.get(bldAt[y*W+x]);if(o&&o.v===b.v&&(isWallB(o)||(o.type==='rubble'&&WALL_TYPES.has(o.was))))m|=1<<k;}
+  /* a diagonal link is drawn only where no straight link already turns that corner */
+  for(const k of [1,3,5,7])if(m>>k&1&&(m>>((k+7)%8)&1||m>>((k+1)%8)&1))m&=~(1<<k);
+  return m;
+}
+function drawWall(ctx,b,flag){
+  const rub=b.type==='rubble',kind=(rub?b.was:b.type)==='gate'?'gate':b.tower?'tower':'wall';
+  let spr=wallSprite(b.tier||1,kind,rub?0:wallMask(b),flag);
+  if(rub)spr=rubbleSprite(spr);
+  const px=b.x*T-2,py=(b.y+1)*T-spr.height;
+  if(rub){ctx.drawImage(spr,px,py);if(G.tick-(b.wreckT||-1e9)<TPY*.25&&GFX.ambient&&G.frame%40===b.id%40)addFx('smoke',b.x+.3+hash2(b.id,G.frame,2)*.4,b.y+.3);return;}
+  if(!b.done){ctx.globalAlpha=.25+.55*(b.prog/b.need);ctx.drawImage(spr,px,py);ctx.globalAlpha=1;
+    ctx.drawImage(buildingSprite('scaffold','#a05030',flag,0),b.x*T,b.y*T);return;}
+  const stage=dmgStage(b);if(stage)spr=damagedSprite(spr,stage);
+  ctx.drawImage(spr,px,py);
+  drawFortState(ctx,b,px+2,py+(kind==='wall'?4:8),{width:16,height:spr.height-(kind==='wall'?4:8)});
 }
 /* battered forts show cracks and smoke; damaged ones carry a strength bar */
 function drawFortState(ctx,b,px,py,spr){
@@ -6502,7 +6940,8 @@ function drawUnit(ctx,u,z){
   const lift=u.task&&u.task.type==='garrison'&&u.task.on?u.task.lift||6:0;
   const px=snap(spr.ax!==undefined?ux*T-5.5-spr.ax:ux*T-w/2),py=snap(uy*T-h+3)-bob-lift;
   ctx.drawImage(spr,px,py,w,h);
-  if(u.sick){ctx.fillStyle='#7ad04a';const f=((G.frame>>3)+u.id)&1;ctx.fillRect(px+w-3,py+2+f,2,2);ctx.fillRect(px+1,py+Math.round(h/2)-f,2,2);ctx.fillStyle='#3a7a2a';ctx.fillRect(px+w-2,py+3+f,1,1);}
+  if(u.sick){const D=DISEASES[disOf(u)];ctx.fillStyle=D.col;const f=((G.frame>>3)+u.id)&1;ctx.fillRect(px+w-3,py+2+f,2,2);ctx.fillRect(px+1,py+Math.round(h/2)-f,2,2);ctx.fillStyle=D.dark;ctx.fillRect(px+w-2,py+3+f,1,1);}
+  if(u.mad){const f=((G.frame>>2)+u.id)&3;ctx.fillStyle='#ff3a2a';ctx.fillRect(px+Math.round(w/2)-2+(f&1),py-5,1,3);ctx.fillRect(px+Math.round(w/2)+1-(f>>1),py-5,1,3);ctx.fillStyle='#ffd23a';ctx.fillRect(px+Math.round(w/2)-1,py-6+(f&1),2,1);}
   u._box=[px,py,w,h];
   if(u.fav)drawFavStar(ctx,Math.round(px+w/2)-1,py-5);
   if(u.general)drawGeneralFlag(ctx,u,px,py,w);
@@ -6794,14 +7233,14 @@ const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
 const TOOL_DEFS={
   terrain:[['raise','Raise'],['lower','Lower'],['t0','Ocean'],['t1','Water'],['t2','Sand'],['t3','Grass'],['forest','Forest'],['t4','Hills'],['t5','Mountain'],['t6','Snow'],['axe','Cut Trees'],['dep1','Stone'],['dep2','Iron'],['dep3','Gold'],['dep4','Silver']],
   life:[...HERITAGE_IDS.map(h=>['h_'+h,HERITAGE[h].name]),['sheep','Sheep'],['cow','Cow'],['deer','Deer'],['rabbit','Rabbit'],['chicken','Chicken'],['wolf','Wolf'],['bear','Bear']],
-  powers:[['inspect','Inspect'],['breed','Reproduce'],['lightning','Lightning'],['meteor','Meteor'],['bless','Bless'],['rain','Rain'],['fire','Fire'],['plague','Plague']],
+  powers:[['inspect','Inspect'],['breed','Reproduce'],['lightning','Lightning'],['meteor','Meteor'],['bless','Bless'],['rain','Rain'],['fire','Fire'],['plague','Plague'],['d_cholera','Cholera'],['d_smallpox','Smallpox'],['d_flu','Influenza'],['d_leprosy','Leprosy'],['madden','Madness']],
 };
 const CAT_NAMES={terrain:'Terrain',life:'Life',powers:'Powers'};
-const BRUSH_TOOLS=new Set(['breed','raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','meteor','dep1','dep2','dep3','dep4']);
+const BRUSH_TOOLS=new Set(['breed','raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','d_cholera','d_smallpox','d_flu','d_leprosy','madden','meteor','dep1','dep2','dep3','dep4']);
 const TOOL_HINT={
   inspect:'Click anyone or any village to inspect it. Drag to pan.',raise:'Hold to raise land',lower:'Hold to lower land',forest:'Plant trees',axe:'Remove trees',
 lightning:'Strike the land',meteor:'Blast a crater',bless:'Heal, feed and bless creatures',
-  breed:'Married women under the brush conceive a child with their spouse',rain:'Regrow grass and forests',dep1:'Place stone deposits for quarries',dep2:'Place iron deposits for mines',dep3:'Place gold deposits for mines',dep4:'Place silver deposits for mines',fire:'Burn trees and buildings',plague:'Sicken creatures',
+  breed:'Married women under the brush conceive a child with their spouse',rain:'Regrow grass and forests',dep1:'Place stone deposits for quarries',dep2:'Place iron deposits for mines',dep3:'Place gold deposits for mines',dep4:'Place silver deposits for mines',fire:'Burn trees and buildings',plague:'Plague: deadly — few recover, survivors are immune for life',d_cholera:'Cholera: spreads through foul water; fierce but short (aqueducts and sewers check it)',d_smallpox:'Smallpox: very catching; survivors are immune and Vaccination ends it',d_flu:'Influenza: the most catching and the mildest; immunity wears off after a few years',d_leprosy:'Leprosy: creeps slowly from person to person and lingers for years',madden:'Drive creatures mad: they attack everything they see',
 };
 let toolIcons={};
 function depositIcon(d){
@@ -6814,6 +7253,8 @@ function buildToolbar(){
   for(let t=0;t<=6;t++)toolIcons['t'+t]=terrainIcon(t);
   for(let d=1;d<=4;d++)toolIcons['dep'+d]=depositIcon(d);
   for(const k of ['raise','lower','forest','axe','inspect','lightning','meteor','bless','rain','fire','plague'])toolIcons[k]=rowIcon(k);
+  for(const t in DISEASE_TOOLS)if(t!=='plague')toolIcons[t]=diseaseIcon(DISEASE_TOOLS[t]);
+  toolIcons.madden=madnessIcon();
   for(const a of ANIMALS)toolIcons[a]=animalIcon(a);
   for(const id of [...Object.keys(NATION_TOOLS),...VIEW_TOOLS.map(v=>v[0]),'f_family','f_favs','breed','b_draw','b_erase'])toolIcons[id]=nationIcon(id);
   for(const h of HERITAGE_IDS){toolIcons['h_'+h]=humanIcon(h);TOOL_HINT['h_'+h]=`${HERITAGE[h].name} people — ${HERITAGE[h].perkText}. They join a culture or found their own.`;TOOL_SOUND['h_'+h]='pop';}
@@ -6961,10 +7402,19 @@ function applyTool(tx,ty,isDown){
       godDeed('fire',tx,ty,nm=>nm?`A great fire swept through ${nm}`:'A wildfire burned the land');
       rerenderArea(tx,ty,r);return;
     }
-    case 'plague':{
+    case 'plague':case 'd_cholera':case 'd_smallpox':case 'd_flu':case 'd_leprosy':{
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<150)return;UI.lastSpawn=now;
-      let n=0;forNear(tx+.5,ty+.5,r+1,u=>{if(infect(u))n++;});addFx('plague',tx+.5,ty+.5,{r:r+1});
-      if(n)godDeed('plague',tx,ty,nm=>nm?`A plague broke out in ${nm}`:'A plague broke out in the wilds');return;
+      const d=DISEASE_TOOLS[UI.tool],dl=disLower(d);
+      let n=0;forNear(tx+.5,ty+.5,r+1,u=>{if(infect(u,1,d,'god'))n++;});addFx('plague',tx+.5,ty+.5,{r:r+1,col:DISEASES[d].col});
+      if(n)godDeed(UI.tool,tx,ty,nm=>nm?`An outbreak of ${dl} began in ${nm}`:`An outbreak of ${dl} began in the wilds`,'disease');
+      else if(isDown)toast({msg:`No one here can catch ${dl} — they are immune or already sick.`});
+      return;
+    }
+    case 'madden':{
+      const now=performance.now();if(!isDown&&now-UI.lastSpawn<150)return;UI.lastSpawn=now;
+      let n=0;forNear(tx+.5,ty+.5,r+.6,u=>{if(!u.mad&&madden(u))n++;});
+      if(n)godDeed('madden',tx,ty,nm=>nm?`Madness seized creatures near ${nm}`:'Madness seized creatures in the wilds');
+      return;
     }
   }
 }
@@ -7034,7 +7484,13 @@ function portraitURL(u){
   x.drawImage(s,Math.floor((32-w)/2),Math.floor((32-h)/2),w,h);
   url=c.toDataURL();portraitCache.set(s,url);return url;
 }
-function sickRow(u){return u.sick?`<span>Status</span><span style="color:#9ae06a">Sick with plague (since Y${Math.floor((u.sickT||0)/TPY)})</span>`:u.immune?`<span>Status</span><span>Immune to plague</span>`:'';}
+function sickRow(u){
+  let h='';
+  if(u.mad&&!u.dead)h+=`<span>Status</span><span style="color:#ff6a5a">Mad — attacks everything in sight${u.madKills?` (${u.madKills} killed)`:''}</span>`;
+  if(u.sick){const D=DISEASES[disOf(u)];h+=`<span>Status</span><span style="color:${D.col}">Sick with ${disLower(disOf(u))} (since Y${Math.floor((u.sickT||0)/TPY)})</span>`;}
+  const im=immunities(u);if(im.length)h+=`<span>Immune</span><span>${im.map(d=>DISEASES[d].name).join(', ')}</span>`;
+  return h;
+}
 function shipPanel(s){
   const k=G.countries.get(s.k),D=SHIP_DEF[s.type],home=G.villages.get(s.home);
   let st='In port';
@@ -7056,13 +7512,13 @@ function religionPanel(r){
   let h=`<div class="kv"><span>Deity</span><span>${esc(r.deity)}</span><span>Founded</span><span>${gameDate(r.founded,r.foundedT)} in ${esc(r.place)}</span>`;
   h+=`<span>Prophet</span><span>${pr?personLink(pr.id):esc(r.prophetName||'Unknown')}</span>`;
   const sc=r.books.find(b=>b.scripture);
-  h+=`<span>Scripture</span><span>${sc?`<i>${esc(sc.title)}</i> <span class="dim">by ${esc(sc.authorName)}, Y${sc.year}</span>`:'Not yet written'}</span>`;
+  h+=`<span>Scripture</span><span>${sc?`${bookIcon({genre:'scripture',title:sc.title})} <i>${esc(sc.title)}</i> <span class="dim">by ${esc(sc.authorName)}, Y${sc.year}</span>`:'Not yet written'}</span>`;
   h+=`<span>Believers</span><span>${r.alive?r.followers:'None — faded in year '+r.extinct}</span>`;
   h+=`<span>State religion of</span><span>${states.length?states.map(k=>lnk('country',k.id,k.name)).join(', '):'—'}</span></div>`;
   const more=r.books.filter(b=>!b.scripture);
-  if(more.length)h+=`<div class="sec">SACRED WRITINGS</div><div class="list">`+more.map(b=>`<div class="item" style="cursor:default"><span class="y">Y${b.year}</span><span class="grow">${esc(b.title)}</span><span class="dim">${esc(b.authorName)}</span></div>`).join('')+`</div>`;
+  if(more.length)h+=`<div class="sec">SACRED WRITINGS</div><div class="list">`+more.map(b=>`<div class="item" style="cursor:default">${bookIcon({genre:'commentary',title:b.title})}<span class="y">Y${b.year}</span><span class="grow">${esc(b.title)}</span><span class="dim">${esc(b.authorName)}</span></div>`).join('')+`</div>`;
   const rb=[];for(const c of G.cultures.values())for(const b of c.books||[])if(b.rel===r.id||b.title===(sc&&sc.title))rb.push(b);
-  if(rb.length)h+=`<div class="sec">RELIGIOUS BOOKS (${rb.length})</div><div class="list">`+rb.sort((a,b)=>(b.reads||0)-(a.reads||0)).slice(0,30).map(b=>`<div class="item" style="cursor:default"><span class="y">Y${b.year}</span><span class="grow"><i>${esc(b.title)}</i> <span class="dim">· ${esc(GENRES[b.genre]||b.genre)} by ${esc(b.authorName)}</span></span><span class="dim">${b.reads||0} reads</span></div>`).join('')+`</div>`;
+  if(rb.length)h+=`<div class="sec">RELIGIOUS BOOKS (${rb.length})</div><div class="list">`+rb.sort((a,b)=>(b.reads||0)-(a.reads||0)).slice(0,30).map(b=>`<div class="item" style="cursor:default">${bookIcon(b)}<span class="y">Y${b.year}</span><span class="grow"><i>${esc(b.title)}</i> <span class="dim">· ${esc(GENRES[b.genre]||b.genre)} by ${esc(b.authorName)}</span></span><span class="dim">${b.reads||0} reads</span></div>`).join('')+`</div>`;
   return h;
 }
 function moodCol(h){return h>=60?'#4aa8e0':h>=40?'#b8b0a0':h>=25?'#e8904a':'#e0524a';}
@@ -7105,9 +7561,9 @@ function activityOf(u){
     case 'shop':return (t.arrived?'Buying ':'Going to the market for ')+(GOOD[t.good]?goodName(GOOD[t.good],cult(u)).toLowerCase():'goods');
     case 'farm':return 'Tending the fields';
     case 'prospect':return 'Prospecting for gold';
-    case 'build':{const b=G.buildings.get(t.bid);return 'Building a '+(b?BUILD[b.type].name:'structure');}
-    case 'clear':{const b=G.buildings.get(t.bid);return 'Clearing the rubble of a '+(b&&BUILD[b.was]?BUILD[b.was].name:'building');}
-    case 'repair':{const b=G.buildings.get(t.bid);return 'Repairing a '+(b?BUILD[b.type].name:'building');}
+    case 'build':{const b=G.buildings.get(t.bid);return 'Building a '+(b?bldLabel(b,b.type):'structure');}
+    case 'clear':{const b=G.buildings.get(t.bid);return 'Clearing the rubble of a '+(b&&BUILD[b.was]?bldLabel(b,b.was):'building');}
+    case 'repair':{const b=G.buildings.get(t.bid);return 'Repairing a '+(b?bldLabel(b,b.type):'building');}
     case 'craft':return 'Forging equipment';
     case 'hunt':{const p=G.byId.get(t.target);return p?(u.sp==='human'?'Hunting a ':'Hunting a ')+SPECIES[p.sp].name.toLowerCase():'Hunting';}
     case 'fight':return 'Fighting '+nm(t.target);
@@ -7122,6 +7578,66 @@ function activityOf(u){
   }
   return 'Busy';
 }
+/* ---------------- book covers ----------------
+   Every book gets a little pixel cover: its genre sets the emblem and the colour family,
+   its title picks the shade, so no two shelves look alike. */
+const BOOK_EMBLEM={
+  poem:['....#','...#.','..#..','.#...','#....'],             /* a quill */
+  epic:['..#..','..#..','#####','..#..','..#..'],             /* a sword */
+  history:['#####','.###.','..#..','.###.','#####'],          /* an hourglass */
+  drama:['.###.','#.#.#','#####','#...#','.###.'],            /* a mask */
+  philosophy:['.....','.###.','##.##','.###.','.....'],       /* an eye */
+  science:['.#.#.','.#.#.','#...#','#####','.###.'],          /* a flask */
+  novel:['.#.#.','#####','#####','.###.','..#..'],            /* a heart */
+  travel:['..#..','.###.','#####','..#..','.#.#.'],           /* a compass rose */
+  scifi:['..#..','.###.','.###.','.###.','#.#.#'],            /* a rocket */
+  scripture:['..#..','.###.','#####','.###.','..#..'],        /* a holy star */
+  commentary:['####.','#..#.','#..##','#...#','#####'],       /* a scroll */
+  sermons:['..#..','.###.','.###.','#####','..#..'],          /* a bell */
+  hymns:['..###','..#.#','..#..','###..','###..'],            /* a note */
+  theology:['..#..','#####','..#..','..#..','..#..'],         /* a standing cross */
+  hagiography:['.###.','#...#','.###.','..#..','.###.'],      /* a halo over a figure */
+  autobiography:['#.#.#','#####','#####','.....','.....'],    /* a crown */
+};
+const BOOK_HUES={poem:[330,300],epic:[0,15],history:[30,40],drama:[280,260],philosophy:[200,220],science:[160,180],novel:[350,10],travel:[190,140],
+  scifi:[240,250],scripture:[45,50],commentary:[35,25],sermons:[270,290],hymns:[210,230],theology:[50,40],hagiography:[45,60],autobiography:[5,25]};
+const bookIconCache=new Map();
+function bookIconURL(genre,title){
+  const hs=String(title||'').split('').reduce((a,ch)=>Math.imul(a^ch.charCodeAt(0),16777619)>>>0,2166136261);
+  const shade=hs%5,key=(genre||'')+':'+shade;
+  let url=bookIconCache.get(key);if(url)return url;
+  const c=makeCanvas(12,14),x=c.getContext('2d'),hue=BOOK_HUES[genre]||[25,40];
+  const h=hue[shade&1]+(shade-2)*6,holy=genre==='scripture'||genre==='hagiography'||genre==='theology';
+  const cov=`hsl(${h},${48+shade*6}%,${32+shade*5}%)`,dark=`hsl(${h},50%,${18+shade*3}%)`,lite=`hsl(${h},55%,${50+shade*4}%)`;
+  x.fillStyle='#000';x.fillRect(0,0,12,14);
+  x.fillStyle='#efe4c4';x.fillRect(9,2,2,11);x.fillStyle='#c8b890';for(let y=3;y<13;y+=2)x.fillRect(9,y,2,1);     /* page edges */
+  x.fillStyle=cov;x.fillRect(1,1,9,12);
+  x.fillStyle=dark;x.fillRect(1,1,2,12);                                                                           /* spine */
+  x.fillStyle=lite;x.fillRect(3,1,7,1);
+  const em=BOOK_EMBLEM[genre]||BOOK_EMBLEM.novel;x.fillStyle=holy?'#ffd23a':'#f4ead0';
+  for(let yy=0;yy<5;yy++)for(let xx=0;xx<5;xx++)if(em[yy][xx]==='#')x.fillRect(4+xx,4+yy,1,1);
+  x.fillStyle=holy?'#ffd23a':lite;x.fillRect(4,11,5,1);                                                         /* title band */
+  url=c.toDataURL();bookIconCache.set(key,url);return url;
+}
+function bookIcon(b){return b?`<img class="bkic" src="${bookIconURL(b.genre,b.title)}" width="24" height="28" alt="">`:'';}
+/* everything a person carries and owns, one slot each */
+const CARRY_NAME={food:'food',wood:'wood',stone:'stone',ore:'ore',hide:'hides',gold:'gold',silver:'silver'};
+function inventoryView(u,c){
+  const o=u.own||NO_OWN,S=[];
+  const slot=(ic,label,val,on)=>S.push(`<div class="islot${on?'':' empty'}"><span class="iic" aria-hidden="true">${ic}</span><span><span class="dim">${label}</span><br>${val}</span></div>`);
+  slot('⚔','Weapon',esc(weaponName(u)),u.weapon>0);
+  slot('🛡','Armor',esc(armorName(u)),u.armor>0);
+  if(!u.dead){syncMoney(u);slot('💰','Purse',esc(fmtMoney(u.money,u.cur)),goldOf(u)>=1);}
+  const cr=u.carry;slot('🎒','Carrying',cr&&cr.n>0?`${Math.max(1,Math.round(cr.n))} ${esc(CARRY_NAME[cr.t]||cr.t)}${cr.trade?' (trade goods)':''}`:'nothing',!!(cr&&cr.n>0));
+  slot('🔨','Tools',o.tools?'Good tools':'plain tools',!!o.tools);
+  slot('👘','Clothes',o.clothes?`Fine clothes (Y${o.clothes})`:'everyday clothes',!!o.clothes);
+  slot('💍','Jewelry',o.jewel?'Jewelry':'none',!!o.jewel);
+  slot('🪑','Home goods',o.furniture?'Furniture':'none',!!o.furniture);
+  slot('📻','Gadget',o.gadget?esc(goodName(GOOD.gadget,c)):'none',!!o.gadget);
+  slot('📖','Books',o.read?`${o.read} read`:'none read',!!o.read);
+  if(u.ms)slot(bookIcon(u.ms),'Manuscript',`<i>${esc(u.ms.title)}</i> · ${Math.round(u.ms.prog*100)}%`,true);
+  return `<div class="sec">INVENTORY</div><div class="inv">${S.join('')}</div>`;
+}
 function humanPanel(u,P){
   const tab=P.tab||'info';
   let h=`<div class="tabs">${['info','family','friends'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
@@ -7132,24 +7648,22 @@ function humanPanel(u,P){
     h+=pastNames(u);
     if(u.reign){const rk=G.countries.get(u.reign.k);const e=rk&&rk.rulerHist?rk.rulerHist.filter(x=>x.id===u.id).pop():null;
       h+=`<span>Reign</span><span>${esc(rk?reignLabel(rk,u.reign):'')} of ${rk?lnk('country',rk.id,rk.name):'a lost realm'}${e?` <span class="dim">(Y${e.from}–${e.to===undefined?'now':'Y'+e.to})</span>`:''}</span>`;}
-    if(!u.dead){h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,u.sick?'#7ad04a':'#6cc04a')}`;h+=sickRow(u);
+    if(!u.dead){h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,u.sick?DISEASES[disOf(u)].col:'#6cc04a')}`;h+=sickRow(u);
       const hp=u.happy??60;h+=`<span>Happiness</span><span class="barrow">${bar(hp,moodCol(hp))}<span class="dim">${Math.round(hp)} · ${moodLabel(hp)}</span></span>`;}
     h+=`<span>Doing</span><span>${esc(activityOf(u))}</span>`;
     h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'None (wanderer)'}</span>`;
     if(heritageOf(u.eth))h+=`<span>Heritage</span><span>${esc(HERITAGE[u.eth].name)}</span>`;
     h+=`<span>Faith</span><span>${faithLink(u.rel)}</span>`;
-    h+=`<span>Home</span><span>${v&&v.alive?lnk('village',v.id,v.name):(u.migr?'On the move':'—')}</span>`;
+    h+=`<span>Home</span><span>${v&&v.alive?lnk('village',v.id,v.name)+(u.homeless&&!u.dead?` · <span class="tag war" title="${esc(v.name)} has more people than homes">HOMELESS</span>`:''):u.dead?'—':`<span class="tag war">HOMELESS</span> <span class="dim">${u.migr?'on the move':'wandering'}</span>`}</span>`;
     h+=`<span>Country</span><span>${k?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'—'}</span>`;
     h+=`<span>Traits</span><span>${(u.traits||[]).map(t=>`<span class="tag trait${t==='divine'?' divine':''}" title="${esc(TRAIT_TEXT[t]||'')}">${TRAIT_NAME[t]||cap1(t)}</span>`).join(' ')}</span>`;
-    h+=`<span>Weapon</span><span>${weaponName(u)}</span><span>Armor</span><span>${armorName(u)}</span>`;
     if(u.dead)h+=`<span>Estate</span><span>${Math.round(u.estate||0)} gold left to heirs</span>`;
     else{syncMoney(u);h+=`<span>Wealth</span><span>${fmtMoney(u.money,u.cur)}${u.cur?` <span class="dim">(≈ ${Math.round(goldOf(u))} gold)</span>`:''} · ${wealthLabel(goldOf(u))}</span>`;}
-    {const o=u.own||NO_OWN,it=[];if(o.tools)it.push('Good tools');if(o.clothes)it.push(`Fine clothes (Y${o.clothes})`);if(o.furniture)it.push('Furniture');if(o.jewel)it.push('Jewelry');if(o.gadget)it.push(goodName(GOOD.gadget,c));
-      if(it.length)h+=`<span>Owns</span><span>${esc(it.join(', '))}</span>`;
+    {const o=u.own||NO_OWN;
       if(o.read)h+=`<span>Books read</span><span>${o.read}${o.lastBook?` <span class="dim">· latest: <i>${esc(o.lastBook)}</i></span>`:''}</span>`;
-      if(u.ms)h+=`<span>Writing</span><span><i>${esc(u.ms.title)}</i> <span class="dim">· ${esc(GENRES[u.ms.genre]||u.ms.genre)} · ${Math.round(u.ms.prog*100)}% done</span></span>`;
+      if(u.ms)h+=`<span>Writing</span><span>${bookIcon(u.ms)} <i>${esc(u.ms.title)}</i> <span class="dim">· ${esc(GENRES[u.ms.genre]||u.ms.genre)} · ${Math.round(u.ms.prog*100)}% done</span></span>`;
       const wb=c&&c.books?c.books.filter(b=>b.author===u.id):[];
-      if(wb.length)h+=`<span>Wrote</span><span>${wb.map(b=>`<i>${esc(b.title)}</i> <span class="dim">(${esc(GENRES[b.genre]||b.genre)}, Y${b.year}, read ${b.reads||0}×)</span>`).join('<br>')}</span>`;
+      if(wb.length)h+=`<span>Wrote</span><span>${wb.map(b=>`${bookIcon(b)} <i>${esc(b.title)}</i> <span class="dim">(${esc(GENRES[b.genre]||b.genre)}, Y${b.year}, read ${b.reads||0}×)</span>`).join('<br>')}</span>`;
       if(u.fame)h+=`<span>Readers</span><span>${u.fame} readings of their books</span>`;}
     h+=`<span>Kills</span><span>${u.kills}</span>`;
     h+=`<span>Spouse</span><span>${u.spouse?personLink(u.spouse):(u.spouses.length?'Widowed':'Single')}</span>`;
@@ -7157,6 +7671,7 @@ function humanPanel(u,P){
     h+=`<span>Born</span><span>${u.bornT!==undefined&&u.bornT>=0?gameDate(Math.floor(u.bornT/TPY),u.bornT):'Year '+Math.floor(u.born)}${u.birthPlace?' in '+esc(u.birthPlace):''}</span>`;
     if(u.dead)h+=`<span>Died</span><span>${gameDate(u.deathYear,u.deathT)}, ${esc(u.cause)}</span>`;
     h+=`</div>`;
+    h+=inventoryView(u,c);
     if(u.moods&&u.moods.length)h+=`<div class="sec">RECENT FEELINGS</div><div class="list">`+u.moods.map(m=>`<div class="item" style="cursor:default"><span class="y">Y${m.y}</span><span class="grow">${esc(cap1(m.w))}</span><b style="font-weight:normal;color:${m.d>0?'#6cc04a':'#ff7a6a'}">${m.d>0?'+':''}${m.d}</b></div>`).join('')+`</div>`;
     const uk=u.dead?null:G.countries.get(countryOf(u));
     h+=`<div class="btns"><button data-act="tab" data-id="family">Family tree</button>${u.dead?'':'<button data-act="follow">Follow</button>'}${uk&&uk.alive&&u.age>=16&&uk.ruler!==u.id?`<button data-act="makeruler" data-id="${u.id}" title="Crown them ruler of the ${esc(uk.name)} — they gain Divine Right">👑 Make ruler</button>`:''}</div>`;
@@ -7206,7 +7721,7 @@ function animalPanel(u){
   const stage=u.age<S.adult*.5?'Baby':u.age<S.adult?'Young':u.age>u.maxAge*.8?'Elder':'Adult';
   const par=id=>{const p=G.byId.get(id);return p?lnk('animal',p.id,p.name):(id?'<span class="hint">gone</span>':'<span class="hint">unknown</span>');};
   let h=`<div class="hero"><img class="portrait" src="${portraitURL(u)}" alt=""><div><h3>${esc(u.name)}</h3><div class="sub">${S.name} · ${u.sex?'Male':'Female'} · ${stage}</div><div class="sub">${Math.floor(u.age*10)/10} years old</div></div></div><div class="kv">`;
-  if(!u.dead)h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,u.sick?'#7ad04a':'#6cc04a')}`+sickRow(u);
+  if(!u.dead)h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,u.sick?DISEASES[disOf(u)].col:'#6cc04a')}`+sickRow(u);
   h+=`<span>Doing</span><span>${esc(activityOf(u))}</span><span>Diet</span><span>${S.diet==='meat'?'Carnivore':'Herbivore'}</span>`;
   h+=`<span>Mother</span><span>${par(u.mother)}</span><span>Father</span><span>${par(u.father)}</span><span>Offspring</span><span>${u.kids.length}</span>`;
   if(u.preg)h+=`<span>Status</span><span>Expecting young</span>`;
@@ -7238,11 +7753,11 @@ function booksView(c,P){
   let tr=0;for(const b of bs)tr+=b.reads||0;
   const wr=G.units.filter(u=>!u.dead&&u.sp==='human'&&u.culture===c.id&&(u.job==='writer'||u.job==='clergy')&&u.ms);
   let h=`<p style="margin:0 0 6px">${bs.length} book${bs.length===1?'':'s'} written by the ${esc(c.name)}, read ${tr.toLocaleString('en-US')} times.</p>`;
-  if(wr.length)h+=`<div class="sec">BEING WRITTEN NOW</div><div class="list">`+wr.slice(0,8).map(u=>`<div class="item" style="cursor:default"><span class="grow"><i>${esc(u.ms.title)}</i><br><span class="dim">${esc(GENRES[u.ms.genre]||u.ms.genre)} by </span>${personLink(u.id)}</span><span class="dim">${Math.round(u.ms.prog*100)}%</span></div>`).join('')+`</div><div class="sec">LIBRARY</div>`;
+  if(wr.length)h+=`<div class="sec">BEING WRITTEN NOW</div><div class="list">`+wr.slice(0,8).map(u=>`<div class="item" style="cursor:default">${bookIcon(u.ms)}<span class="grow"><i>${esc(u.ms.title)}</i><br><span class="dim">${esc(GENRES[u.ms.genre]||u.ms.genre)} by </span>${personLink(u.id)}</span><span class="dim">${Math.round(u.ms.prog*100)}%</span></div>`).join('')+`</div><div class="sec">LIBRARY</div>`;
   h+=`<div class="hint">${Object.entries(gc).map(([g,n])=>`${esc(cap1(GENRES[g]||g))} ${n}`).join(' · ')}</div>`;
   h+=`<div class="btns"><button data-act="bsort" data-id="new" class="${sort==='new'?'on':''}">Newest</button><button data-act="bsort" data-id="read" class="${sort==='read'?'on':''}">Most read</button></div><div class="list">`;
   for(const b of list.slice(0,80)){const a=G.people.get(b.author);
-    h+=`<div class="item" style="cursor:default"><span class="y">Y${b.year}</span><span class="grow"><i>${esc(b.title)}</i><br><span class="dim">${esc(cap1(GENRES[b.genre]||b.genre))} by </span>${a?personLink(a.id):esc(b.authorName)}${b.place?` <span class="dim">of ${esc(b.place)}</span>`:''}</span><span class="dim">${b.reads||0} read${b.reads===1?'':'s'}</span></div>`;}
+    h+=`<div class="item" style="cursor:default">${bookIcon(b)}<span class="y">Y${b.year}</span><span class="grow"><i>${esc(b.title)}</i><br><span class="dim">${esc(cap1(GENRES[b.genre]||b.genre))} by </span>${a?personLink(a.id):esc(b.authorName)}${b.place?` <span class="dim">of ${esc(b.place)}</span>`:''}</span><span class="dim">${b.reads||0} read${b.reads===1?'':'s'}</span></div>`;}
   if(list.length>80)h+=`<div class="hint">+${list.length-80} more</div>`;
   return h+`</div>`;
 }
@@ -7256,17 +7771,18 @@ function villagePanel(v){
   {const f=townFaith(v);h+=`<span>Faith</span><span>${f.id?faithLink(f.id)+` <span class="dim">${Math.round(f.share*100)}%</span>`:'None'}${v.drought>G.tick?' · <span style="color:#e8a040">drought</span>':''}</span>`;}
   h+=`<span>Country</span><span>${k&&k.alive?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'Independent tribe'}</span>`;
   h+=`<span>Leader</span><span>${v.leader?personLink(v.leader):'—'}</span>`;
-  h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing</span><span>Land</span><span>${v.land||0} tiles${(v.land||0)>=landCap(v)?' (full for its size)':` · room for ${landCap(v)}`}</span><span>Economy</span><span>${Math.round(v.gdp||0)} gold/yr</span><span>Founded</span><span>${gameDate(v.founded,v.foundedT)}</span>`;
+  h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing${(n=>n?` · <span style="color:#ff7a6a">${n} homeless</span>`:'')(v.members.filter(m=>!m.dead&&m.homeless).length)}</span><span>Land</span><span>${v.land||0} tiles${(v.land||0)>=landCap(v)?' (full for its size)':` · room for ${landCap(v)}`}</span><span>Economy</span><span>${Math.round(v.gdp||0)} gold/yr</span><span>Founded</span><span>${gameDate(v.founded,v.foundedT)}</span>`;
   if(v.happy!==undefined){h+=`<span>Happiness</span><span class="barrow">${bar(v.happy,moodCol(v.happy))}<span class="dim">${Math.round(v.happy)} · ${moodLabel(v.happy)}</span></span>`;
     h+=`<span>Unrest</span><span class="barrow">${bar(v.unrest||0,'#e0524a')}<span class="dim"${(v.unrestT||0)>=TPY*.6?' style="color:#ff6a5a"':''}>${unrestLabel(v)}</span></span>`;}
-  {const fs=fortsOf(v);if(fs.length)h+=`<span>Forts</span><span>${fs.map(b=>{const g=v.members.filter(m=>!m.dead&&m.fort===b.id).length;return b.done?`${fortName(b)} <span class="dim">${Math.max(0,Math.round((b.hp||0)/(b.maxHp||1)*100))}% · ${g} on guard</span>`:`<span class="dim">${BUILD.fort.name} (building)</span>`;}).join('<br>')}${v.occHold?`<br><span style="color:#ffd23a">Holding off the enemy — no part of the town can be taken while a fort stands</span>`:''}</span>`;}
-  {let rb=0,dm=0;for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;if(b.type==='rubble')rb++;else if(b.done&&b.type!=='fort'&&(b.dmg||0)>.04)dm++;}
+  {const ob=outbreakSummary(v);if(ob)h+=`<span>Sickness</span><span style="color:#b8e890">${ob}</span>`;}
+  {const ws=wallSummary(v);if(ws)h+=`<span>Walls</span><span>${ws}${v.occHold?`<br><span style="color:#ffd23a">Holding off the enemy — no part of the town can be taken while the walls stand whole</span>`:''}</span>`;}
+  {let rb=0,dm=0;for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;if(b.type==='rubble')rb++;else if(b.done&&b.type!=='fort'&&!isWallB(b)&&(b.dmg||0)>.04)dm++;}
    if(rb||dm)h+=`<span>Damage</span><span>${[dm?`${dm} damaged building${dm>1?'s':''}`:'',rb?`${rb} pile${rb>1?'s':''} of rubble to clear`:''].filter(Boolean).join(' · ')}</span>`;}
   if(v.occ>0){const ok=G.countries.get(v.occBy);h+=`<span>Status</span><span style="color:#ff6a5a">Under siege!</span><span>Occupied</span><span class="barrow">${bar(v.occ,ok?ok.color:'#e0524a')}<span class="dim">${Math.round(v.occ)}%${ok?' by the '+esc(ok.name):''}</span></span>`;}
   {const a=v.army&&G.armies&&G.armies.get(v.army);if(a)h+=`<span>Army</span><span>${lnk('army',a.id,a.name)} · ${a.mem.length} soldiers</span>`;}
   h+=`</div><div class="sec">STOCKPILE</div><div>${stockLine(v)}</div>`;
   if(v.hasMarket)h+=marketView(v,c);
-  const bname=b=>b.type==='mine'?(b.dep===1?'Stone quarry':DEP_NAMES[b.dep||2]+' mine'):b.type==='statue'&&b.label?b.label:BUILD[b.type].name;
+  const bname=b=>isWallB(b)?fortName(b):b.type==='mine'?(b.dep===1?'Stone quarry':DEP_NAMES[b.dep||2]+' mine'):b.type==='statue'&&b.label?b.label:BUILD[b.type].name;
   const cnt={},pend={};for(const id of v.bids){const b=G.buildings.get(id);if(!b)continue;const n=bname(b);(b.done?cnt:pend)[n]=((b.done?cnt:pend)[n]||0)+1;}
   h+=`<div class="sec">BUILDINGS</div><div>`+Object.entries(cnt).map(([t,n])=>`<span class="tag"${t==='Rubble'?' style="background:#5a2a20"':''}>${esc(t)}${n>1?' ×'+n:''}</span>`).join(' ')+Object.entries(pend).map(([t])=>` <span class="tag" style="background:#3a3050">building ${esc(t)}…</span>`).join('')+`</div>`;
   const J=v.jobs||{};const jn={writer:'Writers',clergy:'Clergy',gold:'Prospectors',merchant:'Merchants',food:'Gatherers',wood:'Woodcutters',stone:'Quarrymen',ore:'Miners',build:'Builders',craft:'Smiths',soldier:'Soldiers',idle:'Idle'};
@@ -7422,8 +7938,14 @@ function techDetail(c,id){
   let h=`<div class="tdet"><b>${esc(t.name)}</b> <span class="hint">· ${eraOf(t.depth)} · ${({eco:'Economy',mil:'Military',sci:'Science',gov:'Government'})[t.kind]}</span><br>`;
   h+=`<span class="hint">${esc(t.desc)}</span><div class="kv" style="margin-top:4px"><span>Status</span><span>${lab}${st==='cur'?` (${Math.floor(c.progress/(techCost(t))*100)}%)`:''}</span>`;
   h+=`<span>Cost</span><span>${Math.round(techCost(t))} pts</span><span>Effects</span><span>${esc(eff||'—')}</span>`;
-  h+=`<span>Requires</span><span>${tl(t.req)}</span><span>Leads to</span><span>${tl(unlocks)}</span></div></div>`;
-  return h;
+  h+=`<span>Requires</span><span>${tl(t.req)}</span><span>Leads to</span><span>${tl(unlocks)}</span></div>`;
+  if(c.alive){
+    if(st==='known'){const n=techDependents(c,id).size-1;
+      h+=`<div class="btns" style="margin-top:4px"><button data-act="techTake" data-id="${id}" title="Take this technology away">✖ Remove</button>${n?` <span class="hint">also removes ${n} technolog${n>1?'ies':'y'} that need${n>1?'':'s'} it</span>`:''}</div>`;}
+    else{const n=techPrereqs(c,id).length-1;
+      h+=`<div class="btns" style="margin-top:4px"><button data-act="techGive" data-id="${id}" title="Grant this technology at once">✦ Unlock now</button>${n?` <span class="hint">also unlocks ${n} required technolog${n>1?'ies':'y'}</span>`:''}</div>`;}
+  }
+  return h+`</div>`;
 }
 function culturePanel(c,P){
   const tab=P.tab||'tech';
@@ -7432,8 +7954,9 @@ function culturePanel(c,P){
   else if(tab==='tech'){
     const cur=c.research?TECH[c.research]:null;
     let maxD=-1;for(const id of c.techs)maxD=Math.max(maxD,TECH[id].depth);
-    h+=`<p style="margin:0 0 6px">${c.techs.size}/${TECHS.length} discovered · <b style="color:var(--gold);font-weight:normal">${maxD<0?'Stone Age':eraOf(maxD)}</b>${cur&&c.alive?` · researching ${esc(cur.name)} (${Math.floor(c.progress/(techCost(cur))*100)}%, about ${(n=>n+(n===1?' yr':' yrs'))(Math.max(1,Math.ceil((techCost(cur)-c.progress)/Math.max(1e-6,c.rate*TPY))))} left)`:''}</p>
+    h+=`<p style="margin:0 0 6px">${c.techs.size}/${TECHS.length} discovered · <b style="color:var(--gold);font-weight:normal">${maxD<0?'Stone Age':eraOf(maxD)}</b>${cur&&c.alive&&c.paused?` · <span style="color:#ff8a7a">research paused</span>`:''}${cur&&c.alive&&!c.paused?` · researching ${esc(cur.name)} (${Math.floor(c.progress/(techCost(cur))*100)}%, about ${(n=>n+(n===1?' yr':' yrs'))(Math.max(1,Math.ceil((techCost(cur)-c.progress)/Math.max(1e-6,c.rate*TPY))))} left)`:''}</p>
     <p class="hint" style="margin:0 0 6px">Research speed: ${fmt(c.rate*TPY)} pts/yr${(c.rawRate||0)>(c.capRate??c.rate)+1e-9?` — held at the yearly cap of ${fmt(RESEARCH_CAP)}`:` (yearly cap ${fmt(RESEARCH_CAP)})`}${c.warSlow>0?` · <span style="color:#ff8a7a">war slows research by ${Math.round(c.warSlow*50)}%</span>`:''}</p>`;
+    if(c.alive)h+=`<div class="btns" style="margin:0 0 8px"><button data-act="techPause" data-id="${c.id}" title="${c.paused?'Let this culture research again':'Stop this culture from researching anything'}">${c.paused?'▶ Resume research':'⏸ Pause research'}</button></div>`;
     if(c.alive&&c.eraWait)h+=`<div class="eraBox">The ${esc(c.name)} have learned all the ${esc(ERAS[c.eraOk||0][1])} has to teach and wait for your approval to enter the <b style="color:var(--gold);font-weight:normal">${esc(ERAS[c.eraWait][1])}</b>. <button data-act="approveEra" data-id="${c.id}">Approve</button></div>`;
     const sel=TECH[P.sel]?P.sel:c.research;
     if(sel)h+=techDetail(c,sel);
@@ -7490,7 +8013,7 @@ function worldPanel(P){
     const rs=[...(G.religions||new Map()).values()].sort((a,b)=>(b.alive-a.alive)||(b.followers-a.followers));
     if(!rs.length)h+=`<p class="hint">No religion yet. Cultures that learn Mysticism may found one — or use the Found Religion tool in Nations.</p>`;
     h+=`<div class="list">`+rs.map(r=>{const sc=r.books.find(b=>b.scripture),st=[...G.countries.values()].filter(k=>k.alive&&k.stateRel===r.id).length;
-      return `<button class="item ${r.alive?'':'dead'}" data-act="religion" data-id="${r.id}"><i class="sw" style="background:${r.color}"></i><span class="grow">${esc(r.name)}${sc?` <span class="dim">· ${esc(sc.title)}</span>`:''}</span><span class="dim">${r.alive?r.followers+' believers'+(st?' · '+st+' state'+(st>1?'s':''):''):'faded'}</span></button>`;}).join('')+`</div>`;
+      return `<button class="item ${r.alive?'':'dead'}" data-act="religion" data-id="${r.id}"><i class="sw" style="background:${r.color}"></i><span class="grow">${esc(r.name)}${sc?` <span class="dim">· ${bookIcon({genre:'scripture',title:sc.title})}${esc(sc.title)}</span>`:''}</span><span class="dim">${r.alive?r.followers+' believers'+(st?' · '+st+' state'+(st>1?'s':''):''):'faded'}</span></button>`;}).join('')+`</div>`;
   }else if(tab==='wars'){
     P.slow=true;h+=warsView(P,null);
   }else{
@@ -7516,7 +8039,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Forts</b>: with Warfare, towns of a country build forts around themselves — a wooden <b>Palisade Fort</b>, a <b>Stone Fort</b> with Fortification, a cannon-armed <b>Star Fort</b> once they also know Gunpowder. Some of the town's soldiers climb onto them to stand guard in peace and war; from the walls they shoot further and take less harm, and swordsmen can't reach them. Forts are very hard to break — swords barely scratch them, gunpowder and siege guns do far more — and an enemy can't occupy any of a town until every one of its forts has fallen. Quiet years mend them.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Plague</b> keeps hurting the sick and spreads to their own kind; few recover, and survivors are immune. <b>Bless</b> cures it.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Town walls</b>: with Warfare, the towns of a country raise a wall right round their heart — homes, temple and palace inside, fields outside — with a <b>gate</b> wherever a road passes and towers along the way: a log <b>Palisade</b> first, a <b>Stone Wall</b> with Fortification and a low <b>Bastion Wall</b> once they also know Gunpowder. Soldiers stand guard on the gatehouses and towers; from there they shoot further and take less harm, and swordsmen can't reach them. While the wall is whole no enemy can occupy any of the town: a besieging army must batter a <b>breach</b> first (swords barely scratch it, gunpowder and siege guns do far more). Broken sections turn to rubble that builders clear and rebuild; quiet years mend the rest. The walls mark the siege line — they do not stop people walking.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Diseases</b>: <b>Plague</b> (deadly; survivors immune for life), <b>Cholera</b> (foul water; fierce but short — aqueducts and Sanitation check it), <b>Smallpox</b> (very catching; Vaccination ends it), <b>Influenza</b> (the most catching and mildest; immunity wears off) and <b>Leprosy</b> (slow, lingering, rarely cured). The sick lose health and pass it to their own kind nearby. Crowded towns now and then fall sick on their own; the chronicle announces each outbreak, each town it spreads to and its end. Hospitals, medicine and Sanitation help; <b>Bless</b> cures. Each disease has its own Powers tool.<br>• <b>Madness</b> (Powers) drives creatures under the brush mad for a year and a half: they attack anything alive they see, and those they attack fight back or flee.<br>• <b>Technology powers</b>: a culture's Technology tab can <b>pause</b> its research, <b>unlock</b> any technology at once (with what it needs) or <b>remove</b> one (with what rests on it).<br>• <b>Homeless</b>: when a town has more people than homes, its newest arrivals are homeless and unhappy until new homes go up. A person's panel shows their <b>inventory</b> — weapon, armor, purse, load, tools, clothes, jewelry, home goods, gadget, books and any manuscript — and every book has its own cover.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½x, 1x, 3x, 10x, 30x, 100x, 250x. At 1x three days pass every second (a year takes two minutes)</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -7643,6 +8166,9 @@ function bindUI(){
       case 'rk':UI.panel.rk=id;UI.panel.rm=null;renderPanel(true);break;
       case 'rm':UI.panel.rm=id;renderPanel(true);break;
       case 'cmp':UI.panel.cm=id;renderPanel(true);break;
+      case 'techPause':toggleResearch(G.cultures.get(+id));renderPanel(true);break;
+      case 'techGive':{const c=UI.panel.kind==='culture'&&G.cultures.get(UI.panel.id);if(c){giveTech(c,id);updateStats();renderPanel(true);}break;}
+      case 'techTake':{const c=UI.panel.kind==='culture'&&G.cultures.get(UI.panel.id);if(c){takeTech(c,id);updateStats();renderPanel(true);}break;}
       case 'approveEra':approveEra(G.cultures.get(+id));updateStats();renderPanel(true);break;
       case 'wmore':UI.panel.wlim=(UI.panel.wlim||25)+25;renderPanel(true);break;
       case 'vcede':{
@@ -8320,7 +8846,7 @@ function rankView(P){
   let rows=[];
   if(kind==='countries'){for(const k of G.countries.values())if(k.alive)rows.push({o:k,v:mi[2](k),act:'country',name:k.name,col:k.color});}
   else if(kind==='cultures'){for(const c of G.cultures.values())if(c.alive)rows.push({o:c,v:mi[2](c),act:'culture',name:c.name,col:c.color});}
-  else if(kind==='books'){for(const c of G.cultures.values())for(const b of c.books||[])rows.push({o:{id:c.id},v:mi[2](b),act:'cbooks',name:`${b.title} — ${b.authorName} (${c.name}, Y${b.year})`,col:c.color});}
+  else if(kind==='books'){for(const c of G.cultures.values())for(const b of c.books||[])rows.push({o:{id:c.id},v:mi[2](b),act:'cbooks',name:`${b.title} — ${b.authorName} (${c.name}, Y${b.year})`,col:c.color,book:b});}
   else{
     const dead=!!P.rdead&&mi[0]!=='wealth'&&mi[0]!=='happy',ry=mi[0]==='reign'?reignYears():null;
     h+=`<label class="hint" style="display:block;margin:-2px 0 6px"><input type="checkbox" data-act="rdead" ${dead?'checked':''} ${mi[0]==='wealth'||mi[0]==='happy'?'disabled':''}> Include the dead (all of history)</label>`;
@@ -8331,7 +8857,7 @@ function rankView(P){
   if(!rows.length)return h+`<p class="hint">Nothing to rank yet.</p>`;
   const top=Math.max(1e-9,rows[0].v);
   h+=`<div class="list">`+rows.map((r,i)=>{
-    const sw=r.act==='person'?`<img src="${portraitURL(r.o)}" width="22" height="22" style="image-rendering:pixelated" alt="">`:`<i class="sw" style="background:${r.col}"></i>`;
+    const sw=r.act==='person'?`<img src="${portraitURL(r.o)}" width="22" height="22" style="image-rendering:pixelated" alt="">`:r.book?bookIcon(r.book):`<i class="sw" style="background:${r.col}"></i>`;
     return `<button class="item rrow${r.dead?' dead':''}" data-act="${r.act}" data-id="${r.o.id}"><span class="rn">${i+1}</span>${sw}<span class="grow"><span class="rname">${esc(r.name)}${r.dead?' †':''}</span><i class="rbar" style="width:${Math.max(2,r.v/top*100).toFixed(1)}%"></i></span><b>${esc(fmtNum(r.v))}<span class="dim">${mi[3]}</span></b></button>`;
   }).join('')+`</div>`;
   return h;
@@ -8858,7 +9384,7 @@ function armyAtPoint(fx,fy){for(let i=ARMY_HITS.length-1;i>=0;i--){const r=ARMY_
 /* an occupation bar under a besieged town's name */
 function drawOccupation(ctx,v,sx,sy,fs){
   const occ=v.occ||0;
-  if(v.occHold&&occ<=0){const f=ctx.font;ctx.font=`${Math.round(13*DPR)}px VT323, monospace`;textOutlined(ctx,LANG==='ko'?`🛡 요새 ${v.occHold}곳 버티는 중`:`🛡 ${v.occHold} fort${v.occHold>1?'s':''} holding`,sx,sy+Math.round(14*DPR),'#ffe08a');ctx.font=f;return;}
+  if(v.occHold&&occ<=0){const f=ctx.font;ctx.font=`${Math.round(13*DPR)}px VT323, monospace`;textOutlined(ctx,LANG==='ko'?'🛡 성벽이 버티는 중':'🛡 walls holding',sx,sy+Math.round(14*DPR),'#ffe08a');ctx.font=f;return;}
   if(occ<=0)return;
   const k=G.countries.get(v.occBy),bw=Math.round(70*DPR),bh=Math.round(5*DPR),x=Math.round(sx-bw/2),y=Math.round(sy+2*DPR);
   ctx.fillStyle='#000';ctx.fillRect(x-DPR,y-DPR,bw+2*DPR,bh+2*DPR);
@@ -9281,6 +9807,8 @@ const KO_WORD_RX=KO_WORDS.slice().sort((a,b)=>b[0].length-a[0].length).map(([e,k
 /* ---------------- sentences ---------------- */
 const KO_CAUSE=c=>{let m;c=String(c);
   if(KO_CAUSES[c])return KO_CAUSES[c];
+  if((m=/^slain by (.+) in a fit of madness$/.exec(c)))return '광기에 사로잡힌 '+NM(m[1])+'에게 죽임을 당함';
+  if((m=/^killed by a mad (.+)$/.exec(c)))return '미친 '+(KO[cap1(m[1])]||m[1])+'에게 죽임을 당함';
   if((m=/^slain by (.+)$/.exec(c)))return NM(m[1])+'에게 죽임을 당함';
   if((m=/^killed by an? (.+)$/.exec(c)))return (KO[cap1(m[1])]||m[1])+'에게 죽임을 당함';
   if((m=/^shot by a tower of (.+)$/.exec(c)))return m[1]+'의 탑에서 쏜 화살에 맞음';
@@ -9411,7 +9939,6 @@ const KO_RX=[
   [/^(\d+) damaged buildings?$/,m=>`손상된 건물 ${m[1]}채`],
   [/^(\d+) piles? of rubble to clear$/,m=>`치워야 할 잔해 ${m[1]}더미`],
   [/^(\d+) damaged buildings? · (\d+) piles? of rubble to clear$/,m=>`손상된 건물 ${m[1]}채 · 치워야 할 잔해 ${m[2]}더미`],
-  [/^(\d+) forts? holding$/,m=>`요새 ${m[1]}곳 버티는 중`],
   [/^(\d+)% · (\d+) on guard$/,m=>`${m[1]}% · ${m[2]}명 경계 중`],
   [/^Wars (\d+)$/,m=>`전쟁 ${m[1]}`],
 ];
@@ -9515,7 +10042,9 @@ const KO_RX_PRE=[
 ];
 KO_RX.unshift(...KO_RX_PRE);
 /* last resort before the word list: "<label> <number>" */
-KO_RX.push([/^(.+?) · (.+)$/,m=>{const a=tr(m[1]),b=tr(m[2]);return a!==m[1]&&b!==m[2]?a+' · '+b:null;}]);
+/* a part counts as translated only when no English words are left in it (names may stay) */
+const koFull=s=>{const r=tr(s);return r!==s&&!/\b[a-z]{3,}\b/.test(r)?r:null;};
+KO_RX.push([/^(.+?) · (.+)$/,m=>{const a=koFull(m[1]),b=koFull(m[2]);return a&&b?a+' · '+b:null;}]);
 KO_RX.push([/^(.+?) ([\d,.]+)$/,m=>{const t=tr(m[1]);return t!==m[1]?`${t} ${m[2]}`:null;}]);
 
 /* memories (shown capitalised in a person's panel) */
@@ -9560,8 +10089,73 @@ KO_RX.unshift(
   [/^([+-]\d+%?) (.+)$/,m=>{const t=tr(m[2]);return t!==m[2]?`${t} ${m[1]}`:null;}],
   [/^([A-Z][A-Z' -]+[A-Z])$/,m=>{const k=m[1].toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());return KO[k]!==undefined?KO[k]:null;}],
 );
-KO_RX.push([/^([^—]+?) — (.+)$/,m=>{const a=tr(m[1]),b=tr(m[2]);return a!==m[1]&&b!==m[2]?a+' — '+b:null;}]);
-KO_RX.push([/^(.+?): (.+)$/,m=>{const a=tr(m[1]),b=tr(m[2]);return a!==m[1]&&b!==m[2]?a+': '+b:null;}]);
+/* walls, diseases, madness, technology powers, homes and inventories */
+Object.assign(KO,{
+  'Palisade':'목책','Stone Wall':'석벽','Bastion Wall':'능보 성벽','Palisade Gate':'목책 성문','Stone Gatehouse':'석조 성문루','Bastion Gate':'능보 성문',
+  'Palisade Tower':'목책 망루','Stone Tower':'석조 망루','Bastion':'능보','Wall':'성벽','Gate':'성문','Walls':'성벽',
+  'whole':'온전함','breached':'뚫림','being built':'짓는 중',
+  'Holding off the enemy — no part of the town can be taken while the walls stand whole':'적을 막아 내는 중 — 성벽이 온전한 동안에는 도시의 어느 곳도 점령할 수 없습니다',
+  'Plague':'역병','Cholera':'콜레라','Smallpox':'천연두','Influenza':'독감','Leprosy':'나병','Madness':'광기',
+  'plague':'역병','cholera':'콜레라','smallpox':'천연두','influenza':'독감','leprosy':'나병',
+  'Plague: deadly — few recover, survivors are immune for life':'역병: 치명적 — 회복하는 이가 드물고, 살아남으면 평생 면역',
+  'Cholera: spreads through foul water; fierce but short (aqueducts and sewers check it)':'콜레라: 더러운 물로 퍼짐. 격렬하지만 짧음(수도교와 하수도가 막아 줌)',
+  'Smallpox: very catching; survivors are immune and Vaccination ends it':'천연두: 매우 잘 옮음. 살아남으면 면역이 되고 예방 접종이 끝냄',
+  'Influenza: the most catching and the mildest; immunity wears off after a few years':'독감: 가장 잘 옮고 가장 가벼움. 면역은 몇 년 뒤 사라짐',
+  'Leprosy: creeps slowly from person to person and lingers for years':'나병: 사람에서 사람으로 느리게 번지며 몇 년이고 이어짐',
+  'Drive creatures mad: they attack everything they see':'생명을 미치게 합니다: 보이는 모든 것을 공격합니다',
+  'Sickness':'질병','Immune':'면역',
+  'INVENTORY':'소지품','Inventory':'소지품','Weapon':'무기','Armor':'갑옷','Purse':'지갑','Carrying':'짐','Tools':'도구','Clothes':'옷','Jewelry':'장신구',
+  'Home goods':'가재도구','Gadget':'기기','Manuscript':'원고','Good tools':'좋은 도구','plain tools':'평범한 도구','everyday clothes':'평상복',
+  'nothing':'없음','none':'없음','none read':'읽은 책 없음','Furniture':'가구',
+  'HOMELESS':'노숙','Till':'금고',"· pays the town's workers for their produce":'· 마을 일꾼들에게 생산물 값을 치름','(sold out)':'(품절)','sold out':'품절','fallen':'멸망함','wandering':'떠도는 중','on the move':'이동 중',
+  'research paused':'연구 멈춤','⏸ Pause research':'⏸ 연구 멈추기','▶ Resume research':'▶ 연구 재개','✖ Remove':'✖ 제거','✦ Unlock now':'✦ 지금 해금',
+  'Let this culture research again':'이 문화가 다시 연구하게 합니다','Stop this culture from researching anything':'이 문화의 모든 연구를 멈춥니다',
+  'Grant this technology at once':'이 기술을 곧바로 내려 줍니다','Take this technology away':'이 기술을 빼앗습니다',
+  'lost their home':'집을 잃음','found a home':'집을 찾음','was driven mad by the gods':'신들 때문에 미쳐 버림','came to their senses':'제정신으로 돌아옴',
+  'recovered from plague':'역병에서 회복함','recovered from cholera':'콜레라에서 회복함','recovered from smallpox':'천연두에서 회복함',
+  'recovered from influenza':'독감에서 회복함','recovered from leprosy':'나병에서 회복함',
+});
+Object.assign(KO_CAUSES,{cholera:'콜레라',smallpox:'천연두',influenza:'독감',leprosy:'나병'});
+const KO_DIS='(Plague|Cholera|Smallpox|Influenza|Leprosy)',KO_DISL='(plague|cholera|smallpox|influenza|leprosy)';
+KO_RX.unshift(
+  [/^The walls of (.+) were breached(?: by the (.+))?!$/,m=>`${m[1]}의 성벽이 ${m[2]?NM(m[2])+'에 의해 ':''}뚫렸습니다!`],
+  [/^The (Palisade|Stone Wall|Bastion Wall) of (.+) was rebuilt as a (.+)$/,m=>`${m[2]}의 ${iga(TT(m[1]))} ${euro(TT(m[3]))} 다시 지어졌습니다`],
+  [/^(Palisade|Stone Wall|Bastion Wall) · (\d+)\/(\d+) sections · (\d+) gates?, (\d+) towers? · (whole|breached|being built)(?: · (\d+)% where struck)?(?: · (\d+) on guard)?$/,
+    m=>`${TT(m[1])} · ${m[2]}/${m[3]}구간 · 성문 ${m[4]}개, 망루 ${m[5]}개 · ${TT(m[6])}${m[7]?` · 맞은 곳 ${m[7]}%`:''}${m[8]?` · ${m[8]}명 경계 중`:''}`],
+  [/^Mad — attacks everything in sight(?: \((\d+) killed\))?$/,m=>`미침 — 보이는 모든 것을 공격함${m[1]?` (${m[1]}명 죽임)`:''}`],
+  [new RegExp('^Sick with '+KO_DISL+' \\(since Y(\\d+)\\)$'),m=>`${TT(m[1])} 앓는 중 (${m[2]}년부터)`],
+  [new RegExp('^'+KO_DIS+'(?:, '+KO_DIS+')+$'),m=>m[0].split(', ').map(TT).join(', ')],
+  [new RegExp('^'+KO_DIS+' · (\\d+) sick(?: · (\\d+) dead)?$'),m=>`${TT(m[1])} · ${m[2]}명 앓는 중${m[3]?` · ${m[3]}명 사망`:''}`],
+  [new RegExp('^An outbreak of '+KO_DISL+' began in the wilds$'),m=>`야생에서 ${iga(TT(m[1]))} 돌기 시작했습니다`],
+  [new RegExp('^An outbreak of '+KO_DISL+' began in (.+)$'),m=>`${m[2]}에서 ${iga(TT(m[1]))} 돌기 시작했습니다`],
+  [new RegExp('^'+KO_DIS+' spread to (.+)$'),m=>`${iga(TT(m[1]))} ${m[2]}까지 퍼졌습니다`],
+  [new RegExp('^The '+KO_DISL+' in (.+) has passed(?: — (\\d+) dead)?$'),m=>`${m[2]}의 ${iga(TT(m[1]))} 지나갔습니다${m[3]?` — ${m[3]}명 사망`:''}`],
+  [new RegExp('^No one here can catch '+KO_DISL+' — they are immune or already sick\\.$'),m=>`이곳에는 ${TT(m[1])}에 걸릴 수 있는 이가 없습니다 — 모두 면역이거나 이미 앓고 있습니다.`],
+  [/^Madness seized creatures near (.+)$/,m=>`${m[1]} 근처의 생명들이 광기에 사로잡혔습니다`],
+  [/^Madness seized creatures in the wilds$/,()=>'야생의 생명들이 광기에 사로잡혔습니다'],
+  [/^By the will of the gods, the (.+) learned (.+?)(?: and (\d+) other technolog(?:y|ies))?$/,m=>`신들의 뜻에 따라 ${iga(NM(m[1]))} ${eulreul(TT(m[2]))} 익혔습니다${m[3]?` (다른 기술 ${m[3]}개와 함께)`:''}`],
+  [/^The gods took (.+?) from the (.+?)(?: and (\d+) technolog(?:y|ies) that rest on it)?$/,m=>`신들이 ${NM(m[2])}에게서 ${eulreul(TT(m[1]))} 빼앗았습니다${m[3]?` (그에 기댄 기술 ${m[3]}개와 함께)`:''}`],
+  [/^The gods halted the research of the (.+)$/,m=>`신들이 ${NM(m[1])}의 연구를 멈추었습니다`],
+  [/^The gods let the (.+) return to their research$/,m=>`신들이 ${NM(m[1])}에게 다시 연구를 허락했습니다`],
+  [/^also removes (\d+) technolog(?:y|ies) that needs? it$/,m=>`이 기술이 필요한 기술 ${m[1]}개도 함께 제거됨`],
+  [/^also unlocks (\d+) required technolog(?:y|ies)$/,m=>`필요한 기술 ${m[1]}개도 함께 해금됨`],
+  [/^Fine clothes \(Y(\d+)\)$/,m=>`좋은 옷 (${m[1]}년)`],
+  [/^(\d+) read$/,m=>`${m[1]}권 읽음`],
+  [/^(\d+) (.+?) \(trade goods\)$/,m=>`${TT(m[1]+' '+m[2]).replace(/ \d+$/,'')} ${m[1]} (교역품)`],
+  [/^(.+) has more people than homes$/,m=>`${m[1]}에는 집보다 사람이 많습니다`],
+  [/^(\d+) homeless$/,m=>`노숙자 ${m[1]}명`],
+  [/^food (.+) · wood (.+) · stone (.+) · ore (.+)$/,m=>`식량 ${m[1]} · 나무 ${m[2]} · 돌 ${m[3]} · 광석 ${m[4]}`],
+  [/^bought (.+?)(:?)$/,m=>{const g=tr(cap1(m[1]));return g!==cap1(m[1])?`${eulreul(g)} 삼${m[2]}`:null;}],
+  [/^Royal Consort of the (.+)$/,m=>`${NM(m[1])} 왕실 배우자`],
+  [/^The (.+) has fallen to the (.+)!$/,m=>`${iga(NM(m[1]))} ${NM(m[2])}에 무너졌습니다!`],
+  [/^The (.+) has collapsed$/,m=>`${iga(NM(m[1]))} 붕괴했습니다`],
+  [/^General (\S+) ordered the line to (hold|charge)$/,m=>`${m[1]} 장군이 횡대에 ${m[2]==='hold'?'버티라':'돌격하라'}고 명령했습니다`],
+  [/^(.+) — top 8 countries$/,m=>`${TT(m[1])} — 상위 8개국`],
+  [/^(\d+) (food|wood|stone|ore|hides|gold|silver)$/,m=>`${({food:'식량',wood:'나무',stone:'돌',ore:'광석',hides:'가죽',gold:'금',silver:'은'})[m[2]]} ${m[1]}`],
+);
+KO_RX.push([/^(.+?) ·$/,m=>{const t=tr(m[1]);return t!==m[1]?t+' ·':null;}]);
+KO_RX.push([/^([^—]+?) — (.+)$/,m=>{const a=koFull(m[1]),b=koFull(m[2]);return a&&b?a+' — '+b:null;}]);
+KO_RX.push([/^(.+?): (.+)$/,m=>{const a=koFull(m[1]),b=koFull(m[2]);return a&&b?a+': '+b:null;}]);
 function monIdx(m){const i=MONTHS.findIndex(x=>x===m||x.slice(0,3)===m);return i<0?0:i;}
 
 /* ---------------- the translator ---------------- */
@@ -9666,8 +10260,12 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   • <b>깃발</b>: 나라마다 깃발이 있습니다. 나라의 개요 탭에서 무늬, 색, 상징을 바꿀 수 있습니다.<br>
   • <b>왕족</b>: 군주의 가족은 금테 가계도로 표시되고, 군주는 왕관을 쓰며 왕자와 공주는 칭호를 얻습니다.<br>
   • <b>군대</b>: 도시의 병사들은 <b>사단</b>을 이루어 함께 야영하고, 행군하고, 포위하고, 싸웁니다. <b>전쟁술</b>을 익히면 <b>장군</b>이 대형(종대, 횡대, 쐐기진, 포위진), 태세, 공격 기동을 정합니다. 포위된 도시는 <b>점령률</b>을 보여 주며 100%가 되면 함락됩니다.<br>
-  • <b>요새</b>: 전쟁술을 익힌 나라의 도시는 둘레에 요새를 짓습니다 — 나무 <b>목책 요새</b>, 축성술의 <b>석조 요새</b>, 화약까지 익히면 대포를 갖춘 <b>성형 요새</b>. 병사들이 성벽에 올라 지키며, 요새가 하나라도 서 있으면 적은 도시를 점령할 수 없습니다. 조용한 해에는 저절로 수리됩니다.<br>
+  • <b>성벽</b>: 전쟁술을 익힌 나라의 도시는 중심부 둘레에 성벽을 두릅니다 — 집, 신전, 궁전은 안쪽에, 밭은 바깥에 둡니다. 길이 지나는 곳마다 <b>성문</b>을, 군데군데 망루를 세웁니다. 처음엔 통나무 <b>목책</b>, 축성술을 익히면 <b>석벽</b>, 화약까지 익히면 낮은 <b>능보 성벽</b>입니다. 병사들이 성문과 망루에서 지키며, 그곳에서는 더 멀리 쏘고 피해를 덜 받고, 검병은 그들에게 닿지 못합니다. 성벽이 온전한 동안에는 적이 도시의 어느 곳도 점령할 수 없어, 포위군은 먼저 <b>돌파구</b>를 내야 합니다(칼로는 거의 흠집도 못 내고, 화약과 공성포가 훨씬 세게 부숩니다). 무너진 구간은 잔해가 되어 건축가가 치우고 다시 쌓으며, 평화로운 해에는 나머지도 고쳐집니다. 성벽은 포위선을 나타낼 뿐, 사람의 통행을 막지는 않습니다.<br>
   • <b>피해와 잔해</b>: 전쟁, 불, 번개, 운석, 포격에 맞은 건물은 금이 가고 부서집니다. 무너진 건물은 <b>잔해</b>를 남기며, 건축가들이 잔해를 치워야 그 자리에 다시 지을 수 있습니다. 손상된 건물은 평화로울 때 수리됩니다.<br>
+  • <b>질병</b>: <b>역병</b>(치명적; 살아남으면 평생 면역), <b>콜레라</b>(더러운 물로 퍼짐; 격렬하지만 짧음 — 수도교와 위생이 막아 줌), <b>천연두</b>(매우 잘 옮음; 예방 접종이 끝냄), <b>독감</b>(가장 잘 옮고 가장 가벼움; 면역이 사라짐), <b>나병</b>(느리게 퍼지고 오래가며 좀처럼 낫지 않음). 아픈 이는 체력을 잃고 가까운 같은 종에게 병을 옮깁니다. 붐비는 도시는 때때로 저절로 병이 돌며, 연대기가 발병, 다른 도시로의 전파, 종식을 알립니다. 병원, 약, 위생이 도움이 되고 <b>축복</b>은 병을 고칩니다. 질병마다 권능 도구가 있습니다.<br>
+  • <b>광기</b>(권능)는 붓 아래의 생명을 1년 반 동안 미치게 합니다. 미친 생명은 눈에 보이는 모든 것을 공격하고, 공격받은 이들은 맞서 싸우거나 달아납니다.<br>
+  • <b>기술 권능</b>: 문화의 기술 탭에서 연구를 <b>멈추거나</b>, 어떤 기술이든 곧바로 <b>해금</b>하거나(필요한 기술과 함께), <b>제거</b>할 수 있습니다(그 기술에 기대는 기술과 함께).<br>
+  • <b>노숙</b>: 도시에 집보다 사람이 많으면 가장 최근에 온 사람들이 노숙자가 되어, 새 집이 지어질 때까지 불행합니다. 사람의 패널에는 <b>소지품</b>(무기, 갑옷, 지갑, 짐, 도구, 옷, 장신구, 가재도구, 기기, 책, 원고)이 나오며, 모든 책에는 저마다의 표지가 있습니다.<br>
   • <b>달력</b>: 1년은 30일짜리 12달입니다. 위쪽 막대에 오늘의 날짜와 계절이 나오며, 1배속에서는 1초에 3일이 흐릅니다(1년은 2분).<br>
   • <b>개혁과 즉위</b>: 나라의 개요 탭에서 정부 형태를 바꾸거나(일본인의 연합은 <b>막부</b>가 됩니다) 아무 시민이나 통치자로 세울 수 있습니다. 신이 고른 통치자는 <b>신권</b>을 얻어 투표로 물러나지 않습니다.<br>
   • <b>Esc</b>는 살펴보기 도구로 돌아갑니다(한 번 더 누르면 패널을 닫습니다).<br>
