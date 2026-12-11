@@ -2715,9 +2715,9 @@ function spawnHuman(x,y,o){
    each town it reaches and the end of it.
    ===================================================================== */
 const DISEASES={
-  plague:  {name:'Plague',   col:'#7ad04a',dark:'#3a7a2a',dmg:.0022, rec:.012,spread:.18,range:1.6,imm:0,     w:14},
+  plague:  {name:'Plague',   col:'#7ad04a',dark:'#3a7a2a',dmg:.0022, rec:.012,spread:.18,range:1.6,imm:0,     w:5},
   cholera: {name:'Cholera',  col:'#5ab8e8',dark:'#24648e',dmg:.0034, rec:.035,spread:.11,range:2.4,imm:TPY*6, w:22,water:true},
-  smallpox:{name:'Smallpox', col:'#e8735f',dark:'#962c24',dmg:.0016, rec:.022,spread:.26,range:1.8,imm:0,     w:16,vaccine:true},
+  smallpox:{name:'Smallpox', col:'#e8735f',dark:'#962c24',dmg:.0014, rec:.045,spread:.24,range:1.8,imm:0,     w:12,vaccine:true},
   flu:     {name:'Influenza',col:'#f0d070',dark:'#9a8430',dmg:.0007, rec:.07, spread:.32,range:1.8,imm:TPY*4, w:30},
   leprosy: {name:'Leprosy',  col:'#c8b090',dark:'#6e5e46',dmg:.0003, rec:.006,spread:.004,range:1.1,imm:0,    w:8,floor:.3},
 };
@@ -2778,7 +2778,7 @@ function outbreakSick(v,d){let n=0;for(const m of v.members)if(!m.dead&&m.sick&&
 function outbreakRisk(v){
   if(v.pop<10)return 0;
   const c=G.cultures.get(v.culture);
-  let p=.004+(v.pop-10)/5000;
+  let p=.0025+(v.pop-10)/7000;
   if(v.pop>v.cap)p*=2;
   if(v.hasHospital)p*=.6;
   if(has(c,'sanitation'))p*=.45;
@@ -2798,7 +2798,7 @@ function pickDisease(v){
 function startOutbreak(v,d){
   const pool=v.members.filter(m=>!m.dead&&!m.sick&&!m.migr&&!isImmune(m,d));if(!pool.length)return false;
   const n=Math.min(pool.length,randi(1,3));let got=0,first=null;
-  for(let k=0;k<n;k++){const m=pool.splice(randi(0,pool.length-1),1)[0];if(infect(m,.8,d,'god')){got++;first=first||m;}}
+  for(let k=0;k<n;k++){const m=pool.splice(randi(0,pool.length-1),1)[0];if(infect(m,.55,d,'god')){got++;first=first||m;}}
   if(!got)return false;
   log(`An outbreak of ${disLower(d)} began in ${v.name}`,'disease',first.x,first.y);
   return true;
