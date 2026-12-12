@@ -996,7 +996,7 @@ function allocWorld(w,h){
   W=w;H=h;N=w*h;
   hgt=new Float32Array(N);moist=new Float32Array(N);ter=new Uint8Array(N);tree=new Uint8Array(N);
   grass=new Float32Array(N);traffic=new Uint16Array(N);road=new Uint8Array(N);rail=new Uint8Array(N);dep=new Uint8Array(N);depAmt=new Uint16Array(N);owner=new Int32Array(N);
-  bldAt=new Int32Array(N);resv=new Uint32Array(N);dirtyMark=new Uint8Array(N);dirtyTiles.length=0;
+  bldAt=new Int32Array(N);resv=new Uint32Array(N);dirtyMark=new Uint8Array(N);dirtyTiles.length=0;paintMark=new Uint8Array(N);paintQ.length=0;
   terrCan=makeCanvas(W*T,H*T);terrCtx=terrCan.getContext('2d');terrImg=terrCtx.createImageData(W*T,H*T);terrBuf=new Uint32Array(terrImg.data.buffer);
   halfCan=makeCanvas(W*T/2,H*T/2);halfCtx=halfCan.getContext('2d');halfAll=true;halfTiles.length=0;
   ovCan=makeCanvas(W*OT,H*OT);ovCtx=ovCan.getContext('2d');ovImg=ovCtx.createImageData(W*OT,H*OT);ovBuf=new Uint32Array(ovImg.data.buffer);
@@ -1074,8 +1074,19 @@ function compileTrees(){
 
 /* ---------------- tile renderer (T x T pixels per tile) ---------------- */
 function isLandT(x,y){return x>=0&&y>=0&&x<W&&y<H&&ter[y*W+x]>=SAND;}
+/* tiles changed by the simulation are queued and painted once, just before they are drawn:
+   a tile touched many times between frames is painted only once */
+let paintMark=new Uint8Array(0);const paintQ=[];
 function renderTile(tx,ty){
   if(tx<0||ty<0||tx>=W||ty>=H)return;
+  const i=ty*W+tx;
+  if(!paintMark[i]){paintMark[i]=1;paintQ.push(i);}
+}
+function paintPending(){
+  for(let k=0;k<paintQ.length;k++){const i=paintQ[k];paintMark[i]=0;paintTile(i%W,(i/W)|0);}
+  paintQ.length=0;
+}
+function paintTile(tx,ty){
   const i=ty*W+tx,t=ter[i],S=T,stride=W*S,base=ty*S*stride+tx*S,buf=terrBuf;
   const j=Math.min(ty+1,H-1)*W+Math.min(tx+1,W-1);
   let lvl=2;
@@ -1162,8 +1173,9 @@ function renderTile(tx,ty){
   if(!dirtyMark[i]){dirtyMark[i]=1;dirtyTiles.push(i);}
 }
 function renderTileN(i){const x=i%W,y=(i/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)renderTile(x+dx,y+dy);}
-function renderAllTiles(){for(let y=0;y<H;y++)for(let x=0;x<W;x++)renderTile(x,y);fullDirty=true;}
+function renderAllTiles(){for(let k=0;k<paintQ.length;k++)paintMark[paintQ[k]]=0;paintQ.length=0;for(let y=0;y<H;y++)for(let x=0;x<W;x++)paintTile(x,y);fullDirty=true;}
 function flushTerrain(){
+  paintPending();
   if(fullDirty||dirtyTiles.length>250){
     /* upload only the rectangle that changed, not the whole world */
     if(fullDirty)terrCtx.putImageData(terrImg,0,0);
@@ -1309,6 +1321,7 @@ function computeTerritory(){
   G.territoryDirty=false;G.ovDirty=true;landVer++;
 }
 function renderOverlay(){
+  paintPending();
   ovBuf.fill(0);
   const info=new Map(),mode=typeof UI!=='undefined'?UI.viewMode:'countries',lg=new Map();
   for(const v of G.villages.values()){
@@ -2517,22 +2530,32 @@ function findPath(s,g,budget,walkFn){
 }
 
 /* ---------------- spatial hash ---------------- */
-const CELL=8;let gw=1,gh=1,cells=[],usedCells=[];
-function allocGrid(){gw=Math.ceil(W/CELL);gh=Math.ceil(H/CELL);cells=Array.from({length:gw*gh},()=>[]);usedCells=[];}
-/* only the cells filled last tick need emptying */
+/* the grid is one flat list sorted by cell (a counting sort, so units keep their G.units order within a cell):
+   cell c holds gridItems[cellStart[c] .. cellStart[c+1]). Nothing is allocated per tick. */
+const CELL=8;let gw=1,gh=1,cellStart=new Int32Array(2),cellFill=new Int32Array(1),gridItems=[],gridUsed=0,gridCellOf=new Int32Array(1024);
+function allocGrid(){gw=Math.ceil(W/CELL);gh=Math.ceil(H/CELL);cellStart=new Int32Array(gw*gh+1);cellFill=new Int32Array(gw*gh);gridItems=[];gridUsed=0;}
 function rebuildGrid(tick){
-  for(let k=0;k<usedCells.length;k++)cells[usedCells[k]].length=0;
-  usedCells.length=0;
-  const us=G.units;
+  const us=G.units,n=us.length,nc=gw*gh,cs=cellStart;
+  if(gridCellOf.length<n)gridCellOf=new Int32Array(n*2);
+  const co=gridCellOf;
+  cs.fill(0);
   /* on a simulation tick it also remembers where every unit stood, for smooth drawing between ticks */
-  for(let k=0;k<us.length;k++){const u=us[k];if(tick){u.ox=u.x;u.oy=u.y;}if(u.dead)continue;const cx=clamp((u.x/CELL)|0,0,gw-1),cy=clamp((u.y/CELL)|0,0,gh-1),c=cy*gw+cx,a=cells[c];if(!a.length)usedCells.push(c);a.push(u);}
+  for(let k=0;k<n;k++){const u=us[k];if(tick){u.ox=u.x;u.oy=u.y;}if(u.dead){co[k]=-1;continue;}const cx=clamp((u.x/CELL)|0,0,gw-1),cy=clamp((u.y/CELL)|0,0,gh-1),c=cy*gw+cx;co[k]=c;cs[c+1]++;}
+  for(let c=0;c<nc;c++)cs[c+1]+=cs[c];
+  const tot=cs[nc],it=gridItems,cf=cellFill;
+  cf.set(cs.subarray(0,nc));
+  while(it.length<tot)it.push(null);
+  for(let k=0;k<n;k++){const c=co[k];if(c>=0)it[cf[c]++]=us[k];}
+  /* drop references left from a fuller grid so dead units can be collected */
+  for(let k=tot;k<gridUsed;k++)it[k]=null;
+  gridUsed=tot;
 }
 function nearest(x,y,r,pred){
   let best=null,bd=r*r;
   const x0=clamp(((x-r)/CELL)|0,0,gw-1),x1=clamp(((x+r)/CELL)|0,0,gw-1),y0=clamp(((y-r)/CELL)|0,0,gh-1),y1=clamp(((y+r)/CELL)|0,0,gh-1);
   for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){
-    const arr=cells[cy*gw+cx];
-    for(let k=0;k<arr.length;k++){const u=arr[k];if(u.dead)continue;const dx=u.x-x,dy=u.y-y,d=dx*dx+dy*dy;if(d<bd&&pred(u)){bd=d;best=u;}}
+    const c=cy*gw+cx,e=cellStart[c+1];
+    for(let k=cellStart[c];k<e;k++){const u=gridItems[k];if(u.dead)continue;const dx=u.x-x,dy=u.y-y,d=dx*dx+dy*dy;if(d<bd&&pred(u)){bd=d;best=u;}}
   }
   return best;
 }
@@ -2540,8 +2563,8 @@ function forNear(x,y,r,fn){
   const r2=r*r;
   const x0=clamp(((x-r)/CELL)|0,0,gw-1),x1=clamp(((x+r)/CELL)|0,0,gw-1),y0=clamp(((y-r)/CELL)|0,0,gh-1),y1=clamp(((y+r)/CELL)|0,0,gh-1);
   for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){
-    const arr=cells[cy*gw+cx];
-    for(let k=0;k<arr.length;k++){const u=arr[k];if(u.dead)continue;const dx=u.x-x,dy=u.y-y;if(dx*dx+dy*dy<=r2)fn(u);}
+    const c=cy*gw+cx,e=cellStart[c+1];
+    for(let k=cellStart[c];k<e;k++){const u=gridItems[k];if(u.dead)continue;const dx=u.x-x,dy=u.y-y;if(dx*dx+dy*dy<=r2)fn(u);}
   }
 }
 /* ring search for the closest tile satisfying pred */
@@ -2565,13 +2588,22 @@ function reserve(i,ticks){resv[i]=G.tick+(ticks||500);}
 /* =====================================================================
    UNITS: creation, movement, animals, combat, life & death
    ===================================================================== */
+/* Every creature is built from this one template, with all the fields it may ever use in one fixed order.
+   Objects that share a layout let the engine read u.x or u.dead directly; units that grew fields in
+   different orders came in dozens of layouts and made every hot loop take the slow lookup path.
+   A field set to undefined reads exactly like a missing one, and saves skip undefined fields. */
+function blankUnit(){return {id:undefined,sp:undefined,x:undefined,y:undefined,sex:undefined,age:undefined,maxAge:undefined,food:undefined,hp:undefined,maxHp:undefined,mother:undefined,father:undefined,born:undefined,dead:undefined,path:undefined,pi:undefined,pgoal:undefined,ptries:undefined,pbest:undefined,task:undefined,mateCd:undefined,preg:undefined,pregBy:undefined,dir:undefined,moving:undefined,cd:undefined,kids:undefined,think:undefined,veh:undefined,boatAt:undefined,name:undefined,lastHit:undefined,cause:undefined,deathYear:undefined,bornT:undefined,culture:undefined,village:undefined,eth:undefined,ns:undefined,first:undefined,last:undefined,pat:undefined,skin:undefined,hair:undefined,job:undefined,carry:undefined,weapon:undefined,armor:undefined,spouse:undefined,spouses:undefined,friends:undefined,traits:undefined,rel:undefined,happy:undefined,moods:undefined,lonely:undefined,kills:undefined,childCd:undefined,spawnT:undefined,migr:undefined,joined:undefined,soldier:undefined,warTarget:undefined,badV:undefined,homeFail:undefined,birthPlace:undefined,bSpd:undefined,bDmg:undefined,bDef:undefined,bHeal:undefined,money:undefined,cur:undefined,estate:undefined,ox:undefined,oy:undefined,working:undefined,hidden:undefined,eatT:undefined,joyT:undefined,nameHist:undefined,happyBase:undefined,homeless:undefined,homelessT:undefined,trip:undefined,matingUntil:undefined,atkT:undefined,sadT:undefined,deathT:undefined,deathAge:undefined,compact:undefined,fam:undefined,avoid:undefined,avoidT:undefined,sick:undefined,dis:undefined,sickT:undefined,imm:undefined,reign:undefined,army:undefined,general:undefined,hitT:undefined,fort:undefined,fortSpot:undefined,mad:undefined,madTarget:undefined,madKills:undefined,ms:undefined,fame:undefined,own:undefined,wrote:undefined,autobio:undefined,alt:undefined,_box:undefined,immune:undefined,trait:undefined};}
+/* a saved unit is rebuilt on the same template when a world is loaded */
+function isSavedUnit(v){return v.pbest!==undefined&&v.maxAge!==undefined&&v.sp!==undefined;}
 function newUnit(sp,x,y,o){
   o=o||{};const S=SPECIES[sp];
   const age=o.age!==undefined?o.age:(sp==='human'?rand(18,28):S.adult+rand(0,(S.life[0]-S.adult)*.35));
-  const u={id:G.ids.u++,sp,x,y,sex:o.sex!==undefined?o.sex:(chance(.5)?1:0),age,maxAge:rand(S.life[0],S.life[1]),
-    food:o.food!==undefined?o.food:rand(70,95),hp:S.hp,maxHp:S.hp,mother:o.mother||0,father:o.father||0,born:0,dead:false,
-    path:null,pi:0,pgoal:-1,ptries:0,pbest:1e9,task:null,mateCd:randi(60,220),preg:0,pregBy:0,dir:chance(.5)?1:-1,moving:false,
-    cd:0,kids:[],think:randi(0,15),veh:null,boatAt:-1,name:'',lastHit:0,cause:'',deathYear:0};
+  /* the values are worked out in the same order as before, so the world's random numbers fall the same way */
+  const u=blankUnit();
+  u.id=G.ids.u++;u.sp=sp;u.x=x;u.y=y;u.sex=o.sex!==undefined?o.sex:(chance(.5)?1:0);u.age=age;u.maxAge=rand(S.life[0],S.life[1]);
+  u.food=o.food!==undefined?o.food:rand(70,95);u.hp=S.hp;u.maxHp=S.hp;u.mother=o.mother||0;u.father=o.father||0;u.born=0;u.dead=false;
+  u.path=null;u.pi=0;u.pgoal=-1;u.ptries=0;u.pbest=1e9;u.task=null;u.mateCd=randi(60,220);u.preg=0;u.pregBy=0;u.dir=chance(.5)?1:-1;u.moving=false;
+  u.cd=0;u.kids=[];u.think=randi(0,15);u.veh=null;u.boatAt=-1;u.name='';u.lastHit=0;u.cause='';u.deathYear=0;
   u.born=G.year-age;u.bornT=G.tick-Math.round(age*TPY);
   if(sp==='human')initHuman(u,o);else u.name=pick(ANIMAL_NAMES);
   G.units.push(u);G.byId.set(u.id,u);
@@ -2946,7 +2978,7 @@ function pickDisease(v){
     if(d==='plague'&&san)x*=.5;
     if(d==='smallpox'&&has(c,'vaccines'))x=0;
     return x;});
-  let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  let r=rnd()*w.reduce((a,b)=>a+b,0);
   for(let k=0;k<w.length;k++){r-=w[k];if(r<=0)return DISEASE_IDS[k];}
   return 'flu';
 }
@@ -7393,7 +7425,8 @@ function sfx(name,x,y,vol){
 const FX_SOUND={heart:'love',baby:'birth',star:'build',tech:'tech',coin:'coin',bolt:'thunder',meteor:'whoosh',boom:'boom',rain:'rain',fire:'fire',plague:'plague',bless:'bless',sword:'capture'};
 function fxSound(f){
   if(!AUDIO.on)return;
-  if(f.type==='chat'){if(chance(.3))sfx('chat',f.x,f.y);return;}
+  /* sounds roll their own dice so they never shift the world's seeded random numbers */
+  if(f.type==='chat'){if(Math.random()<.3)sfx('chat',f.x,f.y);return;}
   if(f.type==='hit'){sfx(f.melee?'hit':'bite',f.x,f.y,.8);return;}
   if(f.type==='shot'){sfx(f.k==='mg'?'mg':f.k==='laser'?'laser':f.k==='plasma'?'plasma':'shot',f.x,f.y);return;}
   if(f.type==='arrow'){sfx('bow',f.x,f.y,.8);return;}
@@ -7412,7 +7445,7 @@ function ambientSounds(){
   if(!AUDIO.on||!AUDIO.ctx||G.frame%50!==0||cam.z<1)return;
   const x0=cam.x/T,y0=cam.y/T,x1=x0+viewW()/T,y1=y0+viewH()/T,c=[];
   for(const u of G.units){if(u.dead||u.sp==='human')continue;if(u.x<x0||u.y<y0||u.x>x1||u.y>y1)continue;c.push(u);if(c.length>40)break;}
-  if(c.length&&chance(.55)){const u=pick(c);sfx(ANIMAL_CALL[u.sp],u.x,u.y,.7);}
+  if(c.length&&Math.random()<.55){const u=c[(Math.random()*c.length)|0];sfx(ANIMAL_CALL[u.sp],u.x,u.y,.7);}
 }
 addEventListener('pointerdown',audioUnlock,true);
 addEventListener('keydown',audioUnlock,true);
@@ -8614,7 +8647,7 @@ function unpackGraph(data){
     if(v.$a!==undefined){const a=reg(new Array(v.$a.length));for(let i=0;i<v.$a.length;i++)a[i]=dec(v.$a[i]);return a;}
     if(v.$m!==undefined){const m=reg(new Map());for(let i=0;i<v.$m.length;i+=2)m.set(dec(v.$m[i]),dec(v.$m[i+1]));return m;}
     if(v.$s!==undefined){const s=reg(new Set());for(const x of v.$s)s.add(dec(x));return s;}
-    const o=reg({});for(const k of Object.keys(v))if(k!=='$i')o[k]=dec(v[k]);
+    const o=reg(isSavedUnit(v)?blankUnit():{});for(const k of Object.keys(v))if(k!=='$i')o[k]=dec(v[k]);
     return o;
   }
   return dec(data);
