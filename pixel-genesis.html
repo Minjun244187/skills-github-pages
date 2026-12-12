@@ -89,6 +89,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 #legend .lgRow b{font-weight:normal;color:var(--muted)}
 #legend .lgMore{color:var(--muted);font-size:15px}
 .nobrush #brushes,.nobrush .lbl{display:none}
+.row:not(.meteor)>#msizes,.row:not(.meteor)>.mlbl,.meteor>#brushes,.meteor>.blbl{display:none}
 @media (max-width:700px){#hud{max-width:calc(100% - 16px)}#hint{font-size:15px}#legend{font-size:15px;min-width:0}}
 #bEras.alert{background:#7a5a10;box-shadow:inset 0 0 0 1px var(--gold),inset -2px -2px 0 rgba(0,0,0,.4);color:#fff6d8;animation:pulse 1.2s steps(2) infinite}
 @keyframes pulse{50%{background:#a07a18}}
@@ -209,6 +210,8 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .fnode.royal.me{box-shadow:inset 0 0 0 2px #fff1b8,inset 0 0 0 4px #f5c542,0 0 8px rgba(245,197,66,.7)}
 .fcrown{position:absolute;top:-9px;left:50%;transform:translateX(-50%);color:#ffd23a;font-style:normal;font-size:18px;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
 .fcrown.old{color:#c8a860;font-size:14px;top:-6px}
+.ffound{position:absolute;top:1px;right:2px;font-style:normal;font-size:11px;line-height:1}
+.nmin{display:flex;gap:4px;width:100%}.nmin input{flex:1 1 0;min-width:0;width:0}
 .royalfoot{text-align:center;color:#c8a860;font-size:15px;margin-top:4px}
 .tag.royaltag{background:linear-gradient(180deg,#f5c542,#a8761a);color:#2a1a04;border-color:#000}
 .fnode.empty{cursor:default;color:var(--muted);justify-content:center;height:62px}
@@ -297,8 +300,10 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
   <div class="row">
     <div class="grp" id="cats" role="tablist"></div>
     <span class="sp"></span>
-    <span class="lbl">Brush</span>
+    <span class="lbl blbl">Brush</span>
     <div class="grp" id="brushes"></div>
+    <span class="lbl mlbl">Meteor size</span>
+    <div class="grp" id="msizes"></div>
   </div>
   <div id="tools"></div>
 </footer>
@@ -347,7 +352,10 @@ function makeLang(){
     fem:[pick(['a','ia','e','ra','na','elle','i','wyn','ah','is']),pick(['a','ia','e','ya','ette','ine','la'])],
     mal:[pick(['o','us','an','ar','ik','or','en','um','ius']),pick(['os','ok','ir','an','ed','ul','ar','ek'])],
     place:shuffle(PLACE_ENDS.slice()).slice(0,4),
-    fin:chance(.5)
+    fin:chance(.5),
+    /* how its people are named: given name first, family name first, or by their father's name */
+    ns:chance(.55)?'given':chance(.55)?'family':'patronym',
+    ps:pick([['son','dottir'],['sen','datter'],['ov','ova'],['ovich','ovna'],['ez','ez'],['ian','ian'],['oglu','kyzy']])
   };
 }
 function mutateLang(L){
@@ -357,6 +365,9 @@ function mutateLang(L){
   n.place[randi(0,n.place.length-1)]=pick(PLACE_ENDS);
   if(chance(.5))n.fem[0]=pick(['a','ia','e','ra','na','elle','i','wyn']);
   if(chance(.5))n.mal[0]=pick(['o','us','an','ar','ik','or','en','um']);
+  /* an offshoot of an invented tongue may come to order its names differently */
+  if(!n.h&&chance(.12))n.ns=pick(['given','family','patronym'].filter(s=>s!==(n.ns||'given')));
+  if(!n.ps)n.ps=pick([['son','dottir'],['sen','datter'],['ov','ova'],['ez','ez']]);
   return n;
 }
 function word(L,syl){let s='';for(let i=0;i<syl;i++){if(i>0||chance(.75))s+=pick(L.c);s+=pick(L.v);}if(L.fin&&chance(.5))s+=pick(L.f);return s;}
@@ -676,7 +687,7 @@ function setName(o,name,why){
   o.name=name;
 }
 function setPersonName(u,first,last,why){
-  const full=first+' '+last;if(full===u.name)return;
+  const full=fmtName(first,last,styleOf(u),u.pat);if(full===u.name&&first===u.first&&last===u.last)return;
   (u.nameHist=u.nameHist||[]).push({name:u.name,until:G.year,why:why||''});
   u.first=first;u.last=last;u.name=full;
 }
@@ -815,6 +826,150 @@ function heritageOf(id){return id&&HERITAGE[id]?HERITAGE[id]:null;}
 function heritageLang(h){
   const H=HERITAGE[h],P=H.lang;
   return {c:P.c.slice(),v:P.v.slice(),f:P.f.length?P.f.slice():['n'],fem:P.fem.slice(0,2),mal:P.mal.slice(0,2),place:shuffle(P.place.slice()).slice(0,4),fin:P.f.length>0&&chance(.5),h};
+}
+
+/* =====================================================================
+   NAMING STYLES and FAMILY LINES
+   Every culture writes a person's name its own way:
+     given     Given Family               Aldo Rell
+     family    Family Given               Kim Minjun   (wives keep their own family name)
+     familyT   Family Given               Sato Hana    (wives usually take their husband's)
+     patron    Given ibn/bint Father Family  Omar ibn Yusuf Haddad
+     patronym  Given Father-son/-dottir   Tovak Aldoson (the family name is not spoken)
+   u.first and u.last always hold the given and the family name, u.pat the father's
+   name part and u.ns the style the person was named in (kept for life).
+   Anyone may also break away and found a new family line under a new family name;
+   u.fam records it and the line passes to their children.
+   ===================================================================== */
+const NAME_STYLES={
+  given:   {label:'Given name, then family name',ex:'Aldo Rell',take:.6},
+  family:  {label:'Family name first',ex:'Kim Minjun',take:0},
+  familyT: {label:'Family name first',ex:'Sato Hana',take:.85},
+  patron:  {label:"Given name, father's name, family name",ex:'Omar ibn Yusuf Haddad',take:0},
+  patronym:{label:"Given name and father's name",ex:'Tovak Aldoson',take:.6}
+};
+const HERITAGE_NS={korean:'family',chinese:'family',japanese:'familyT',arab:'patron'};
+const PATRONYM_ENDS=[['son','dottir'],['sen','datter'],['ov','ova'],['ovich','ovna'],['ez','ez'],['ian','ian'],['oglu','kyzy']];
+function nameStyleOf(L){
+  if(!L)return 'given';
+  if(L.ns&&NAME_STYLES[L.ns])return L.ns;
+  return L.h&&HERITAGE_NS[L.h]||'given';
+}
+function styleOf(u){return u&&u.ns&&NAME_STYLES[u.ns]?u.ns:'given';}
+function familyFirst(ns){return ns==='family'||ns==='familyT';}
+/* the father's-name part of a name: "ibn Yusuf", "bint Yusuf", "Aldoson" */
+function patOf(L,ns,father,sex){
+  if(!father)return '';
+  if(ns==='patron')return (sex?'ibn ':'bint ')+father;
+  if(ns==='patronym'){const e=L&&L.ps||PATRONYM_ENDS[0];return father+(sex?e[0]:e[1]);}
+  return '';
+}
+function fmtName(first,last,ns,pat){
+  first=first||'';last=last||'';
+  switch(ns){
+    case 'family':case 'familyT':return last?last+' '+first:first;
+    case 'patron':return [first,pat,last].filter(Boolean).join(' ');
+    case 'patronym':return pat?first+' '+pat:(last?first+' '+last:first);
+    default:return last?first+' '+last:first;
+  }
+}
+function nameOf(u){return fmtName(u.first,u.last,styleOf(u),u.pat);}
+/* the language a person names things in */
+function langOf(u){
+  const c=u&&u.culture?G.cultures.get(u.culture):null;
+  if(c&&c.lang)return c.lang;
+  return u&&heritageOf(u.eth)?herLang(u.eth):GENERIC_LANG;
+}
+/* names a newborn (or a newly made person) in the style of their culture */
+function namePerson(u,L,o){
+  u.ns=nameStyleOf(L);
+  u.first=personName(L,u.sex);
+  u.last=o.last||surname(L);
+  u.pat='';
+  if(u.ns==='patron'||u.ns==='patronym')u.pat=patOf(L,u.ns,o.dadFirst||personName(L,1),u.sex);
+  u.name=nameOf(u);
+}
+/* older worlds: give everyone the naming style of their culture, once */
+function migrateNames(){
+  for(const u of G.people.values()){
+    if(u.ns!==undefined||!u.first)continue;
+    const L=langOf(u),ns=nameStyleOf(L);
+    u.ns=ns;u.pat='';
+    if(ns==='patron'||ns==='patronym'){const f=G.people.get(u.father);u.pat=f&&f.first?patOf(L,ns,f.first,u.sex):'';}
+    if(u.name===u.first+' '+u.last||u.name===u.first)u.name=nameOf(u);
+  }
+}
+
+/* ---------------- family lines ---------------- */
+function livingSurnames(){const s=new Set();for(const p of G.people.values())if(!p.dead&&p.last)s.add(p.last);return s;}
+function freshSurname(L,avoid){
+  const used=livingSurnames();if(avoid)used.add(avoid);
+  for(let k=0;k<16;k++){const s=surname(L);if(!used.has(s))return s;}
+  for(let k=0;k<16;k++){const s=makeName(()=>word(L,2)+pick(L.f||['n']),10);if(!used.has(s))return s;}
+  return makeName(()=>word(L,3),11);
+}
+/* takes a new family name and starts a family line; young children who shared the old name follow */
+function foundFamily(u,name,why,by){
+  if(!u||u.dead||u.sp!=='human')return false;
+  name=String(name||'').trim().replace(/\s+/g,' ').slice(0,16);
+  if(!name)name=freshSurname(langOf(u),u.last);
+  if(name===u.last)return false;
+  const old=u.last,was=displayName(u);
+  setPersonName(u,u.first,name,`founded the ${name} family`);
+  u.fam={name,year:G.year,from:old||'',why:why||''};
+  let n=0;
+  for(const id of u.kids){const c=G.people.get(id);
+    if(c&&!c.dead&&c.age<16&&!c.spouse&&c.last===old){setPersonName(c,c.first,name,`their parent founded the ${name} family`);n++;}}
+  if(by==='god')log(`🌳 By the will of the gods, ${was} took the name ${name} and founded a new family line`,'family',u.x,u.y);
+  else log(`🌳 ${was} took the name ${name} and founded a new family line${why?' — '+why:''}`,'family',u.x,u.y);
+  return true;
+}
+/* who started the family line this person belongs to (if anyone ever did) */
+function familyFounder(u){
+  if(!u||!u.last)return null;
+  const walk=start=>{let cur=start;
+    for(let d=0;cur&&d<40;d++){
+      if(cur.fam&&cur.fam.name===u.last)return cur;
+      const f=G.people.get(cur.father),m=G.people.get(cur.mother);
+      cur=f&&f.last===u.last?f:m&&m.last===u.last?m:null;
+    }
+    return null;};
+  const r=walk(u);if(r)return r;
+  const s=G.people.get(u.spouse);
+  return s&&s.last===u.last?walk(s):null;
+}
+/* living members of a family line: the founder's descendants who still carry the name */
+function familyLineSize(f){
+  let n=0;const seen=new Set([f.id]),q=[f];
+  while(q.length&&seen.size<4000){const p=q.pop();if(!p.dead&&p.last===f.fam.name)n++;
+    for(const id of p.kids||[]){if(seen.has(id))continue;seen.add(id);const c=G.people.get(id);if(c&&c.last===f.fam.name)q.push(c);}}
+  return n;
+}
+/* now and then someone remarkable breaks away and starts a family of their own */
+const FAMILY_REASONS=[
+  [u=>u.kills>=12,.012,'a celebrated warrior'],
+  [u=>(u.fame||0)>=15,.01,'a famous author'],
+  [u=>goldOf(u)>=400,.008,'after making a fortune'],
+  [u=>u.happy!==undefined&&u.happy<25,.002,'to leave an unhappy past behind'],
+  [u=>u.joined>=G.year-3&&u.birthPlace&&villageOf(u)&&villageOf(u).name!==u.birthPlace,.0015,'to begin anew in a new home'],
+  [()=>true,.0003,'to start a family of their own']
+];
+function familyYear(){
+  if(!G.people.size)return;
+  let made=0;
+  for(const v of G.villages.values()){
+    if(!v.alive||made>=3)continue;
+    for(const u of v.members){
+      if(made>=3)break;
+      if(u.dead||u.age<20||u.age>65||isRuler(u)||u.fam&&G.year-u.fam.year<30)continue;
+      for(const [ok,p,why] of FAMILY_REASONS){
+        if(!chance(p))continue;
+        if(!ok(u))continue;
+        if(foundFamily(u,'',why))made++;
+        break;
+      }
+    }
+  }
 }
 
 /* =====================================================================
@@ -2429,7 +2584,7 @@ function initHuman(u,o){
   const c=u.culture?G.cultures.get(u.culture):null;
   u.eth=o.eth||(c&&c.eth)||undefined;
   const H=heritageOf(u.eth),L=c?c.lang:H?herLang(u.eth):GENERIC_LANG;
-  u.first=personName(L,u.sex);u.last=o.last||surname(L);u.name=u.first+' '+u.last;
+  namePerson(u,L,o);
   u.skin=o.skin!==undefined?o.skin:H?randi(H.skin[0],H.skin[1]):randi(0,SKINS.length-1);
   u.hair=o.hair!==undefined?o.hair:H?pick(H.hair):randi(0,HAIRS.length-1);
   u.job='idle';u.carry=null;u.weapon=0;u.armor=0;u.spouse=0;u.spouses=[];u.friends={};u.traits=rollTraits(o.traits);u.rel=o.rel||0;u.happy=o.age===0?70:rand(50,70);u.moods=[];
@@ -2531,7 +2686,7 @@ function giveBirth(m){
     const o={age:0,mother:m.id,father:m.pregBy,food:100};
     if(m.sp==='human'){
       const v=G.villages.get(m.village);
-      o.culture=m.culture;o.village=m.village;o.last=dad?dad.last:m.last;
+      o.culture=m.culture;o.village=m.village;o.last=dad?dad.last:m.last;o.dadFirst=dad?dad.first:'';
       o.skin=chance(.5)||!dad?m.skin:dad.skin;o.hair=chance(.5)||!dad?m.hair:dad.hair;
       o.eth=dad&&dad.eth&&chance(.5)?dad.eth:(m.eth||(dad&&dad.eth)||undefined);
       o.traits=[...(m.traits||[]),...(dad&&dad.traits||[])];
@@ -3181,7 +3336,7 @@ function marry(a,b){
   const va=villageOf(a),vb=villageOf(b);
   if(va&&vb&&va!==vb){if(chance(.5))b.village=va.id;else a.village=vb.id;}
   const wife=a.sex===0?a:b,hus=wife===a?b:a;
-  if(wife.last!==hus.last&&chance(.6))setPersonName(wife,wife.first,hus.last,'married '+hus.name);
+  if(wife.last!==hus.last&&chance(NAME_STYLES[styleOf(wife)].take))setPersonName(wife,wife.first,hus.last,'married '+hus.name);
   if(isRuler(a)||isRuler(b)){const r=isRuler(a)?a:b,o=r===a?b:a;log(`Royal wedding! ${displayName(r)} married ${o.name}`,'wedding',r.x,r.y);}
 }
 function tryConceive(u,v){
@@ -3385,7 +3540,7 @@ function runHumanTask(u){
     case 'migrate':{
       const col=u.migr;if(!col){endTask(u);return;}
       const r=travelTo(u,col.gi,3);
-      if(r==='fail'){u.migr=null;endTask(u);return;}
+      if(r==='fail'){u.migr=null;endTask(u);if(col.resettle){const h=G.villages.get(col.from);if(h&&h.alive)u.village=h.id;}return;}
       if(r==='arrived'){endTask(u);arriveColony(u);}
       return;
     }
@@ -4285,9 +4440,46 @@ function colonize(v,c){
   for(const m of group){m.migr=col;m.village=0;m.job='idle';m.soldier=false;if(m.task)endTask(m);m.carry=null;}
   v.colonyCd=Math.round(TPY*randi(3,6)*(1-Math.min(.6,bonusOf(v.culture).colony||0)));
 }
+/* a capital sends some of its people to a town of its country that has too few left */
+function resettleYear(){
+  for(const k of G.countries.values()){
+    if(!k.alive)continue;
+    const cap=G.villages.get(k.capital);if(!cap||!cap.alive||cap.country!==k.id)continue;
+    if(cap.pop<24||G.humans>=HUMAN_CAP*.95)continue;
+    for(const v of G.villages.values()){
+      if(!v.alive||v.country!==k.id||v===cap||(v.resettleY||-99)>G.year-5)continue;
+      const want=Math.min(12,Math.max(6,Math.round((v.cap||0)*.25)));
+      if(v.pop>=want||v.occ>0||cap.pop<v.pop*2+16)continue;
+      if(resettle(cap,v,k))break; /* one town a year per country */
+    }
+  }
+}
+function resettle(cap,v,k){
+  const n=Math.min(6,Math.max(3,Math.floor((cap.pop-18)/3)));
+  const cands=shuffle(cap.members.filter(m=>!m.dead&&m.age>=17&&m.age<=45&&m.id!==cap.leader&&!m.migr&&!isRuler(m)&&!m.soldier&&!m.sick&&!m.mad&&m.village===cap.id));
+  const group=new Set();
+  for(const m of cands){
+    if(group.size>=n)break;
+    group.add(m);
+    const s=G.people.get(m.spouse);if(s&&!s.dead&&s.village===cap.id&&!isRuler(s)&&s.id!==cap.leader&&!s.soldier&&!s.migr)group.add(s);
+    for(const kid of m.kids){const ch=G.people.get(kid);if(ch&&!ch.dead&&ch.age<14&&ch.village===cap.id&&!ch.migr)group.add(ch);}
+  }
+  if(group.size<3)return false;
+  const gi=Math.round(v.y)*W+Math.round(v.x),cols=new Map();
+  for(const m of group){
+    let col=cols.get(m.culture);
+    if(!col){col={gi,culture:m.culture,country:k.id,newCulture:false,vid:v.id,from:cap.id,resettle:true};cols.set(m.culture,col);}
+    m.migr=col;m.village=0;m.job='idle';m.soldier=false;if(m.task)endTask(m);m.carry=null;
+  }
+  v.resettleY=G.year;
+  log(`🏘 ${cap.name} sent ${group.size} settlers to repopulate ${v.name}, which had only ${v.pop} ${v.pop===1?'person':'people'} left`,'resettle',v.x,v.y);
+  return true;
+}
 function arriveColony(u){
   const col=u.migr;u.migr=null;
   let v=col.vid?G.villages.get(col.vid):null;
+  /* settlers sent to a town that is gone by the time they arrive go back home */
+  if(col.resettle&&(!v||!v.alive)){const h=G.villages.get(col.from);u.village=h&&h.alive?h.id:0;return;}
   if(!v||!v.alive){
     let site=idxOf(u);
     if(!validCenter(site))site=findTile(u.x,u.y,6,validCenter);
@@ -4301,6 +4493,8 @@ function arriveColony(u){
     const nc=G.cultures.get(cid);
     if(col.newCulture&&pc)log(`Settlers from ${from?from.name:'afar'} broke away from the ${pc.name} and formed the ${nc.name} culture at ${v.name}`,'culture',v.x,v.y);
     else log(`Settlers from ${from?from.name:'afar'} founded ${v.name}`,'found',v.x,v.y);
+    /* the one who leads settlers to a new land may start a family line there */
+    if(!isRuler(u)&&!u.fam&&u.age>=18&&chance(col.newCulture?.4:.12))foundFamily(u,'',`as the founder of ${v.name}`);
   }
   u.culture=col.culture;u.village=v.id;u.joined=G.year;
 }
@@ -4759,6 +4953,8 @@ function yearly(){
   navyYear();
   ruinsYear();
   diseaseYear();
+  familyYear();
+  resettleYear();
   fillLandGaps();
   faithYear();
   weatherYear();
@@ -5101,7 +5297,7 @@ const CHRON_CAT={
   country:'nations',fall:'nations',found:'nations',join:'nations',abandon:'nations',grow:'nations',world:'nations',
   culture:'culture','culture-shift':'culture',tech:'culture',
   economy:'economy',trade:'economy',
-  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war',faith:'culture',book:'culture',army:'war',fort:'war',disease:'disasters',diseaseEnd:'disasters'
+  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war',faith:'culture',book:'culture',army:'war',fort:'war',disease:'disasters',diseaseEnd:'disasters',family:'culture',resettle:'nations'
 };
 const CHRON_MINOR=new Set(['book','tech','wedding','grow','join','abandon','culture-shift','army']);
 const CHRON_CATS=[['all','All'],['war','Wars'],['rulers','Rulers'],['nations','Nations'],['culture','Culture & science'],['economy','Economy'],['disasters','Disasters']];
@@ -7008,7 +7204,7 @@ function render(){
   drawFamily(ctx);
   // brush outline
   if(hover.in&&UI.tool&&BRUSH_TOOLS.has(UI.tool)){
-    const r=UI.tool==='meteor'?Math.max(3,UI.brush+2):UI.brush;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=Math.max(1,DPR)/z;
+    const r=UI.tool==='meteor'?(UI.meteorR||4):UI.brush;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=Math.max(1,DPR)/z;
     ctx.beginPath();ctx.arc(hover.x*T+T/2,hover.y*T+T/2,(r+.5)*T,0,Math.PI*2);ctx.stroke();
   }else if(hover.in&&UI.tool){ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=Math.max(1,DPR)/z;ctx.strokeRect(hover.x*T+.5,hover.y*T+.5,T-1,T-1);}
   // labels
@@ -7226,10 +7422,12 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
    UI: toolbar, tools, inspector panels, input
    ===================================================================== */
 const $=id=>document.getElementById(id);
-const UI={tool:'inspect',cat:'powers',brush:2,speed:1,prevSpeed:1,panel:null,painting:false,lastSpawn:0,lastTile:-1,lastApply:0,viewMode:'countries',pick:null,hoverName:'',legend:[]};
+const UI={tool:'inspect',cat:'powers',brush:2,meteorR:4,speed:1,prevSpeed:1,panel:null,painting:false,lastSpawn:0,lastTile:-1,lastApply:0,viewMode:'countries',pick:null,hoverName:'',legend:[]};
 try{const m=localStorage.getItem('pixel-genesis-view');if(['countries','villages','heritage','cultures','mood','none'].includes(m))UI.viewMode=m;}catch(e){}
 const SPEEDS=[0,.5,1,3,10,30,100,250];
 const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
+/* meteor sizes: the crater radius in tiles */
+const METEOR_SIZES=[[2,'Pebble'],[4,'Small'],[6,'Medium'],[9,'Large'],[14,'Huge'],[22,'Cataclysm']];
 const TOOL_DEFS={
   terrain:[['raise','Raise'],['lower','Lower'],['t0','Ocean'],['t1','Water'],['t2','Sand'],['t3','Grass'],['forest','Forest'],['t4','Hills'],['t5','Mountain'],['t6','Snow'],['axe','Cut Trees'],['dep1','Stone'],['dep2','Iron'],['dep3','Gold'],['dep4','Silver']],
   life:[...HERITAGE_IDS.map(h=>['h_'+h,HERITAGE[h].name]),['sheep','Sheep'],['cow','Cow'],['deer','Deer'],['rabbit','Rabbit'],['chicken','Chicken'],['wolf','Wolf'],['bear','Bear']],
@@ -7262,6 +7460,8 @@ function buildToolbar(){
   for(const c in TOOL_DEFS){const b=document.createElement('button');b.textContent=CAT_NAMES[c];b.dataset.cat=c;b.setAttribute('role','tab');b.onclick=()=>{UI.cat=c;renderTools();};cats.appendChild(b);}
   const br=$('brushes');br.innerHTML='';
   for(const [r,l] of BRUSHES){const b=document.createElement('button');b.textContent=l;b.dataset.r=r;b.title='Brush radius '+(r+1);b.onclick=()=>{UI.brush=r;renderTools();};br.appendChild(b);}
+  const ms=$('msizes');ms.innerHTML='';
+  for(const [r,l] of METEOR_SIZES){const b=document.createElement('button');b.textContent=l;b.dataset.r=r;b.title=`${l} meteor — a crater ${r*2+1} tiles wide`;b.onclick=()=>{UI.meteorR=r;renderTools();};ms.appendChild(b);}
   const sp=$('speeds');sp.innerHTML='';
   SPEEDS.forEach((s,k)=>{const b=document.createElement('button');b.textContent=s===0?'❚❚ Pause':s===.5?'½x':s+'x';b.dataset.s=s;b.title=s?`Speed ${s===.5?'½':s}x (key ${k})`:'Pause / resume (Space)';b.onclick=()=>{if(s===0&&UI.speed===0)setSpeed(UI.prevSpeed||1);else setSpeed(s);};sp.appendChild(b);});
   renderTools();
@@ -7271,6 +7471,9 @@ function renderTools(){
   for(const b of $('brushes').children)b.classList.toggle('on',+b.dataset.r===UI.brush);
   /* brush sizes only matter to brush tools */
   $('brushes').parentNode.classList.toggle('nobrush',!BRUSH_TOOLS.has(UI.tool));
+  /* the meteor has its own sizes in place of the brush */
+  for(const b of $('msizes').children)b.classList.toggle('on',+b.dataset.r===UI.meteorR);
+  $('brushes').parentNode.classList.toggle('meteor',UI.tool==='meteor');
   const tl=$('tools');tl.innerHTML='';
   for(const [id,name] of TOOL_DEFS[UI.cat]){
     const on=id.startsWith('v_')?UI.viewMode===id.slice(2):UI.tool===id;
@@ -7295,7 +7498,8 @@ function renderTools(){
 /* Esc puts the Inspect tool back in the hand and drops every other tool */
 function meteorImpact(tx,ty,R){
   if(tx<0||ty<0||tx>=W||ty>=H)return;
-  godDeed('meteor',tx,ty,nm=>nm?`A meteor struck near ${nm}`:'A meteor struck the earth');
+  const big=R>=14?'A colossal meteor':R>=9?'A great meteor':R<=2?'A small meteor':'A meteor';
+  godDeed('meteor',tx,ty,nm=>nm?`${big} struck near ${nm}`:`${big} struck the earth`);
   forNear(tx+.5,ty+.5,R+6,u=>mood(u,-15,'lived through a meteor strike','war'));
   brushTiles(tx,ty,R,(i,d)=>{const h=d<R*.45?.34:d<R*.75?.415:hgt[i]-.06;setHeight(i,Math.min(hgt[i],h));tree[i]=0;grass[i]=0;const b=G.buildings.get(bldAt[i]);if(b){if(d<R*.75)destroyBuilding(b,true);else wreckBuilding(b,true);}});
   /* the blast cracks or flattens buildings around the crater */
@@ -7305,9 +7509,9 @@ function meteorImpact(tx,ty,R){
   const x=tx+.5,y=ty+.5,M=Math.random;
   addFx('flashring',x,y,{r:R});addFx('boom',x,y,{r:R,big:true});
   addFx('shock',x,y,{r:R});addFx('shock',x,y,{r:R*.7,life:24});addFx('glow',x,y,{r:R});
-  for(let k=0;k<26;k++){const a=M()*Math.PI*2,s=.04+M()*.1;addFx('debris',x,y,{vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6,vz:.12+M()*.22,c:M()<.3?'#ff9a2a':M()<.5?'#5a4636':'#3a2a20',s:2+(M()*2|0),life:36+(M()*14|0)});}
-  for(let k=0;k<10;k++){const a=M()*Math.PI*2,d=M()*R;addFx('smoke',x+Math.cos(a)*d,y+Math.sin(a)*d*.6,{life:70+(M()*40|0)});}
-  shake(14+R*2,.9,'255,240,200');
+  for(let k=0,n=18+Math.min(40,R*3);k<n;k++){const a=M()*Math.PI*2,s=(.04+M()*.1)*(.7+R*.08);addFx('debris',x,y,{vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6,vz:.12+M()*.22,c:M()<.3?'#ff9a2a':M()<.5?'#5a4636':'#3a2a20',s:2+(M()*2|0),life:36+(M()*14|0)});}
+  for(let k=0,n=6+Math.min(30,R*2);k<n;k++){const a=M()*Math.PI*2,d=M()*R;addFx('smoke',x+Math.cos(a)*d,y+Math.sin(a)*d*.6,{life:70+(M()*40|0)});}
+  shake(Math.min(40,10+R*2),.9,'255,240,200');
 }
 function selectInspect(){
   UI.pick=null;UI.bTown=0;UI.hoverName='';UI.tool='inspect';UI.cat='powers';
@@ -7367,9 +7571,9 @@ function applyTool(tx,ty,isDown){
     }
     case 'meteor':{
       if(!isDown)return;
-      const R=Math.max(3,r+2),dir=Math.random()<.5?-1:1;
-      /* the rock falls first; the crater opens when it lands */
-      addFx('meteor',tx+.5,ty+.5,{R,sx:tx+.5+dir*(8+R),sy:ty+.5-16,life:28,onHit:()=>meteorImpact(tx,ty,R)});
+      const R=UI.meteorR||4,dir=Math.random()<.5?-1:1;
+      /* the rock falls first; the crater opens when it lands (bigger rocks fall from higher up) */
+      addFx('meteor',tx+.5,ty+.5,{R,sx:tx+.5+dir*(8+R),sy:ty+.5-16-R*.6,life:28+Math.min(16,R),onHit:()=>meteorImpact(tx,ty,R)});
       return;
     }
     case 'dep1':case 'dep2':case 'dep3':case 'dep4':{
@@ -7441,7 +7645,7 @@ function openPanel(kind,id,tab){
   $('panel').hidden=false;renderPanel(true);
 }
 function closePanel(){UI.panel=null;G.selected=null;G.follow=0;$('panel').hidden=true;}
-const RENAME_IDS=new Set(['kName','vName','cName','pName','curName']);
+const RENAME_IDS=new Set(['kName','vName','cName','pFirst','pLast','curName']);
 function panelFocusLocked(){const a=document.activeElement;return UI.panelDown||(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')&&$('panel').contains(a));}
 function renderPanel(force){
   const P=UI.panel;if(!P)return;
@@ -7644,8 +7848,11 @@ function humanPanel(u,P){
   h+=`<div class="hero"><img class="portrait" src="${portraitURL(u)}" alt=""><div><h3>${esc(displayName(u))}</h3><div class="sub">${esc(titleOf(u))}</div>${(()=>{const R=royalClanOf(u);return R?`<div class="sub"><span class="tag royaltag">♛ ROYAL CLAN</span> House of ${esc(R.r.last||R.r.first)}</div>`:'';})()}<div class="sub">${u.sex?'Male':'Female'} · ${ageStr(u)} years${u.preg?' · expecting':''}</div></div></div>`;
   if(tab==='info'){
     const c=G.cultures.get(u.culture),v=G.villages.get(u.village),k=G.countries.get(countryOf(u));
-    h+=`<div class="kv"><span>Name</span><span><input type="text" id="pName" value="${esc(u.name)}" maxlength="28" style="width:100%" aria-label="Name"></span>`;
+    {const ns=styleOf(u),gi=`<input type="text" id="pFirst" value="${esc(u.first||'')}" maxlength="16" placeholder="Given name" aria-label="Given name" title="Given name">`,fi=`<input type="text" id="pLast" value="${esc(u.last||'')}" maxlength="16" placeholder="Family name" aria-label="Family name" title="Family name">`;
+      h+=`<div class="kv"><span>Name</span><span><span class="nmin">${familyFirst(ns)?fi+gi:gi+fi}</span><span class="dim">${esc(NAME_STYLES[ns].label)}${u.pat?' · '+esc(u.pat):''}</span></span>`;}
     h+=pastNames(u);
+    {const ff=familyFounder(u);
+      h+=`<span>Family</span><span>${u.last?`The ${esc(u.last)} family`:'—'}${ff?(ff===u?` · <b>founder</b> <span class="dim">(Y${u.fam.year}${u.fam.from?', formerly '+esc(u.fam.from):''}${u.fam.why?', '+esc(u.fam.why):''})</span>`:` · <span class="dim">line founded Y${ff.fam.year} by</span> ${personLink(ff.id)}`):''}${ff===u?` <span class="dim">· ${familyLineSize(u)} living</span>`:''}${!u.dead&&u.age>=14?` <button data-act="newfam" data-id="${u.id}" title="Give them a new family name and start a new family line — their young children follow">🌳 Found new family</button>`:''}</span>`;}
     if(u.reign){const rk=G.countries.get(u.reign.k);const e=rk&&rk.rulerHist?rk.rulerHist.filter(x=>x.id===u.id).pop():null;
       h+=`<span>Reign</span><span>${esc(rk?reignLabel(rk,u.reign):'')} of ${rk?lnk('country',rk.id,rk.name):'a lost realm'}${e?` <span class="dim">(Y${e.from}–${e.to===undefined?'now':'Y'+e.to})</span>`:''}</span>`;}
     if(!u.dead){h+=`<span>Hunger</span>${bar(100-u.food,'#e8a030')}<span>Health</span>${bar(u.hp/u.maxHp*100,u.sick?DISEASES[disOf(u)].col:'#6cc04a')}`;h+=sickRow(u);
@@ -7692,7 +7899,7 @@ function fnode(id,me){
   if(!p)return `<div class="fnode empty">?</div>`;
   const yrs=p.dead?`† age ${Math.floor(p.deathAge||p.age)}`:`age ${Math.floor(p.age)}`;
   const roy=FT_ROYAL&&(FT_ROYAL.set.has(p.id)||p.reign&&p.reign.k===FT_ROYAL.k.id),crown=FT_ROYAL&&p.id===FT_ROYAL.r.id?'<em class="fcrown">♛</em>':p.reign?'<em class="fcrown old">♛</em>':'';
-  return `<button class="fnode ${p.dead?'dead':''} ${me?'me':''} ${roy?'royal':''}" data-act="person" data-id="${p.id}" title="${esc(p.name)}">${crown}<img src="${portraitURL(p)}" alt=""><b>${esc(p.first)}</b><span>${esc(p.last)}</span><i>${yrs}</i></button>`;
+  return `<button class="fnode ${p.dead?'dead':''} ${me?'me':''} ${roy?'royal':''}" data-act="person" data-id="${p.id}" title="${esc(p.name)}">${crown}<img src="${portraitURL(p)}" alt="">${familyFirst(styleOf(p))?`<span>${esc(p.last)}</span><b>${esc(p.first)}</b>`:`<b>${esc(p.first)}</b><span>${esc(p.last)}</span>`}${p.fam?'<em class="ffound" title="Founded a family line">🌳</em>':''}<i>${yrs}</i></button>`;
 }
 function familyTree(u){
   const P=id=>G.people.get(id);
@@ -7947,6 +8154,14 @@ function techDetail(c,id){
   }
   return h+`</div>`;
 }
+/* sample full names in the culture's own style, made once so the panel does not flicker */
+const NAME_EX=new WeakMap();
+function cultureNames(c){
+  let s=NAME_EX.get(c);if(s)return s;
+  const L=c.lang,ns=nameStyleOf(L);
+  s=[1,0,1,0].map(sex=>fmtName(personName(L,sex),surname(L),ns,patOf(L,ns,personName(L,1),sex)));
+  NAME_EX.set(c,s);return s;
+}
 function culturePanel(c,P){
   const tab=P.tab||'tech';
   let h=`<div class="tabs">${['tech','info','books'].map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${t==='tech'?'Technology':t==='books'?'Books':'Info'}</button>`).join('')}</div>`;
@@ -7969,6 +8184,9 @@ function culturePanel(c,P){
     h+=`<span>Founder</span><span>${fd?personLink(fd.id):'—'}</span>`;
     if(par)h+=`<span>Split from</span><span>${lnk('culture',par.id,par.name)}</span>`;
     if(heritageOf(c.eth))h+=`<span>Heritage</span><span>${esc(HERITAGE[c.eth].name)} — ${esc(HERITAGE[c.eth].perkText)}</span>`;
+    {const ns=nameStyleOf(c.lang),L=c.lang;
+      const ex=cultureNames(c)[0];
+      h+=`<span>Naming</span><span>${esc(NAME_STYLES[ns].label)} <span class="dim">· e.g. ${esc(ex)}${NAME_STYLES[ns].take===0?' · wives keep their family name':''}</span></span>`;}
     h+=`<span>People</span><span>${c.pop}</span><span>Temperament</span><span>${c.aggr>.66?'Warlike':c.aggr>.33?'Proud':'Peaceful'}</span><span>Scholarship</span><span>${c.sci>1.08?'Studious':c.sci>.95?'Steady':'Practical'}</span>`;
     const fx=c.bonus&&Object.keys(c.bonus).length?fxText(c.bonus):'';
     if(fx)h+=`<span>Bonuses</span><span>${esc(fx)}</span>`;
@@ -7977,7 +8195,7 @@ function culturePanel(c,P){
     const vs=[...G.villages.values()].filter(v=>v.alive&&v.culture===c.id);
     h+=`<div class="sec">SETTLEMENTS (${vs.length})</div><div class="list">`+vs.map(v=>`<button class="item" data-act="village" data-id="${v.id}"><span class="grow">${esc(v.name)}</span><span class="dim">${v.pop}</span></button>`).join('')+`</div>`;
     h+=cultureStatsView(c);P.slow=true;
-    h+=`<div class="sec">SAMPLE NAMES</div><div class="hint">${[0,1,0,1].map(s=>personName(c.lang,s)).join(', ')}</div>`;
+    h+=`<div class="sec">SAMPLE NAMES</div><div class="hint">${cultureNames(c).map(esc).join(', ')}</div>`;
   }
   return h;
 }
@@ -8039,7 +8257,7 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Town walls</b>: with Warfare, the towns of a country raise a wall right round their heart — homes, temple and palace inside, fields outside — with a <b>gate</b> wherever a road passes and towers along the way: a log <b>Palisade</b> first, a <b>Stone Wall</b> with Fortification and a low <b>Bastion Wall</b> once they also know Gunpowder. Soldiers stand guard on the gatehouses and towers; from there they shoot further and take less harm, and swordsmen can't reach them. While the wall is whole no enemy can occupy any of the town: a besieging army must batter a <b>breach</b> first (swords barely scratch it, gunpowder and siege guns do far more). Broken sections turn to rubble that builders clear and rebuild; quiet years mend the rest. The walls mark the siege line — they do not stop people walking.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Diseases</b>: <b>Plague</b> (deadly; survivors immune for life), <b>Cholera</b> (foul water; fierce but short — aqueducts and Sanitation check it), <b>Smallpox</b> (very catching; Vaccination ends it), <b>Influenza</b> (the most catching and mildest; immunity wears off) and <b>Leprosy</b> (slow, lingering, rarely cured). The sick lose health and pass it to their own kind nearby. Crowded towns now and then fall sick on their own; the chronicle announces each outbreak, each town it spreads to and its end. Hospitals, medicine and Sanitation help; <b>Bless</b> cures. Each disease has its own Powers tool.<br>• <b>Madness</b> (Powers) drives creatures under the brush mad for a year and a half: they attack anything alive they see, and those they attack fight back or flee.<br>• <b>Technology powers</b>: a culture's Technology tab can <b>pause</b> its research, <b>unlock</b> any technology at once (with what it needs) or <b>remove</b> one (with what rests on it).<br>• <b>Homeless</b>: when a town has more people than homes, its newest arrivals are homeless and unhappy until new homes go up. A person's panel shows their <b>inventory</b> — weapon, armor, purse, load, tools, clothes, jewelry, home goods, gadget, books and any manuscript — and every book has its own cover.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Town walls</b>: with Warfare, the towns of a country raise a wall right round their heart — homes, temple and palace inside, fields outside — with a <b>gate</b> wherever a road passes and towers along the way: a log <b>Palisade</b> first, a <b>Stone Wall</b> with Fortification and a low <b>Bastion Wall</b> once they also know Gunpowder. Soldiers stand guard on the gatehouses and towers; from there they shoot further and take less harm, and swordsmen can't reach them. While the wall is whole no enemy can occupy any of the town: a besieging army must batter a <b>breach</b> first (swords barely scratch it, gunpowder and siege guns do far more). Broken sections turn to rubble that builders clear and rebuild; quiet years mend the rest. The walls mark the siege line — they do not stop people walking.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Diseases</b>: <b>Plague</b> (deadly; survivors immune for life), <b>Cholera</b> (foul water; fierce but short — aqueducts and Sanitation check it), <b>Smallpox</b> (very catching; Vaccination ends it), <b>Influenza</b> (the most catching and mildest; immunity wears off) and <b>Leprosy</b> (slow, lingering, rarely cured). The sick lose health and pass it to their own kind nearby. Crowded towns now and then fall sick on their own; the chronicle announces each outbreak, each town it spreads to and its end. Hospitals, medicine and Sanitation help; <b>Bless</b> cures. Each disease has its own Powers tool.<br>• <b>Madness</b> (Powers) drives creatures under the brush mad for a year and a half: they attack anything alive they see, and those they attack fight back or flee.<br>• <b>Technology powers</b>: a culture's Technology tab can <b>pause</b> its research, <b>unlock</b> any technology at once (with what it needs) or <b>remove</b> one (with what rests on it).<br>• <b>Homeless</b>: when a town has more people than homes, its newest arrivals are homeless and unhappy until new homes go up. A person's panel shows their <b>inventory</b> — weapon, armor, purse, load, tools, clothes, jewelry, home goods, gadget, books and any manuscript — and every book has its own cover.<br>• <b>Names</b>: each culture names people its own way — given name first (Aldo Rell), <b>family name first</b> like Koreans, Chinese and Japanese (Kim Minjun), or by the father's name like Arabs (Omar ibn Yusuf Haddad); some invented tongues use only the father's name (Tovak Aldoson). Korean, Chinese and Arab wives keep their own family name. A person's panel has separate fields for the given and family name.<br>• <b>Family lines</b>: war heroes, famous authors, the newly rich, town founders and others sometimes take a new family name and found a family line of their own — their young children follow and later children inherit it. Use <b>🌳 Found new family</b> in a person's panel to do it yourself; the family tree marks founders with 🌳.<br>• <b>Resettlement</b>: when a town of a country has too few people left, its capital sends families to repopulate it (about once every five years per town).<br>• <b>Meteor size</b>: with the Meteor selected, pick Pebble, Small, Medium, Large, Huge or Cataclysm in place of the brush.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½x, 1x, 3x, 10x, 30x, 100x, 250x. At 1x three days pass every second (a year takes two minutes)</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -8186,6 +8404,7 @@ function bindUI(){
       case 'tech':UI.panel.sel=id;renderPanel(true);break;
       case 'goto':{const [x,y]=id.split(',').map(Number);centerOn(x,y);break;}
       case 'follow':{G.follow=UI.panel.id;renderPanel(true);break;}
+      case 'newfam':{const p=G.people.get(+id);if(p&&foundFamily(p,'','','god'))sfx('click');renderPanel(true);break;}
       case 'makeruler':{const p=G.people.get(+id),k=p&&G.countries.get(countryOf(p));if(k)appointRuler(k,p);renderPanel(true);break;}
       case 'war':case 'peace':{
         const k=G.countries.get(UI.panel.id),o=G.countries.get(+id);if(!k||!o||!k.alive||!o.alive)break;
@@ -8203,12 +8422,25 @@ function bindUI(){
     if(e.target.id==='curName'){const k=G.countries.get(P.id);const v=e.target.value.trim();if(k&&k.cur&&v){k.cur.name=v;k.cur.sym=v.slice(0,3);}}
     if(e.target.id==='vName'){const vv=G.villages.get(P.id);const v=e.target.value.trim();if(vv&&v){vv.name=v;$('panelTitle').textContent=v;}}
     if(e.target.id==='cName'){const c=G.cultures.get(P.id);const v=e.target.value.trim();if(c&&v){c.name=v;$('panelTitle').textContent='The '+v+' culture';}}
-    if(e.target.id==='pName'){const u=G.people.get(P.id);const v=e.target.value.trim().replace(/\s+/g,' ');if(u&&v){const sp=v.lastIndexOf(' ');u.first=sp>0?v.slice(0,sp):v;u.last=sp>0?v.slice(sp+1):'';u.name=v;$('panelTitle').textContent=displayName(u);}}
+    if(e.target.id==='pFirst'||e.target.id==='pLast'){const u=G.people.get(P.id);const v=e.target.value.trim().replace(/\s+/g,' ');
+      if(u&&(v||e.target.id==='pLast')){if(e.target.id==='pFirst')u.first=v;else u.last=v;u.name=nameOf(u);$('panelTitle').textContent=displayName(u);}}
   });
   /* a rename is recorded in the name history once it is committed */
-  $('panelBody').addEventListener('focusin',e=>{const el=e.target;if(el.tagName==='INPUT'&&RENAME_IDS.has(el.id))el.dataset.orig=el.value;});
+  $('panelBody').addEventListener('focusin',e=>{const el=e.target;if(el.tagName==='INPUT'&&RENAME_IDS.has(el.id)){el.dataset.orig=el.value;
+    if(el.id==='pFirst'||el.id==='pLast'){const u=UI.panel&&G.people.get(UI.panel.id);el.dataset.full=u?u.name:'';}}});
   $('panelBody').addEventListener('change',e=>{
     const el=e.target,P=UI.panel;if(!P||el.tagName!=='INPUT'||!RENAME_IDS.has(el.id))return;
+    if(el.id==='pFirst'||el.id==='pLast'){
+      const u=G.people.get(P.id),full=el.dataset.full||'',orig=(el.dataset.orig||'').trim();if(!u)return;
+      if(el.id==='pFirst'&&!el.value.trim()){el.value=u.first;return;}
+      if(full&&full!==u.name)(u.nameHist=u.nameHist||[]).push({name:full,until:G.year,why:'renamed by the gods'});
+      /* a new family name is carried by their young children too, and renames a line they founded */
+      if(el.id==='pLast'&&orig!==u.last){
+        if(u.fam&&u.fam.name===orig)u.fam.name=u.last;
+        for(const id of u.kids){const c=G.people.get(id);if(c&&!c.dead&&c.age<16&&!c.spouse&&c.last===orig)setPersonName(c,c.first,u.last,'their parent was renamed by the gods');}
+      }
+      el.dataset.orig=el.value.trim();el.dataset.full=u.name;return;
+    }
     const orig=(el.dataset.orig||'').trim(),now=el.value.trim();if(!orig||!now||orig===now)return;
     const o=el.id==='kName'?G.countries.get(P.id):el.id==='vName'?G.villages.get(P.id):el.id==='cName'?G.cultures.get(P.id):el.id==='pName'?G.people.get(P.id):el.id==='curName'?(G.countries.get(P.id)||{}).cur:null;
     if(o){(o.nameHist=o.nameHist||[]).push({name:orig,until:G.year,why:'renamed by the gods'});el.dataset.orig=now;}
@@ -8428,6 +8660,8 @@ function migrateSave(ver){
     if(!u.traits)u.traits=fillTraits(u.trait?[u.trait]:[]);
     if(u.happy===undefined)u.happy=60;if(!u.moods)u.moods=[];
   }
+  /* people from before naming styles are named the way their culture names people */
+  migrateNames();
   /* armouries always hold one count per weapon and armour type */
   for(const v of G.villages.values()){
     if(!v.arm)v.arm={w:[],a:[]};
@@ -9538,7 +9772,7 @@ function royalHeader(u,R){
   const house=R.r.last||R.r.first,since=R.k.rulerHist&&R.k.rulerHist.length?R.k.rulerHist[R.k.rulerHist.length-1].from:R.k.founded;
   return `<div class="royalhead"><div class="crownrow">♛</div><div class="rtitle">ROYAL CLAN</div>`+
     `<div class="rhouse">${flagImg(R.k,16)} House of ${esc(house)}</div>`+
-    `<div class="rsub">${esc(displayName(R.r))} reigns over the ${lnk('country',R.k.id,R.k.name)} since Year ${since}</div>`+
+    `<div class="rsub"><span>${esc(displayName(R.r))}</span> reigns over the ${lnk('country',R.k.id,R.k.name)} since Year ${since}</div>`+
     `<div class="rrank">${esc(royalRankText(u,R))}</div></div>`;
 }
 
@@ -10153,6 +10387,59 @@ KO_RX.unshift(
   [/^(.+) — top 8 countries$/,m=>`${TT(m[1])} — 상위 8개국`],
   [/^(\d+) (food|wood|stone|ore|hides|gold|silver)$/,m=>`${({food:'식량',wood:'나무',stone:'돌',ore:'광석',hides:'가죽',gold:'금',silver:'은'})[m[2]]} ${m[1]}`],
 );
+/* names, family lines, resettlement and meteor sizes */
+Object.assign(KO,{
+  'Given name':'이름','Family name':'성','Naming':'이름 짓기','founder':'시조',
+  'Given name, then family name':'이름 뒤에 성','Family name first':'성이 먼저',
+  "Given name, father's name, family name":'이름, 아버지 이름, 성',"Given name and father's name":'이름과 아버지 이름',
+  '🌳 Found new family':'🌳 새 가문 열기','Founded a family line':'가문을 연 시조',
+  'Give them a new family name and start a new family line — their young children follow':'새 성을 지어 주고 새 가문을 엽니다 — 어린 자녀도 따라 바꿉니다',
+  'Meteor size':'운석 크기','Pebble':'조약돌','Small':'작음','Large':'큼','Huge':'거대함','Cataclysm':'대재앙',
+  'renamed by the gods':'신들이 이름을 바꿈','their parent was renamed by the gods':'부모의 성을 신들이 바꿈',
+  'foraging':'채집','friendship':'우정','healing':'치유','build speed':'건설 속도','farm yield':'농사 수확','hides':'가죽','crafting':'제작',
+  'walking speed':'걷는 속도','settling':'정착','storage':'저장','lifespan':'수명','soldier health':'병사 체력','tower damage':'탑 피해',
+  'income':'수입','currency stability':'화폐 안정','trade volume':'무역량',
+  'Warlike':'호전적','Scholarship':'학구열','Studious':'학구적','Steady':'꾸준함','Practical':'실용적',
+  'Self':'본인','Self & spouse':'본인과 배우자','Self & spouses':'본인과 배우자들','reigns over the':'—',
+  'The reigning monarch':'재위 중인 군주','A former monarch of the house':'가문의 옛 군주','Royal consort':'왕실 배우자',
+  'Prince or princess of the blood':'왕가의 핏줄을 이은 왕자·공주','Member of the royal family':'왕족의 일원',
+  'a revolution':'혁명','the chiefs crowned a monarch':'족장들이 군주를 세움','reformed by the gods':'신들의 개혁','the lords named a shogun':'영주들이 쇼군을 세움',
+});
+const KO_FAMWHY={'a celebrated warrior':'이름난 전사로서','a famous author':'이름난 작가로서','after making a fortune':'큰돈을 번 뒤',
+  'to leave an unhappy past behind':'불행한 과거를 떨치려고','to begin anew in a new home':'새 고향에서 새로 시작하려고','to start a family of their own':'자기 가문을 세우려고'};
+function koFamWhy(w){if(KO_FAMWHY[w])return KO_FAMWHY[w];const m=/^as the founder of (.+)$/.exec(w);return m?`${m[1]}의 창건자로서`:tr(w);}
+function koNameWhy(w){
+  let m;
+  if((m=/^founded the (.+) family$/.exec(w)))return `${m[1]} 가문을 엶`;
+  if((m=/^their parent founded the (.+) family$/.exec(w)))return `부모가 ${m[1]} 가문을 엶`;
+  if((m=/^married (.+)$/.exec(w)))return `${gwawa(m[1])} 결혼함`;
+  if((m=/^renamed by the (.+)$/.exec(w))&&w!=='renamed by the gods')return `${iga(NM(m[1]))} 이름을 바꿈`;
+  return tr(w);
+}
+KO_RX.unshift(
+  [/^\(until Y(\d+)(?:, (.+))?\)$/,m=>`(${m[1]}년까지${m[2]?', '+koNameWhy(m[2]):''})`],
+  [/^The (.+) family$/,m=>`${m[1]} 가문`],
+  [/^(Siblings|Children|Grandchildren) \((\d+)\)$/,m=>`${({Siblings:'형제자매',Children:'자녀',Grandchildren:'손주'})[m[1]]} (${m[2]})`],
+  [/^† age (\d+)$/,m=>`† ${m[1]}세`],
+  [/^([+−])(\d+(?:\.\d+)?) yrs lifespan$/,m=>`수명 ${m[1]}${m[2]}년`],
+  [/^\+(\d+) more$/,m=>`외 ${m[1]}명`],
+  [/^House of (.+)$/,m=>`${m[1]} 가문`],
+  [/^since Year (\d+)$/,m=>`(${m[1]}년부터 통치)`],
+  [/^(.+), reigning$/,m=>`재위 중: ${TT(m[1])}`],
+  [/^(Prince|Princess) of the (.+)$/,m=>`${NM(m[2])}의 ${m[1]==='Prince'?'왕자':'공주'}`],
+  [/^Vanished in year (\d+)$/,m=>`${m[1]}년에 사라짐`],
+  [/^[+−]\d[^,]*(?:, [+−]\d[^,]*)+$/,m=>{const a=m[0].split(', ').map(x=>tr(x));return a.every(x=>!/[a-z]{3,}/.test(x))?a.join(', '):null;}],
+  [/^\(Y(\d+)(?:, formerly ([^,()]+))?(?:, (.+))?\)$/,m=>`(${m[1]}년${m[2]?`, 옛 성 ${m[2]}`:''}${m[3]?', '+koFamWhy(m[3]):''})`],
+  [/^· (\d+) living$/,m=>`· ${m[1]}명 생존`],
+  [/^line founded Y(\d+) by$/,m=>`${m[1]}년에 가문을 연 사람:`],
+  [/^· e\.g\. (.+?)( · wives keep their family name)?$/,m=>`· 예: ${m[1]}${m[2]?' · 아내는 자기 성을 지킴':''}`],
+  [/^🌳 By the will of the gods, (.+) took the name (.+) and founded a new family line$/,m=>`🌳 신들의 뜻에 따라 ${iga(m[1])} ${m[2]} 성을 짓고 새 가문을 열었습니다`],
+  [/^🌳 (.+) took the name (.+) and founded a new family line(?: — (.+))?$/,m=>`🌳 ${iga(m[1])} ${m[2]} 성을 짓고 새 가문을 열었습니다${m[3]?' — '+koFamWhy(m[3]):''}`],
+  [/^🏘 (.+) sent (\d+) settlers to repopulate (.+), which had only (\d+) (?:person|people) left$/,m=>`🏘 ${iga(m[1])} ${m[4]}명밖에 남지 않은 ${m[3]}에 정착민 ${m[2]}명을 보내 다시 채웁니다`],
+  [/^(Pebble|Small|Medium|Large|Huge|Cataclysm) meteor — a crater (\d+) tiles wide$/,m=>`${TT(m[1])} 운석 — 너비 ${m[2]}칸의 구덩이`],
+  [/^(A colossal meteor|A great meteor|A small meteor) struck near (.+)$/,m=>`${m[2]} 근처에 ${({'A colossal meteor':'거대한 운석','A great meteor':'큰 운석','A small meteor':'작은 운석'})[m[1]]}이 떨어졌습니다`],
+  [/^(A colossal meteor|A great meteor|A small meteor) struck the earth$/,m=>`${({'A colossal meteor':'거대한 운석','A great meteor':'큰 운석','A small meteor':'작은 운석'})[m[1]]}이 땅에 떨어졌습니다`],
+);
 KO_RX.push([/^(.+?) ·$/,m=>{const t=tr(m[1]);return t!==m[1]?t+' ·':null;}]);
 KO_RX.push([/^([^—]+?) — (.+)$/,m=>{const a=koFull(m[1]),b=koFull(m[2]);return a&&b?a+' — '+b:null;}]);
 KO_RX.push([/^(.+?): (.+)$/,m=>{const a=koFull(m[1]),b=koFull(m[2]);return a&&b?a+': '+b:null;}]);
@@ -10265,6 +10552,10 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   • <b>질병</b>: <b>역병</b>(치명적; 살아남으면 평생 면역), <b>콜레라</b>(더러운 물로 퍼짐; 격렬하지만 짧음 — 수도교와 위생이 막아 줌), <b>천연두</b>(매우 잘 옮음; 예방 접종이 끝냄), <b>독감</b>(가장 잘 옮고 가장 가벼움; 면역이 사라짐), <b>나병</b>(느리게 퍼지고 오래가며 좀처럼 낫지 않음). 아픈 이는 체력을 잃고 가까운 같은 종에게 병을 옮깁니다. 붐비는 도시는 때때로 저절로 병이 돌며, 연대기가 발병, 다른 도시로의 전파, 종식을 알립니다. 병원, 약, 위생이 도움이 되고 <b>축복</b>은 병을 고칩니다. 질병마다 권능 도구가 있습니다.<br>
   • <b>광기</b>(권능)는 붓 아래의 생명을 1년 반 동안 미치게 합니다. 미친 생명은 눈에 보이는 모든 것을 공격하고, 공격받은 이들은 맞서 싸우거나 달아납니다.<br>
   • <b>기술 권능</b>: 문화의 기술 탭에서 연구를 <b>멈추거나</b>, 어떤 기술이든 곧바로 <b>해금</b>하거나(필요한 기술과 함께), <b>제거</b>할 수 있습니다(그 기술에 기대는 기술과 함께).<br>
+  • <b>이름</b>: 문화마다 이름 짓는 방식이 다릅니다 — 이름이 먼저(Aldo Rell), 한국·중국·일본처럼 <b>성이 먼저</b>(Kim Minjun), 아랍처럼 아버지 이름을 넣기도 합니다(Omar ibn Yusuf Haddad). 지어낸 언어 가운데에는 아버지 이름만 쓰는 곳도 있습니다(Tovak Aldoson). 한국·중국·아랍의 아내는 자기 성을 지킵니다. 사람의 패널에는 이름과 성을 따로 고치는 칸이 있습니다.<br>
+  • <b>가문</b>: 전쟁 영웅, 이름난 작가, 갑자기 부자가 된 이, 도시를 세운 이 등이 가끔 새 성을 짓고 자기 가문을 엽니다 — 어린 자녀가 따라 바꾸고, 뒤에 태어난 자녀도 그 성을 물려받습니다. 사람 패널의 <b>🌳 새 가문 열기</b>로 직접 할 수도 있으며, 가계도에서 시조에게는 🌳 표시가 붙습니다.<br>
+  • <b>재정착</b>: 나라의 도시에 사람이 너무 적게 남으면 수도가 가족들을 보내 다시 채웁니다(도시마다 약 5년에 한 번).<br>
+  • <b>운석 크기</b>: 운석을 고르면 붓 대신 조약돌, 작음, 보통, 큼, 거대함, 대재앙 가운데서 크기를 고를 수 있습니다.<br>
   • <b>노숙</b>: 도시에 집보다 사람이 많으면 가장 최근에 온 사람들이 노숙자가 되어, 새 집이 지어질 때까지 불행합니다. 사람의 패널에는 <b>소지품</b>(무기, 갑옷, 지갑, 짐, 도구, 옷, 장신구, 가재도구, 기기, 책, 원고)이 나오며, 모든 책에는 저마다의 표지가 있습니다.<br>
   • <b>달력</b>: 1년은 30일짜리 12달입니다. 위쪽 막대에 오늘의 날짜와 계절이 나오며, 1배속에서는 1초에 3일이 흐릅니다(1년은 2분).<br>
   • <b>개혁과 즉위</b>: 나라의 개요 탭에서 정부 형태를 바꾸거나(일본인의 연합은 <b>막부</b>가 됩니다) 아무 시민이나 통치자로 세울 수 있습니다. 신이 고른 통치자는 <b>신권</b>을 얻어 투표로 물러나지 않습니다.<br>
