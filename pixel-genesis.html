@@ -408,6 +408,8 @@ const SPECIES={
 /* everything walks, sails and flies at twice its base pace */
 const MOVE_MULT=2;for(const k in SPECIES)SPECIES[k].speed*=MOVE_MULT;
 const ANIMALS=['sheep','cow','deer','rabbit','chicken','wolf','bear'];
+/* animals wait more than twice as long between litters as they first did */
+const BREED_SLOW=2.2;for(const k of ANIMALS)SPECIES[k].mateCd=Math.round(SPECIES[k].mateCd*BREED_SLOW);
 const ANIMAL_CAP=1000, SPECIES_CAP=200, PREDATOR_CAP={wolf:40,bear:16};
 /* the most people the world holds: a world law the player can change */
 let HUMAN_CAP=1500;
@@ -644,6 +646,7 @@ const BUILD={
   house:   {name:'House',    cost:{wood:8,stone:12},  time:140,cap:8, tech:'masonry'},
   farm:    {name:'Farm',     cost:{wood:4},           time:50, tech:'agriculture'},
   dock:    {name:'Dock',     cost:{wood:20},          time:100,tech:'fishing'},
+  port:    {name:'Port',     cost:{wood:50,stone:40}, time:260,tech:'sailing'},
   granary: {name:'Granary',  cost:{wood:15,stone:5},  time:100,tech:'pottery'},
   smithy:  {name:'Smithy',   cost:{wood:15,stone:20}, time:140,tech:'bronze'},
   library: {name:'Library',  cost:{wood:20,stone:20}, time:160,tech:'writing'},
@@ -698,7 +701,7 @@ function roman(n){const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],
    dictionary mode, and G is read millions of times a game year */
 function freshState(){
   return {tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
-    countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1,s:1,r:1},warLog:[],navy:[],favs:[],religions:new Map(),weather:[],armies:new Map(),
+    countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1,s:1,r:1,f:1},warLog:[],navy:[],ferries:[],favs:[],religions:new Map(),weather:[],armies:new Map(),
     sc:{},alpha:1,rails:[],chron:[],wst:{},herLang:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0};
 }
 const G=freshState();
@@ -993,7 +996,7 @@ function walkable(i){const t=ter[i];return t===SAND||t===GRASS||t===HILLS;}
 function idxOf(u){return (u.y|0)*W+(u.x|0);}
 
 function allocWorld(w,h){
-  W=w;H=h;N=w*h;
+  W=w;H=h;N=w*h;terVer++;
   hgt=new Float32Array(N);moist=new Float32Array(N);ter=new Uint8Array(N);tree=new Uint8Array(N);
   grass=new Float32Array(N);traffic=new Uint16Array(N);road=new Uint8Array(N);rail=new Uint8Array(N);dep=new Uint8Array(N);depAmt=new Uint16Array(N);owner=new Int32Array(N);
   bldAt=new Int32Array(N);resv=new Uint32Array(N);dirtyMark=new Uint8Array(N);dirtyTiles.length=0;paintMark=new Uint8Array(N);paintQ.length=0;
@@ -1243,6 +1246,24 @@ function seedDeposits(){
   }
 }
 
+/* ---------------- land regions ----------------
+   Every walkable tile is labelled with the piece of land it belongs to, so a journey to another
+   island is known at once. Rebuilt only after the terrain changes. */
+let terVer=1,landCompVer=0,landComp=null;
+function sameLand(a,b){
+  if(a<0||b<0)return false;
+  if(!landComp||landComp.length!==N||landCompVer!==terVer){
+    landComp=new Int32Array(N);let id=0;const q=[];
+    for(let s=0;s<N;s++){
+      if(landComp[s]||!walkable(s))continue;
+      id++;landComp[s]=id;q.length=0;q.push(s);
+      while(q.length){const c=q.pop(),cx=c%W,cy=(c/W)|0;
+        for(let k=0;k<4;k++){const x=cx+DX[k],y=cy+DY[k];if(x<0||y<0||x>=W||y>=H)continue;const j=y*W+x;if(!landComp[j]&&walkable(j)){landComp[j]=id;q.push(j);}}}
+    }
+    landCompVer=terVer;
+  }
+  return landComp[a]>0&&landComp[a]===landComp[b];
+}
 /* ---------------- terrain editing ---------------- */
 function treeOk(i){const t=ter[i];return(t===GRASS||t===HILLS)&&!bldAt[i]&&!road[i]&&!dep[i];}
 function setHeight(i,h){
@@ -1250,6 +1271,7 @@ function setHeight(i,h){
   if(nt!==ter[i]){ter[i]=nt;onTerrainChanged(i);}
 }
 function onTerrainChanged(i){
+  terVer++;
   if(tree[i]&&!(ter[i]===GRASS||ter[i]===HILLS))tree[i]=0;
   if(!walkable(i)){road[i]=0;rail[i]=0;dep[i]=0;depAmt[i]=0;traffic[i]=0;if(bldAt[i]){const b=G.buildings.get(bldAt[i]);if(b)destroyBuilding(b,true);else bldAt[i]=0;}}
   G.territoryDirty=true;
@@ -1370,6 +1392,22 @@ function addTraffic(i){
   if(road[i]||bldAt[i]||!owner[i]||!walkable(i))return;
   if(traffic[i]<65000)traffic[i]++;
   if(traffic[i]>=30&&ter[i]!==SAND){road[i]=1;tree[i]=0;renderTileN(i);}
+}
+/* is tile i beside water that is part of a sea (at least `need` connected water tiles), not a pond? */
+let wbMark=null,wbStamp=0;const wbQ=[];
+function besideSea(i,need){
+  need=need||80;
+  if(!wbMark||wbMark.length!==N){wbMark=new Uint32Array(N);wbStamp=0;}
+  const x=i%W,y=(i/W)|0;
+  for(let k=0;k<4;k++){
+    const nx=x+DX[k],ny=y+DY[k];if(nx<0||ny<0||nx>=W||ny>=H)continue;
+    const s=ny*W+nx;if(ter[s]>SHALLOW)continue;
+    if(++wbStamp>=0xFFFFFFF0){wbMark.fill(0);wbStamp=1;}
+    const st=wbStamp;wbQ.length=0;wbQ.push(s);wbMark[s]=st;let n=0;
+    while(wbQ.length){const c=wbQ.pop();if(++n>=need)return true;const cx=c%W,cy=(c/W)|0;
+      for(let q=0;q<4;q++){const ax=cx+DX[q],ay=cy+DY[q];if(ax<0||ay<0||ax>=W||ay>=H)continue;const j=ay*W+ax;if(wbMark[j]!==st&&ter[j]<=SHALLOW){wbMark[j]=st;wbQ.push(j);}}}
+  }
+  return false;
 }
 function adjWater(i){const x=i%W,y=(i/W)|0;for(let k=0;k<4;k++){const nx=x+DX[k],ny=y+DY[k];if(nx>=0&&ny>=0&&nx<W&&ny<H&&ter[ny*W+nx]<=SHALLOW)return true;}return false;}
 function adjMount(i){const x=i%W,y=(i/W)|0;for(let k=0;k<4;k++){const nx=x+DX[k],ny=y+DY[k];if(nx>=0&&ny>=0&&nx<W&&ny<H&&ter[ny*W+nx]>=MOUNT)return true;}return false;}
@@ -1815,6 +1853,16 @@ function buildingSprite(type,roof,flag,frame,st){
       for(const x of [1,7,13]){p.rect(x,12,2,4,'#4a2e16');p.px(x,12,'#6a4220');}
       p.rect(12,3,1,3,'#6a4220');p.rect(13,4,2,1,'#c8b088');
       break;}
+    case 'port':{p=painter(22,20);
+      /* stone quay with bollards, a warehouse under the town's roof colour and a cargo crane */
+      p.rect(0,14,22,6,'#8e877c');p.rect(0,14,22,1,'#aca59a');for(let x=1;x<22;x+=4)p.rect(x,16,3,1,'#6a645c');for(let x=3;x<22;x+=4)p.rect(x,18,3,1,'#6a645c');p.rect(0,19,22,1,'#5a544c');
+      p.rect(1,12,2,2,'#3a3a40');p.px(1,12,'#5a5a62');p.rect(19,12,2,2,'#3a3a40');p.px(19,12,'#5a5a62');
+      p.rect(3,7,11,7,'#b89868');p.rect(3,7,11,1,'#d0b080');p.rect(13,7,1,7,'#9a7c50');p.rect(6,10,4,4,'#5e3c1e');p.rect(7,11,2,3,'#4a2e16');
+      p.rect(2,5,13,2,roof);p.rect(3,4,11,1,sh(roof,1.15));p.rect(5,3,7,1,sh(roof,1.15));p.rect(2,6,13,1,sh(roof,.75));
+      p.rect(11,0,1,3,'#5a3a1e');p.rect(12,0,3,2,flag);
+      p.rect(16,2,1,12,'#6a4220');p.rect(15,13,3,1,'#4a2e16');p.rect(16,2,6,1,'#6a4220');p.px(17,3,'#6a4220');
+      p.rect(21,3,1,4,'#c8b088');p.rect(20,7,3,3,'#a87a48');p.px(21,8,'#6a4220');p.rect(20,7,3,1,'#c09060');
+      break;}
     case 'granary':{p=painter(16,17);
       for(let y=7;y<17;y++)for(let x=3;x<13;x++){const d=(x+.5-8)/5;p.px(x,y,d<-.4?'#c8a878':d<.4?'#b89868':'#9a7c50');}
       for(let y=9;y<17;y+=3)p.rect(3,y,10,1,'#7a5c38');door(p,7,13,4);
@@ -1993,6 +2041,20 @@ function vehicleSprite(kind,color,dir,frame){
       p.rect(7,0,1,10,'#6a4220');
       for(let y=1;y<9;y++)for(let x=8;x<8+Math.round(y*.8);x++)p.px(x,y,y%3===0?col:'#f4f0e8');
       p.rect(1,10,14,2,'#8a5a30');p.rect(0,9,16,1,'#a87a48');p.rect(3,12,10,1,'#5e3c1e');p.rect(4,13,8,1,'#4a2e16');
+      break;}
+    case 'sloop':{p=painter(18,15);
+      /* a small trading boat: one mast, a jib and crates on deck */
+      p.rect(8,0,1,11,'#6a4220');
+      for(let y=1;y<10;y++)for(let x=9;x<9+Math.round(y*.75);x++)p.px(x,y,y%3===0?col:'#f4f0e8');
+      for(let y=3;y<10;y++)for(let x=8-Math.round((y-2)*.5);x<8;x++)p.px(x,y,'#e8e2d2');
+      p.rect(2,9,3,2,'#a87a48');p.px(3,9,'#6a4220');
+      p.rect(1,11,16,2,'#7a4a24');p.rect(0,10,18,1,'#a87a48');p.rect(3,13,12,1,'#5e3c1e');p.rect(5,14,8,1,'#4a2e16');
+      break;}
+    case 'coaster':{p=painter(20,12);
+      /* a small steam freighter */
+      p.rect(1,7,18,3,'#3a4250');p.rect(0,6,20,1,'#c4c8d0');p.rect(1,9,18,1,'#b8302a');p.rect(3,10,14,1,'#1e222a');
+      p.rect(2,4,3,2,'#a87a48');p.rect(5,4,3,2,'#c09060');p.rect(11,3,6,3,'#eef0f4');p.px(12,4,'#5a8ab0');p.px(14,4,'#5a8ab0');
+      p.rect(13,0,2,3,col);p.rect(13,0,2,1,'#1e1e22');
       break;}
     case 'ship':{p=painter(26,22);
       for(const [mx,top] of [[9,0],[17,3]]){p.rect(mx,top,1,15-top,'#5a3a1e');
@@ -2293,7 +2355,7 @@ function drawWeapon(p,wp,eth){
 const CAR_COLS=['#c03a3a','#2a5aa8','#e8e8ea','#2a2a2e','#3a8a4a','#e0b030','#8a8f98','#7a2a8a','#d86a2a','#5ab0c8'];
 const VEH_MODEL_NAME={oldcar:'motor carriage',car:'sedan',truck:'pickup truck',van:'van',ecar:'electric car',hover:'hover car',
   cart:'handcart',horsecart:'horse cart',loco:'steam train',diesel:'diesel train',electric:'electric train',bullet:'bullet train',maglev:'maglev train',
-  biplane:'biplane',plane:'propeller airliner',jet:'jet airliner',spaceplane:'spaceplane',boat:'sailboat',ship:'sailing ship',
+  biplane:'biplane',plane:'propeller airliner',jet:'jet airliner',spaceplane:'spaceplane',boat:'sailboat',sloop:'trading sloop',coaster:'steam coaster',ship:'sailing ship',
   steamship:'steamship',liner:'ocean liner',container:'container ship'};
 const TRAIN_CAR={loco:'coach',diesel:'wagon',electric:'wagon',bullet:'bulletcar',maglev:'maglevcar'};
 function vehModel(u){
@@ -2306,6 +2368,7 @@ function vehModel(u){
     case 'train':return has(c,'nanotech')?'maglev':has(c,'computers')?'bullet':has(c,'electronics')?'electric':has(c,'combustion')?'diesel':'loco';
     case 'plane':return has(c,'fusion')?'spaceplane':has(c,'rocketry')?'jet':has(c,'airpower')?'plane':'biplane';
     case 'steamship':return has(c,'globalization')?'container':has(c,'electricity')?'liner':'steamship';
+    case 'sloop':return has(c,'steam')?'coaster':'sloop';
   }
   return v;
 }
@@ -2592,7 +2655,7 @@ function reserve(i,ticks){resv[i]=G.tick+(ticks||500);}
    Objects that share a layout let the engine read u.x or u.dead directly; units that grew fields in
    different orders came in dozens of layouts and made every hot loop take the slow lookup path.
    A field set to undefined reads exactly like a missing one, and saves skip undefined fields. */
-function blankUnit(){return {id:undefined,sp:undefined,x:undefined,y:undefined,sex:undefined,age:undefined,maxAge:undefined,food:undefined,hp:undefined,maxHp:undefined,mother:undefined,father:undefined,born:undefined,dead:undefined,path:undefined,pi:undefined,pgoal:undefined,ptries:undefined,pbest:undefined,task:undefined,mateCd:undefined,preg:undefined,pregBy:undefined,dir:undefined,moving:undefined,cd:undefined,kids:undefined,think:undefined,veh:undefined,boatAt:undefined,name:undefined,lastHit:undefined,cause:undefined,deathYear:undefined,bornT:undefined,culture:undefined,village:undefined,eth:undefined,ns:undefined,first:undefined,last:undefined,pat:undefined,skin:undefined,hair:undefined,job:undefined,carry:undefined,weapon:undefined,armor:undefined,spouse:undefined,spouses:undefined,friends:undefined,traits:undefined,rel:undefined,happy:undefined,moods:undefined,lonely:undefined,kills:undefined,childCd:undefined,spawnT:undefined,migr:undefined,joined:undefined,soldier:undefined,warTarget:undefined,badV:undefined,homeFail:undefined,birthPlace:undefined,bSpd:undefined,bDmg:undefined,bDef:undefined,bHeal:undefined,money:undefined,cur:undefined,estate:undefined,ox:undefined,oy:undefined,working:undefined,hidden:undefined,eatT:undefined,joyT:undefined,nameHist:undefined,happyBase:undefined,homeless:undefined,homelessT:undefined,trip:undefined,matingUntil:undefined,atkT:undefined,sadT:undefined,deathT:undefined,deathAge:undefined,compact:undefined,fam:undefined,avoid:undefined,avoidT:undefined,sick:undefined,dis:undefined,sickT:undefined,imm:undefined,reign:undefined,army:undefined,general:undefined,hitT:undefined,fort:undefined,fortSpot:undefined,mad:undefined,madTarget:undefined,madKills:undefined,ms:undefined,fame:undefined,own:undefined,wrote:undefined,autobio:undefined,alt:undefined,_box:undefined,immune:undefined,trait:undefined};}
+function blankUnit(){return {id:undefined,sp:undefined,x:undefined,y:undefined,sex:undefined,age:undefined,maxAge:undefined,food:undefined,hp:undefined,maxHp:undefined,mother:undefined,father:undefined,born:undefined,dead:undefined,path:undefined,pi:undefined,pgoal:undefined,ptries:undefined,pbest:undefined,task:undefined,mateCd:undefined,preg:undefined,pregBy:undefined,dir:undefined,moving:undefined,cd:undefined,kids:undefined,think:undefined,veh:undefined,boatAt:undefined,name:undefined,lastHit:undefined,cause:undefined,deathYear:undefined,bornT:undefined,culture:undefined,village:undefined,eth:undefined,ns:undefined,first:undefined,last:undefined,pat:undefined,skin:undefined,hair:undefined,job:undefined,carry:undefined,weapon:undefined,armor:undefined,spouse:undefined,spouses:undefined,friends:undefined,traits:undefined,rel:undefined,happy:undefined,moods:undefined,lonely:undefined,kills:undefined,childCd:undefined,spawnT:undefined,migr:undefined,joined:undefined,soldier:undefined,warTarget:undefined,badV:undefined,homeFail:undefined,birthPlace:undefined,bSpd:undefined,bDmg:undefined,bDef:undefined,bHeal:undefined,money:undefined,cur:undefined,estate:undefined,ox:undefined,oy:undefined,working:undefined,hidden:undefined,eatT:undefined,joyT:undefined,nameHist:undefined,happyBase:undefined,homeless:undefined,homelessT:undefined,trip:undefined,matingUntil:undefined,atkT:undefined,sadT:undefined,deathT:undefined,deathAge:undefined,compact:undefined,fam:undefined,avoid:undefined,avoidT:undefined,sick:undefined,dis:undefined,sickT:undefined,imm:undefined,reign:undefined,army:undefined,general:undefined,hitT:undefined,fort:undefined,fortSpot:undefined,mad:undefined,madTarget:undefined,madKills:undefined,ms:undefined,fame:undefined,own:undefined,wrote:undefined,autobio:undefined,alt:undefined,_box:undefined,immune:undefined,trait:undefined,mship:undefined,ferry:undefined};}
 /* a saved unit is rebuilt on the same template when a world is loaded */
 function isSavedUnit(v){return v.pbest!==undefined&&v.maxAge!==undefined&&v.sp!==undefined;}
 function newUnit(sp,x,y,o){
@@ -2602,7 +2665,7 @@ function newUnit(sp,x,y,o){
   const u=blankUnit();
   u.id=G.ids.u++;u.sp=sp;u.x=x;u.y=y;u.sex=o.sex!==undefined?o.sex:(chance(.5)?1:0);u.age=age;u.maxAge=rand(S.life[0],S.life[1]);
   u.food=o.food!==undefined?o.food:rand(70,95);u.hp=S.hp;u.maxHp=S.hp;u.mother=o.mother||0;u.father=o.father||0;u.born=0;u.dead=false;
-  u.path=null;u.pi=0;u.pgoal=-1;u.ptries=0;u.pbest=1e9;u.task=null;u.mateCd=randi(60,220);u.preg=0;u.pregBy=0;u.dir=chance(.5)?1:-1;u.moving=false;
+  u.path=null;u.pi=0;u.pgoal=-1;u.ptries=0;u.pbest=1e9;u.task=null;u.mateCd=randi(60,220)*(sp==='human'?1:2);u.preg=0;u.pregBy=0;u.dir=chance(.5)?1:-1;u.moving=false;
   u.cd=0;u.kids=[];u.think=randi(0,15);u.veh=null;u.boatAt=-1;u.name='';u.lastHit=0;u.cause='';u.deathYear=0;
   u.born=G.year-age;u.bornT=G.tick-Math.round(age*TPY);
   if(sp==='human')initHuman(u,o);else u.name=pick(ANIMAL_NAMES);
@@ -3074,6 +3137,11 @@ function humanTick(u){
   if(u.childCd>0)u.childCd--;
   u.lonely++;
   if((G.tick+u.id)%120===0)moodTick(u);
+  /* on board a harbour's ship there is nothing to do but wait for the far shore */
+  if(u.veh==='aboard'){
+    if(u.trip&&u.trip.mode==='aboard'&&ferryById(u.ferry)){u.hidden=true;if(u.food<30)u.food=30;return;}
+    landUnit(u);u.ferry=0;u.hidden=false;if(u.trip)u.trip.mode='last';
+  }
   if((G.tick+u.id)%8===0&&u.village&&!u.veh&&u.age>=6){const v=villageOf(u);if(v)discoverLand(u,v);}
   /* soldiers inside an enemy town's land raid its buildings */
   if(u.soldier&&(G.tick+u.id)%20===0){const ov=G.villages.get(owner[idxOf(u)]);if(ov&&ov.alive&&ov.country&&ov.country!==countryOf(u)){const k=G.countries.get(countryOf(u));if(k&&k.wars.has(ov.country))raidBuilding(u,ov);}}
@@ -3236,7 +3304,7 @@ function finishGather(u,t){
       if(t.eat){u.food=Math.min(100,u.food+40);u.eatT=G.tick+36;mood(u,.3,'','food');}else u.carry={t:'food',n:amt};
       break;
     }
-    case 'fish':{let bonus=0;if(v&&v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='dock';}))bonus=2;const B=bonusOf(u.culture);u.carry={t:'food',n:(4+bonus)*m*(1+(B.food||0)+(B.fish||0))};break;}
+    case 'fish':{let bonus=0;if(v&&v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&(b.type==='dock'||b.type==='port');}))bonus=2;const B=bonusOf(u.culture);u.carry={t:'food',n:(4+bonus)*m*(1+(B.food||0)+(B.fish||0))};break;}
     case 'wood':tree[t.tile]=0;renderTileN(t.tile);u.carry={t:'wood',n:5*m*resMult(u,v,'wood')};break;
     case 'stone':u.carry={t:'stone',n:3*m*resMult(u,v,'stone')};break;
     case 'ore':u.carry={t:'ore',n:(2+(has(c,'iron')?1:0))*m*resMult(u,v,'ore')};break;
@@ -3388,7 +3456,7 @@ function joinVillage(u,v){
 function leaveVillage(u){u.village=0;u.homeless=false;u.job='idle';u.soldier=false;u.homeFail=0;}
 
 /* ---------------- task runner ---------------- */
-function endTask(u){if(u.trip||u.veh)endTrip(u);u.boatAt=-1;const t=u.task;if(t&&t.res&&t.tile!==undefined)resv[t.tile]=0;if(t&&(t.type==='build'||t.type==='clear'||t.type==='repair')){const b=G.buildings.get(t.bid);if(b&&b.builders>0)b.builders--;}u.task=null;u.path=null;}
+function endTask(u){if(u.trip||u.veh)endTrip(u);u.boatAt=-1;u.mship=null;const t=u.task;if(t&&t.res&&t.tile!==undefined)resv[t.tile]=0;if(t&&(t.type==='build'||t.type==='clear'||t.type==='repair')){const b=G.buildings.get(t.bid);if(b&&b.builders>0)b.builders--;}u.task=null;u.path=null;}
 function runHumanTask(u){
   const t=u.task;
   switch(t.type){
@@ -3578,7 +3646,8 @@ function runHumanTask(u){
     }
     case 'trade':{
       const home=villageOf(u),dst=G.villages.get(t.vid);
-      if(++t.t>TPY*3){if(u.carry&&home&&t.stage==='out'){home.stock[u.carry.t]+=u.carry.n;}u.carry=null;endTask(u);return;}
+      /* time at sea does not count against the trip */
+      if(!onWaterOrAir(u)&&++t.t>TPY*3){if(u.carry&&home&&t.stage==='out'){home.stock[u.carry.t]+=u.carry.n;}u.carry=null;endTask(u);return;}
       if(t.stage==='out'){
         if(!dst||!dst.alive||(home&&!tradeOK(home,dst))){t.stage='back';return;}
         const r=travelTo(u,dst.c,1);
@@ -3625,8 +3694,9 @@ function runHumanTask(u){
 /* =====================================================================
    TRAVEL: long journeys by foot, cart, car, train, boat, ship and plane
    ===================================================================== */
-const VEH_SPEED={car:2.4,cart:1.1,train:4.5,boat:1.4,ship:2.1,steamship:3.0};
-const WATER_VEH=new Set(['boat','ship','steamship']);
+const VEH_SPEED={car:2.4,cart:1.1,train:4.5,boat:1.4,sloop:1.8,ship:2.1,steamship:3.0};
+/* 'aboard' is a passenger riding a harbour's ship */
+const WATER_VEH=new Set(['boat','sloop','ship','steamship','aboard']);
 const PLANE_SPEED=.5*MOVE_MULT;
 /* what a culture can travel with */
 function travelOf(c){
@@ -3645,20 +3715,6 @@ function landUnit(u){
   u.veh=null;u.alt=0;u.path=null;u.pgoal=-1;
 }
 function endTrip(u){u.trip=null;if(u.veh)landUnit(u);}
-function planSea(u,tr,tv){
-  const veh=tv.steam?'steamship':tv.ship?'ship':'boat';
-  const sail=i=>canSail(i,veh);
-  const coast=i=>walkable(i)&&nbr4(i,sail)>=0;
-  const L0=findTile(u.x,u.y,16,coast);
-  const gx=tr.gi%W,gy=(tr.gi/W)|0,L1=findTile(gx,gy,20,coast);
-  if(L0<0||L1<0||L0===L1)return false;
-  const W0=nbr4(L0,sail),W1=nbr4(L1,sail);
-  if(W0<0||W1<0)return false;
-  let wp=W0===W1?[W1]:findPath(W0,W1,12000,sail);
-  if(!wp||wp[wp.length-1]!==W1)return false;
-  tr.mode='toShore';tr.L0=L0;tr.W0=W0;tr.L1=L1;tr.wpath=wp;tr.veh=veh;
-  return true;
-}
 function findRailLine(u,gi){
   if(!G.rails||!G.rails.length)return null;
   const ux=u.x,uy=u.y,gx=gi%W+.5,gy=((gi/W)|0)+.5;
@@ -3673,7 +3729,7 @@ function findRailLine(u,gi){
 /* walk, drive, ride, sail or fly toward tile gi. returns 'arrived' | 'moving' | 'fail' */
 function travelTo(u,gi,near){
   let tr=u.trip;
-  if(!tr||tr.gi!==gi){if(u.veh)landUnit(u);tr=u.trip={gi,near,mode:'plan'};}
+  if(!tr||tr.gi!==gi){if(u.veh)landUnit(u);tr=u.trip={gi,near,mode:'plan',sx:u.x,sy:u.y};}
   const tv=travelOf(cult(u));
   switch(tr.mode){
     case 'plan':{
@@ -3681,6 +3737,13 @@ function travelTo(u,gi,near){
       if(tv.plane&&d>45){tr.mode='air';tr.d=d;u.veh='plane';u.alt=0;u.path=null;sfx('plane',u.x,u.y);return 'moving';}
       const rl=tv.rail?findRailLine(u,gi):null;
       if(rl){tr.mode='toStation';tr.rl=rl;return 'moving';}
+      /* another island: straight to the harbour */
+      const ui=idxOf(u);
+      if(walkable(ui)&&walkable(gi)&&!sameLand(ui,gi)){
+        tr.triedSea=true;
+        if(u.task&&u.task.type==='trade'?tv.boat&&planTradeSea(u,tr,tv):planFerry(u,tr))return 'moving';
+        endTrip(u);return 'fail';
+      }
       tr.mode='land';
     }
     /* falls through */
@@ -3688,13 +3751,19 @@ function travelTo(u,gi,near){
       u.veh=tv.car?'car':(u.job==='merchant'&&u.carry&&tv.wheel)?'cart':null;
       const r=goTo(u,gi,near);
       if(r==='arrived'){endTrip(u);return 'arrived';}
-      if(r==='fail'){u.veh=null;if(tv.boat&&!tr.triedSea){tr.triedSea=true;if(planSea(u,tr,tv))return 'moving';}endTrip(u);return 'fail';}
+      if(r==='fail'){
+        u.veh=null;
+        /* across the water: merchants take their own small boat, everyone else a harbour's ship */
+        if(!tr.triedSea){tr.triedSea=true;if(u.task&&u.task.type==='trade'?tv.boat&&planTradeSea(u,tr,tv):planFerry(u,tr))return 'moving';}
+        endTrip(u);return 'fail';
+      }
       return 'moving';
     }
     case 'toShore':{
       const r=goTo(u,tr.L0,0);
       if(r==='fail'){endTrip(u);return 'fail';}
       if(r==='arrived'){
+        if(tr.merch)u.mship=null;
         u.x=tr.W0%W+.5;u.y=((tr.W0/W)|0)+.5;u.veh=tr.veh;u.path=tr.wpath.slice();u.pi=0;tr.mode='sail';
         sfx(tr.veh==='boat'?'splash':'shiphorn',u.x,u.y);
       }
@@ -3702,9 +3771,32 @@ function travelTo(u,gi,near){
     }
     case 'sail':{
       if(u.path){stepMove(u);if(u.path)return 'moving';}
+      /* a merchant's boat stays moored at this shore for the trip home */
+      if(tr.merch)u.mship={L:tr.L1,W:tr.W1,veh:tr.veh};
       u.x=tr.L1%W+.5;u.y=((tr.L1/W)|0)+.5;u.veh=null;u.path=null;u.pgoal=-1;tr.mode='last';
       return 'moving';
     }
+    case 'toPort':{
+      const r=goTo(u,tr.H,1);
+      if(r==='fail'){endTrip(u);return 'fail';}
+      if(r==='arrived'){
+        const b=G.buildings.get(tr.hb);if(!isHarbor(b)){endTrip(u);return 'fail';}
+        tr.mode='wait';tr.wt=0;b.q=b.q||[];if(!b.q.includes(u.id))b.q.push(u.id);callFerry(b);
+      }
+      return 'moving';
+    }
+    case 'wait':{
+      const b=G.buildings.get(tr.hb);
+      if(!isHarbor(b)||++tr.wt>HARBOR_WAIT){if(b&&b.q){const k=b.q.indexOf(u.id);if(k>=0)b.q.splice(k,1);}endTrip(u);return 'fail';}
+      if(tr.wt%30===0)callFerry(b);
+      return 'moving';
+    }
+    case 'aboard':{
+      if(u.veh==='aboard'&&ferryById(u.ferry)){u.hidden=true;return 'moving';}
+      /* the ship is gone: whoever was on it gets ashore as best they can */
+      if(u.veh)landUnit(u);u.ferry=0;tr.mode='last';return 'moving';
+    }
+    case 'failed':endTrip(u);return 'fail';
     case 'toStation':{
       const r=goTo(u,tr.rl.start,1);
       if(r==='fail'){tr.mode='land';return 'moving';}
@@ -3975,6 +4067,232 @@ function goldRush(tx,ty,type){
   if(!best)return;
   for(const v of G.villages.values())if(v.alive&&dist(v.x,v.y,tx,ty)<36){v.rush=G.tick+TPY*3;v.goldScanT=0;}
   log(`${type===3?'Gold':'Silver'} was found near ${best.name}! A rush begins`,'economy',tx,ty);
+}
+
+/* =====================================================================
+   HARBOURS AND SHIPS: docks and ports run passenger ships
+   Nobody puts to sea alone. Travellers walk to a dock or a port and wait there.
+   The harbour's ship takes everyone bound for the same shore, sails across,
+   sets them down and comes home. Docks run small boats; ports run big ships.
+   Merchants sail their own small trading boats, which leave from their town's
+   dock or port and wait at the far shore for the trip home.
+   ===================================================================== */
+const FERRY_CAP={boat:4,sloop:6,ship:14,steamship:24};
+const FERRY_MAX={dock:1,port:2};          /* ships a harbour keeps */
+const FERRY_BOARD=48;                     /* ticks a half-full ship waits for more passengers */
+const HARBOR_WAIT=TPY*.75;                /* how long anyone waits for a ship before giving up */
+const FERRY_NAMES=['Swallow','Morning Star','Gull','Good Hope','Wave','Pearl','Heron','Fortune','Mermaid','Seafarer','Dolphin','Evening Tide','Albatross','Kestrel','Silver Fin','North Wind'];
+const isHarbor=b=>!!b&&b.done&&!b.ruin&&(b.type==='dock'||b.type==='port');
+function harborTile(b){return b.y*W+b.x;}
+/* the vessel a harbour sends out: docks run boats (sloops once the town knows sailing), ports run ships */
+function ferryKind(b,v){
+  const c=v&&G.cultures.get(v.culture),tv=travelOf(c);
+  if(b.type==='port')return tv.steam?'steamship':'ship';
+  return tv.ship?'sloop':tv.boat?'boat':null;
+}
+const sailFor=kind=>i=>canSail(i,kind);
+/* finished docks and ports within r tiles of a point, nearest first */
+function harborsNear(x,y,r,pred){
+  const out=[];
+  for(const v of G.villages.values()){
+    if(!v.alive||dist(v.x,v.y,x,y)>r+v.radius+2)continue;
+    for(const id of v.bids){const b=G.buildings.get(id);if(isHarbor(b)&&dist(b.x+.5,b.y+.5,x,y)<=r&&(!pred||pred(b,v)))out.push(b);}
+  }
+  out.sort((a,b)=>dist(a.x+.5,a.y+.5,x,y)-dist(b.x+.5,b.y+.5,x,y)||a.id-b.id);
+  return out;
+}
+/* harbours near where a traveller is now and near where the journey began, nearest to them first */
+function harborsFor(u,tr,pred){
+  const seen=new Set(),out=[];
+  const add=list=>{for(const b of list)if(!seen.has(b.id)){seen.add(b.id);out.push(b);}};
+  add(harborsNear(u.x,u.y,30,pred));
+  if(tr.sx!==undefined)add(harborsNear(tr.sx,tr.sy,30,pred));
+  out.sort((a,b)=>dist(a.x+.5,a.y+.5,u.x,u.y)-dist(b.x+.5,b.y+.5,u.x,u.y)||a.id-b.id);
+  return out;
+}
+/* where a ship sets people down near tile gi: a harbour if there is one close by, else the nearest shore */
+function landingNear(gi){
+  const gx=gi%W,gy=(gi/W)|0;
+  const hb=harborsNear(gx+.5,gy+.5,12)[0];
+  if(hb){const L=harborTile(hb);if(nbr4(L,seaOk)>=0)return L;}
+  return findTile(gx,gy,20,i=>walkable(i)&&nbr4(i,seaOk)>=0);
+}
+/* can this vessel sail from water tile w0 to the water beside landing L1?
+   Sea routes are long searches, so each is remembered: a found route is reused while every tile
+   on it is still water, and a failed search is not repeated for a year. */
+const SEA_ROUTES=new Map();
+function seaPath(w0,w1,kind){
+  const sail=sailFor(kind),key=w0+','+w1+','+(kind==='boat'?'b':'s');
+  const c=SEA_ROUTES.get(key);
+  if(c){
+    if(c.p){if(c.p.every(sail))return c.p;}
+    else if(c.t>G.tick&&c.t-G.tick<=TPY)return null;
+  }
+  const p=findPath(w0,w1,60000,sail),ok=p&&p[p.length-1]===w1?p:null;
+  if(SEA_ROUTES.size>4000)SEA_ROUTES.clear();
+  SEA_ROUTES.set(key,ok?{p:ok}:{p:null,t:G.tick+TPY});
+  return ok;
+}
+function seaRoute(w0,L1,kind){
+  const sail=sailFor(kind),w1=nbr4(L1,sail);
+  if(w0<0||w1<0)return null;
+  if(w0===w1)return [w1];
+  return seaPath(w0,w1,kind);
+}
+function friendlyHarbor(u){
+  const mk=countryOf(u),k=mk?G.countries.get(mk):null;
+  return (b,v)=>!v.country||!k||v.country===mk||!k.wars.has(v.country);
+}
+/* a traveller who cannot walk there looks for a passenger ship */
+function planFerry(u,tr){
+  const L1=landingNear(tr.gi);if(L1<0)return false;
+  const ok=friendlyHarbor(u);
+  let n=0;
+  for(const b of harborsFor(u,tr,ok)){
+    if(++n>3)break;
+    const v=G.villages.get(b.v),kind=ferryKind(b,v);if(!kind)continue;
+    const H=harborTile(b);if(dist(H%W,(H/W)|0,L1%W,(L1/W)|0)<3)continue;
+    if(!seaRoute(nbr4(H,sailFor(kind)),L1,kind))continue;
+    tr.mode='toPort';tr.hb=b.id;tr.H=H;tr.L1=L1;
+    return true;
+  }
+  return false;
+}
+/* a merchant takes a small trading boat from the town's dock or port (or the one left waiting at this shore) */
+function planTradeSea(u,tr,tv){
+  const veh=tv.ship?'sloop':'boat',sail=sailFor(veh);
+  const L1=landingNear(tr.gi);if(L1<0)return false;
+  const starts=[];
+  if(u.mship&&dist(u.x,u.y,u.mship.L%W+.5,((u.mship.L/W)|0)+.5)<30)starts.push(u.mship.L);
+  const v=villageOf(u),own=(b,hv)=>hv===v||!!(v&&v.country&&hv.country===v.country);
+  for(const b of harborsFor(u,tr,own))starts.push(harborTile(b));
+  if(v)for(const b of harborsNear(v.x,v.y,v.radius+4,own))if(!starts.includes(harborTile(b)))starts.push(harborTile(b));
+  for(const L0 of starts.slice(0,4)){
+    if(L0===L1)continue;
+    const W0=nbr4(L0,sail),wp=seaRoute(W0,L1,veh);if(!wp)continue;
+    tr.mode='toShore';tr.L0=L0;tr.W0=W0;tr.L1=L1;tr.W1=wp[wp.length-1];tr.wpath=wp;tr.veh=veh;tr.merch=true;
+    return true;
+  }
+  return false;
+}
+
+/* ---------------- the ships ---------------- */
+function ferriesOf(hb){return (G.ferries||[]).filter(f=>f.hb===hb);}
+function ferryById(id){return (G.ferries||[]).find(f=>f.id===id)||null;}
+function launchFerry(b){
+  const v=G.villages.get(b.v),kind=ferryKind(b,v);if(!kind)return null;
+  const at=nbr4(harborTile(b),sailFor(kind));if(at<0)return null;
+  if(!G.ferries)G.ferries=[];
+  const id=G.ids.f||1;G.ids.f=id+1;
+  const name=b.type==='port'?`${pick(FERRY_NAMES)} of ${v.name}`:`${v.name} ferry`;
+  const f={id,fy:1,hb:b.id,vid:v.id,kind,name,home:at,x:at%W+.5,y:((at/W)|0)+.5,ox:0,oy:0,dir:1,st:'dock',path:null,pi:0,pax:[],dest:-1,t:0,trips:0,carried:0,born:G.year};
+  f.ox=f.x;f.oy=f.y;
+  G.ferries.push(f);
+  return f;
+}
+/* a traveller standing at the harbour asks for a ship */
+function callFerry(b){
+  const fs=ferriesOf(b.id);
+  if(fs.some(f=>f.st==='dock'))return;
+  if(fs.length<(FERRY_MAX[b.type]||1))launchFerry(b);
+}
+function putAshore(u,L){
+  if(L>=0&&walkable(L)){u.x=L%W+.5;u.y=((L/W)|0)+.5;}else landUnit(u);
+  u.veh=null;u.ferry=0;u.hidden=false;u.path=null;u.pgoal=-1;
+}
+function ferryMove(f){
+  if(!f.path||f.pi>=f.path.length){f.path=null;return true;}
+  const ti=f.path[f.pi];
+  if(!canSail(ti,f.kind)){f.path=null;return false;}
+  const cx=ti%W+.5,cy=((ti/W)|0)+.5,dx=cx-f.x,dy=cy-f.y,d=Math.hypot(dx,dy);
+  const sv=SPECIES.human.speed*(VEH_SPEED[f.kind]||1);
+  if(d<=sv){f.x=cx;f.y=cy;f.pi++;if(f.pi>=f.path.length)f.path=null;}
+  else{f.x+=dx/d*sv;f.y+=dy/d*sv;}
+  if(Math.abs(dx)>.05)f.dir=dx>0?1:-1;
+  return !f.path;
+}
+/* passengers who are still on board (anyone pulled away for something else is put ashore) */
+function ferryPax(f){
+  const out=[];
+  for(const id of f.pax){
+    const u=G.byId.get(id);if(!u||u.dead)continue;
+    if(u.veh==='aboard'&&u.ferry===f.id&&u.trip&&u.trip.mode==='aboard'){out.push(u);continue;}
+    if(u.ferry===f.id){if(u.veh==='aboard'){landUnit(u);u.hidden=false;}u.ferry=0;}
+  }
+  f.pax=out.map(u=>u.id);
+  return out;
+}
+function boardFerry(f,b){
+  const cap=FERRY_CAP[f.kind]||4;
+  const q=(b.q||[]).filter(id=>{const u=G.byId.get(id);return u&&!u.dead&&u.trip&&u.trip.mode==='wait'&&u.trip.hb===b.id;});
+  b.q=q;
+  if(!q.length||f.pax.length>=cap)return;
+  /* the ship goes where its first passenger is bound; others bound for the same shore come along */
+  if(f.dest<0)f.dest=G.byId.get(q[0]).trip.L1;
+  const dx=f.dest%W,dy=(f.dest/W)|0;
+  for(const id of q.slice()){
+    if(f.pax.length>=cap)break;
+    const u=G.byId.get(id),L=u.trip.L1;
+    if(Math.max(Math.abs(L%W-dx),Math.abs(((L/W)|0)-dy))>4)continue;
+    u.trip.mode='aboard';u.veh='aboard';u.ferry=f.id;u.hidden=true;u.path=null;u.pgoal=-1;u.x=f.x;u.y=f.y;
+    f.pax.push(u.id);b.q.splice(b.q.indexOf(id),1);
+  }
+}
+function scrapFerry(f,i,L){
+  for(const u of ferryPax(f)){putAshore(u,L);u.trip.mode='failed';}
+  G.ferries.splice(i,1);
+}
+function ferryTick(){
+  const F=G.ferries;if(!F||!F.length)return;
+  for(let i=F.length-1;i>=0;i--){
+    const f=F[i];f.ox=f.x;f.oy=f.y;
+    const b=G.buildings.get(f.hb),v=b&&G.villages.get(b.v),home=isHarbor(b)&&v&&v.alive;
+    const pax=ferryPax(f);
+    if(f.st==='dock'){
+      if(!home){scrapFerry(f,i,b?harborTile(b):-1);continue;}
+      if((G.tick+f.id)%6===0)boardFerry(f,b);
+      if(!f.pax.length){f.t=0;f.dest=-1;continue;}
+      f.t+=1;
+      if(f.pax.length<(FERRY_CAP[f.kind]||4)&&f.t<FERRY_BOARD)continue;
+      /* cast off: the vessel is whatever the town can build now */
+      const k2=ferryKind(b,v);if(k2&&k2!==f.kind&&canSail(f.home,k2))f.kind=k2;
+      const p=seaRoute(f.home,f.dest,f.kind);
+      if(!p){for(const u of pax){putAshore(u,harborTile(b));u.trip.mode='failed';}f.pax=[];f.dest=-1;f.t=0;continue;}
+      f.path=p;f.pi=0;f.st='out';f.trips++;
+      sfx(f.kind==='boat'?'splash':'shiphorn',f.x,f.y);
+    }else if(f.st==='out'){
+      const done=ferryMove(f);
+      if(!done&&!f.path){
+        /* the way was blocked (the land changed): try again from here, else land everyone on the nearest shore */
+        const p=seaRoute((f.y|0)*W+(f.x|0),f.dest,f.kind);
+        if(p){f.path=p;f.pi=0;}else{for(const u of pax){putAshore(u,-1);u.trip.mode='last';}f.pax=[];}
+      }
+      if(done){
+        for(const u of pax){putAshore(u,f.dest);u.trip.mode='last';f.carried++;}
+        f.pax=[];f.dest=-1;f.t=0;
+        f.st='back';const here=(f.y|0)*W+(f.x|0);
+        f.path=here===f.home?null:seaPath(here,f.home,f.kind);f.pi=0;
+        if(!f.path&&(f.y|0)*W+(f.x|0)!==f.home){F.splice(i,1);continue;}
+      }
+    }else{
+      if(!home){F.splice(i,1);continue;}
+      if(ferryMove(f)){f.st='dock';f.x=f.home%W+.5;f.y=((f.home/W)|0)+.5;}
+      else if(!f.path){const p=seaPath((f.y|0)*W+(f.x|0),f.home,f.kind);if(p){f.path=p;f.pi=0;}else{F.splice(i,1);continue;}}
+    }
+    for(const id of f.pax){const u=G.byId.get(id);if(u){u.x=f.x;u.y=f.y;u.dir=f.dir;}}
+    if(f.path&&(G.tick+f.id)%24===0)addFx('splash',f.x-f.dir*.6,f.y+.2);
+  }
+}
+function ferryX(f){return f.ox+(f.x-f.ox)*G.alpha;}
+function ferryY(f){return f.oy+(f.y-f.oy)*G.alpha;}
+function ferryModel(f){
+  const v=G.villages.get(f.vid),c=v&&G.cultures.get(v.culture);
+  if(f.kind==='steamship')return has(c,'electricity')?'liner':'steamship';
+  return f.kind;
+}
+function ferryColor(f){
+  const v=G.villages.get(f.vid),k=v&&v.country?G.countries.get(v.country):null,c=v&&G.cultures.get(v.culture);
+  return k&&k.alive?k.color:c?c.color:'#c04040';
 }
 
 /* =====================================================================
@@ -4297,6 +4615,7 @@ function planBuilding(v,c){
     const specials=[
       ['farm',()=>countB(v,'farm')<Math.ceil(v.pop/7)],
       ['dock',()=>v.level>=1&&!countB(v,'dock')],
+      ['port',()=>v.level>=2&&countB(v,'dock')&&!countB(v,'port')],
       ['granary',()=>v.pop>=10&&!countB(v,'granary')],
       ['smithy',()=>v.level>=1&&!countB(v,'smithy')],
       ['library',()=>v.level>=1&&!countB(v,'library')],
@@ -4342,7 +4661,7 @@ function upgradeHousing(v,c){
 function placeBuilding(v,type){
   if(type==='wall')return placeWall(v);
   const field=type==='farm'||type==='plantation';
-  const r=field||type==='dock'?v.radius:Math.max(3,Math.floor(v.radius*.75));
+  const r=field||type==='dock'||type==='port'?v.radius:Math.max(3,Math.floor(v.radius*.75));
   const minD=field?Math.max(3,v.radius*.45):0;
   /* the palace and castle stand inside the walls */
   let inner=(type==='palace'||type==='castle')&&v.wall?v.wall.R-1:0;
@@ -4353,7 +4672,7 @@ function placeBuilding(v,type){
     const dx=x-v.x,dy=y-v.y;
     if(inner&&dx*dx+dy*dy>inner*inner)return false;
     if(Math.abs(dx)<=1&&Math.abs(dy)<=1)return false;
-    if(type==='dock')return adjWater(i);
+    if(type==='dock'||type==='port')return adjWater(i)&&besideSea(i);
     if(field)return ter[i]===GRASS&&dx*dx+dy*dy>=minD*minD;
     if(ter[i]===HILLS&&type!=='tower')return false;
     if(adjWater(i))return false;
@@ -5423,7 +5742,7 @@ function upgradeStats(){
 
 /* =====================================================================
    NAVIES: warships and battleships
-   Countries at war build ships at their coastal towns. Ships hunt enemy ships, fire
+   Countries at war build ships at their ports. Ships hunt enemy ships, fire
    cannon at enemy people near the shore and batter enemy buildings, then return to
    port in peace. Every sinking is recorded in the war.
    ===================================================================== */
@@ -5438,7 +5757,7 @@ function shipTypeFor(k){const c=G.cultures.get(k.culture);for(const t of ['battl
 function shipsOf(k){return (G.navy||[]).filter(s=>s.k===k.id);}
 /* a shore beside the town where a ship can be launched */
 function launchTile(v){
-  for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.type==='dock'){const j=nbr4(b.y*W+b.x,seaOk);if(j>=0)return j;}}
+  for(const t of ['port','dock'])for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.done&&b.type===t){const j=nbr4(b.y*W+b.x,seaOk);if(j>=0)return j;}}
   return findTile(v.x,v.y,Math.min(8,v.radius+2),seaOk);
 }
 function launchShip(k,v,type,free){
@@ -5460,7 +5779,7 @@ function navyYear(){
   for(const k of G.countries.values()){
     if(!k.alive)continue;
     const type=shipTypeFor(k);if(!type)continue;
-    const coast=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id&&v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='dock';}));
+    const coast=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id&&v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='port';}));
     if(!coast.length)continue;
     const have=shipsOf(k).length,cap=Math.min(8,1+coast.length);
     if(have>=cap)continue;
@@ -5495,7 +5814,13 @@ function shipThink(s,k){
   }
   const h=G.villages.get(s.home);
   const home=h&&h.alive&&h.country===s.k?h:[...G.villages.values()].find(v=>v.alive&&v.country===s.k);
-  if(home){if(home!==h)s.home=home.id;if(dist(s.x,s.y,home.x,home.y)>10)goNear(s,home.x,home.y,6);}
+  if(home){
+    if(home!==h)s.home=home.id;
+    /* back to the berth at its port */
+    const at=launchTile(home);
+    if(at>=0){const bx=at%W+.5,by=((at/W)|0)+.5;if(dist(s.x,s.y,bx,by)>1.5)goNear(s,bx,by,1);}
+    else if(dist(s.x,s.y,home.x,home.y)>10)goNear(s,home.x,home.y,6);
+  }
 }
 /* plan a sea route to open water within reach of a point */
 /* the open water nearest a point, always the same tile for the same point */
@@ -6486,7 +6811,7 @@ function canEngage(u,o){return !(onFort(o)&&!isRanged(u));}
 const usableWallTile=(v,i)=>walkable(i)&&!dep[i]&&!(owner[i]&&owner[i]!==v.id);
 
 /* ---------------- planning the circuit ---------------- */
-const WALL_SKIP=new Set(['farm','plantation','mine','dock','rubble','wall','gate','fort']);
+const WALL_SKIP=new Set(['farm','plantation','mine','dock','port','rubble','wall','gate','fort']);
 function planWall(v){
   /* the ring runs a little outside the town's heart, so the palace and temple stand inside */
   let R=3.5;
@@ -7125,6 +7450,20 @@ function drawShip(ctx,s,z){
   if(z>=1&&s.hp<s.maxHp&&G.tick-s.hitT<600){const bw=Math.max(14,spr.width-6),f=s.hp/s.maxHp;ctx.fillStyle='#000';ctx.fillRect(px+3,py-4,bw,3);ctx.fillStyle=f>.5?'#6cc04a':f>.25?'#e8b430':'#e0524a';ctx.fillRect(px+3,py-3,Math.max(1,Math.round(bw*f)),1);}
   if(GFX.ambient&&s.type==='battleship'&&G.frame%30===s.id%30)addFx('smoke',s.x+s.dir*.1,s.y-1.1);
 }
+/* a harbour's passenger ship; while it waits at the berth a small sign shows how many are aboard */
+function drawFerry(ctx,f,z){
+  const spr=vehicleSprite(ferryModel(f),ferryColor(f),f.dir,0),snap=v=>Math.round(v*z)/z;
+  const x=ferryX(f)*T,y=ferryY(f)*T,bob=Math.round(Math.sin((G.frame+f.id*11)*.08));
+  const px=snap(x-spr.width/2),py=snap(y-spr.height+5)+bob;
+  ctx.drawImage(spr,px,py);f._box=[px,py,spr.width,spr.height];
+  if(f.st==='dock'&&f.pax.length&&z>=1){const n=String(f.pax.length),w=4*n.length+3;ctx.save();ctx.fillStyle='rgba(10,14,24,.8)';ctx.fillRect(px+spr.width-w,py-6,w,7);ctx.fillStyle='#ffe9a8';ctx.font='6px monospace';ctx.textBaseline='top';ctx.fillText(n,px+spr.width-w+2,py-6);ctx.restore();}
+  if(GFX.ambient&&f.path&&f.kind==='steamship'&&G.frame%40===f.id%40)addFx('smoke',f.x+f.dir*.1,f.y-1.1);
+}
+function drawMoored(ctx,u,z){
+  const w=u.mship.W,m=u.mship.veh==='sloop'&&has(cult(u),'steam')?'coaster':u.mship.veh,s=vehicleSprite(m,clothOf(u),1,0),snap=v=>Math.round(v*z)/z;
+  const bob=Math.round(Math.sin((G.frame+u.id*13)*.07));
+  ctx.drawImage(s,snap((w%W+.5)*T-s.width/2),snap((((w/W)|0)+.5)*T-s.height+5)+bob);
+}
 function drawVehicle(ctx,u,ux,uy,z){
   const col=clothOf(u),fr=animStep(1.5*MOVE_MULT,u.id)&1,snap=v=>Math.round(v*z)/z;
   if(u.veh==='plane'){
@@ -7140,7 +7479,7 @@ function drawVehicle(ctx,u,ux,uy,z){
     u._box=[x,y,loco.width,loco.height];return;
   }
   const md=vehModel(u),s=vehicleSprite(md,vehColor(u,md),u.dir,fr);
-  const water=u.veh==='boat'||u.veh==='ship'||u.veh==='steamship';
+  const water=u.veh==='boat'||u.veh==='sloop'||u.veh==='ship'||u.veh==='steamship';
   const bob=water?Math.round(Math.sin((G.frame+u.id*13)*.12)):0;
   const x=snap(ux*T-s.width/2),y=snap(uy*T-s.height+(water?5:3))+bob;
   ctx.drawImage(s,x,y);
@@ -7151,6 +7490,8 @@ function drawVehicle(ctx,u,ux,uy,z){
 }
 function drawUnit(ctx,u,z){
   const ux=unitX(u),uy=unitY(u),snap=v=>Math.round(v*z)/z;
+  /* a passenger is drawn as the ship they are on */
+  if(u.veh==='aboard'){const f=ferryById(u.ferry);u._box=f&&f._box?f._box:[ux*T-6,uy*T-12,12,12];return;}
   if(u.veh){drawVehicle(ctx,u,ux,uy,z);return;}
   if(u.boatAt>=0&&u.working){
     const bx=(u.boatAt%W+.5)*T,by=(((u.boatAt/W)|0)+.5)*T,rb=vehicleSprite('rowboat',clothOf(u),u.dir,animStep(.6,u.id)&1);
@@ -7217,11 +7558,15 @@ function render(){
   const list=DRAW_LIST,air=DRAW_AIR;let n=0;air.length=0;
   const ent=(s,b,u)=>{let e=DRAW_POOL[n];if(!e)e=DRAW_POOL[n]={s:0,b:null,u:null};e.s=s;e.b=b;e.u=u;list[n++]=e;};
   for(const b of G.buildings.values()){const px=b.x*T,py=b.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;ent(b.y+.98,b,null);}
-  for(const u of G.units){if(u.dead||(u.hidden&&!(G.selected&&G.selected.id===u.id)))continue;const px=u.x*T,py=u.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;if(u.veh==='plane')air.push(u);else ent(u.task&&u.task.on&&u.task.type==='garrison'?u.task.depth||u.y:u.y,null,u);}
+  for(const u of G.units){
+    /* a merchant's boat waiting at a far shore */
+    if(u.mship&&!u.dead){const w=u.mship.W,mx=(w%W+.5)*T,my=(((w/W)|0)+.5)*T;if(mx>=vx0&&mx<=vx1&&my>=vy0&&my<=vy1)ent(((w/W)|0)+.5,null,{moor:u});}
+    if(u.dead||(u.hidden&&!(G.selected&&G.selected.id===u.id)))continue;const px=u.x*T,py=u.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;if(u.veh==='plane')air.push(u);else ent(u.task&&u.task.on&&u.task.type==='garrison'?u.task.depth||u.y:u.y,null,u);}
   if(G.navy)for(const s of G.navy){const px=s.x*T,py=s.y*T;if(px<vx0-32||px>vx1+32||py<vy0||py>vy1+32)continue;ent(s.y,null,s);}
+  if(G.ferries)for(const f of G.ferries){const px=f.x*T,py=f.y*T;if(px<vx0-32||px>vx1+32||py<vy0||py>vy1+32)continue;ent(f.y,null,f);}
   list.length=n;
   list.sort(byDepth);
-  for(let k=0;k<n;k++){const e=list[k];if(e.b)drawBuilding(ctx,e.b);else if(e.u.k!==undefined&&e.u.type)drawShip(ctx,e.u,z);else drawUnit(ctx,e.u,z);e.b=null;e.u=null;}
+  for(let k=0;k<n;k++){const e=list[k];if(e.b)drawBuilding(ctx,e.b);else if(e.u.fy)drawFerry(ctx,e.u,z);else if(e.u.moor)drawMoored(ctx,e.u.moor,z);else if(e.u.k!==undefined&&e.u.type)drawShip(ctx,e.u,z);else drawUnit(ctx,e.u,z);e.b=null;e.u=null;}
   for(const u of air)drawUnit(ctx,u,z);
   air.length=0;
   // selection
@@ -7658,6 +8003,7 @@ function applyTool(tx,ty,isDown){
 function inspectAt(fx,fy){
   {const aid=armyAtPoint(fx,fy);if(aid){openPanel('army',aid);return;}}
   if(G.navy)for(const s of G.navy)if(Math.abs(fx-s.x)<1.3&&fy>s.y-1.4&&fy<s.y+.5){openPanel('ship',s.id);return;}
+  if(G.ferries)for(const f of G.ferries)if(Math.abs(fx-f.x)<1.1&&fy>f.y-1.3&&fy<f.y+.5){openPanel('ferry',f.id);return;}
   let best=null,bd=.95*.95;
   for(const u of G.units){if(u.dead||u.hidden)continue;const dx=u.x-fx,dy=(u.y-.35)-fy,d=dx*dx+dy*dy;if(d<bd){bd=d;best=u;}}
   if(best){selectUnit(best);return;}
@@ -7698,6 +8044,7 @@ function renderPanel(force){
     case 'world':{ttl='World of Year '+G.year;const r=worldPanel(P);html=r.html;after=r.after;break;}
     case 'favs':ttl='Favorites';html=favsPanel();break;
     case 'religion':{const r=relOf(P.id);if(!r){closePanel();return;}ttl=r.name;html=religionPanel(r);break;}
+    case 'ferry':{const f=ferryById(P.id);if(!f){ttl='Out of service';html='<p class="hint">This ship is no longer in service.</p>';break;}ttl=f.name;html=ferryPanel(f);P.slow=false;break;}
     case 'ship':{const s=(G.navy||[]).find(x=>x.id===P.id);if(!s){ttl='Lost at sea';html='<p class="hint">This ship has been sunk or scuttled.</p>';break;}ttl=s.name;html=shipPanel(s);P.slow=false;break;}
     case 'army':{const a=G.armies&&G.armies.get(P.id);if(!a){ttl='Disbanded';html='<p class="hint">This division has been disbanded — its soldiers went home, fell, or their town changed hands.</p>';break;}const k=G.countries.get(a.k);ttl=a.name+(k?' — '+k.name:'');html=armyPanel(a);break;}
     case 'tile':{const i=P.id;ttl=TER_NAMES[ter[i]];html=`<div class="kv"><span>Terrain</span><span>${TER_NAMES[ter[i]]}</span><span>Elevation</span><span>${Math.round(hgt[i]*100)}</span><span>Forest</span><span>${tree[i]?'Yes':'No'}</span><span>Grass</span><span>${Math.round(grass[i]*100)}%</span><span>Road</span><span>${road[i]?'Yes':'No'}</span><span>Deposit</span><span>${dep[i]?DEP_NAMES[dep[i]]+' — '+depAmt[i]+' left':'None'}</span><span>Tile</span><span>${i%W}, ${(i/W)|0}</span></div><p class="hint">Unclaimed land. Use the Life tools to bring it to life.</p>`;break;}
@@ -7743,6 +8090,20 @@ function shipPanel(s){
   h+=`<div class="btns"><button data-act="goto" data-id="${Math.round(s.x)},${Math.round(s.y)}">Go to</button></div>`;
   return h;
 }
+const FERRY_KIND_NAME={boat:'Ferry boat',sloop:'Sloop',ship:'Sailing ship',steamship:'Steamship'};
+function ferryPanel(f){
+  const b=G.buildings.get(f.hb),v=G.villages.get(f.vid),cap=FERRY_CAP[f.kind]||4;
+  const st=f.st==='dock'?(f.pax.length?'Boarding passengers':'Waiting at the berth'):f.st==='out'?'Carrying passengers':'Returning to its harbour';
+  let h=`<div class="kv"><span>Type</span><span>${esc(VEH_MODEL_NAME[ferryModel(f)]?VEH_MODEL_NAME[ferryModel(f)].replace(/^./,c=>c.toUpperCase()):FERRY_KIND_NAME[f.kind]||f.kind)}</span>`;
+  h+=`<span>Home harbour</span><span>${v&&v.alive?lnk('village',v.id,v.name)+(b?' · '+esc(BUILD[b.type].name):''):'—'}</span>`;
+  h+=`<span>Passengers</span><span>${f.pax.length} / ${cap}</span>`;
+  const q=b&&b.q?b.q.length:0;if(q)h+=`<span>Waiting ashore</span><span>${q}</span>`;
+  h+=`<span>Voyages</span><span>${f.trips}</span><span>People carried</span><span>${f.carried}</span><span>In service since</span><span>Year ${f.born}</span>`;
+  h+=`<span>Status</span><span>${esc(st)}</span></div>`;
+  if(f.pax.length)h+=`<div class="sec">ON BOARD</div><div style="line-height:1.6;margin:2px 0 6px">${f.pax.slice(0,24).map(id=>personLink(id)).join(', ')}${f.pax.length>24?' …':''}</div>`;
+  h+=`<div class="btns"><button data-act="goto" data-id="${Math.round(f.x)},${Math.round(f.y)}">Go to</button></div>`;
+  return h;
+}
 function faithLink(id){const r=relOf(id);return r?`<i class="sw" style="background:${r.color}"></i>`+lnk('religion',r.id,r.name):'None';}
 function religionPanel(r){
   const pr=G.people.get(r.founder),states=[...G.countries.values()].filter(k=>k.alive&&k.stateRel===r.id);
@@ -7779,7 +8140,12 @@ function titleOf(u){
   return ({writer:'Writer',merchant:'Merchant',soldier:'Soldier',food:'Gatherer',wood:'Woodcutter',stone:'Quarryman',ore:'Miner',build:'Builder',craft:'Smith',idle:'Villager'})[u.job]||'Villager';
 }
 const VEH_TEXT={car:' by car',cart:' with a cart',train:' by train',boat:' by boat',ship:' by ship',steamship:' by steamship',plane:' by plane'};
-function vehText(u){return u.veh?' by '+(VEH_MODEL_NAME[vehModel(u)]||u.veh):(u.trip&&u.trip.mode==='toShore'?' (heading for the coast)':u.trip&&u.trip.mode==='toStation'?' (heading for the station)':'');}
+function vehText(u){
+  if(u.veh==='aboard'){const f=ferryById(u.ferry);return f?' aboard the '+f.name:' at sea';}
+  if(u.trip&&u.trip.mode==='toPort'){const b=G.buildings.get(u.trip.hb);return ' (heading for the '+(b&&b.type==='port'?'port':'dock')+')';}
+  if(u.trip&&u.trip.mode==='wait')return ' (waiting for a ship)';
+  if(u.trip&&u.trip.merch&&u.trip.mode==='toShore')return ' (heading for their boat)';
+  return u.veh?' by '+(VEH_MODEL_NAME[vehModel(u)]||u.veh):(u.trip&&u.trip.mode==='toShore'?' (heading for the coast)':u.trip&&u.trip.mode==='toStation'?' (heading for the station)':'');}
 function activityOf(u){
   if(u.dead)return `Died in year ${u.deathYear} (${u.cause})`;
   const t=u.task;if(!t)return 'Thinking';
@@ -8290,7 +8656,8 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed; wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Town walls</b>: with Warfare, the towns of a country raise a wall right round their heart — homes, temple and palace inside, fields outside — with a <b>gate</b> wherever a road passes and towers along the way: a log <b>Palisade</b> first, a <b>Stone Wall</b> with Fortification and a low <b>Bastion Wall</b> once they also know Gunpowder. Soldiers stand guard on the gatehouses and towers; from there they shoot further and take less harm, and swordsmen can't reach them. While the wall is whole no enemy can occupy any of the town: a besieging army must batter a <b>breach</b> first (swords barely scratch it, gunpowder and siege guns do far more). Broken sections turn to rubble that builders clear and rebuild; quiet years mend the rest. The walls mark the siege line — they do not stop people walking.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their docks. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains, boats, ships and planes once their culture discovers them.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Diseases</b>: <b>Plague</b> (deadly; survivors immune for life), <b>Cholera</b> (foul water; fierce but short — aqueducts and Sanitation check it), <b>Smallpox</b> (very catching; Vaccination ends it), <b>Influenza</b> (the most catching and mildest; immunity wears off) and <b>Leprosy</b> (slow, lingering, rarely cured). The sick lose health and pass it to their own kind nearby. Crowded towns now and then fall sick on their own; the chronicle announces each outbreak, each town it spreads to and its end. Hospitals, medicine and Sanitation help; <b>Bless</b> cures. Each disease has its own Powers tool.<br>• <b>Madness</b> (Powers) drives creatures under the brush mad for a year and a half: they attack anything alive they see, and those they attack fight back or flee.<br>• <b>Technology powers</b>: a culture's Technology tab can <b>pause</b> its research, <b>unlock</b> any technology at once (with what it needs) or <b>remove</b> one (with what rests on it).<br>• <b>Homeless</b>: when a town has more people than homes, its newest arrivals are homeless and unhappy until new homes go up. A person's panel shows their <b>inventory</b> — weapon, armor, purse, load, tools, clothes, jewelry, home goods, gadget, books and any manuscript — and every book has its own cover.<br>• <b>Names</b>: each culture names people its own way — given name first (Aldo Rell), <b>family name first</b> like Koreans, Chinese and Japanese (Kim Minjun), or by the father's name like Arabs (Omar ibn Yusuf Haddad); some invented tongues use only the father's name (Tovak Aldoson). Korean, Chinese and Arab wives keep their own family name. A person's panel has separate fields for the given and family name.<br>• <b>Family lines</b>: war heroes, famous authors, the newly rich, town founders and others sometimes take a new family name and found a family line of their own — their young children follow and later children inherit it. Use <b>🌳 Found new family</b> in a person's panel to do it yourself; the family tree marks founders with 🌳.<br>• <b>Resettlement</b>: when a town of a country has too few people left, its capital sends families to repopulate it (about once every five years per town).<br>• <b>Meteor size</b>: with the Meteor selected, pick Pebble, Small, Medium, Large, Huge or Cataclysm in place of the brush.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed (slowly — a herd takes years to fill the land); wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Town walls</b>: with Warfare, the towns of a country raise a wall right round their heart — homes, temple and palace inside, fields outside — with a <b>gate</b> wherever a road passes and towers along the way: a log <b>Palisade</b> first, a <b>Stone Wall</b> with Fortification and a low <b>Bastion Wall</b> once they also know Gunpowder. Soldiers stand guard on the gatehouses and towers; from there they shoot further and take less harm, and swordsmen can't reach them. While the wall is whole no enemy can occupy any of the town: a besieging army must batter a <b>breach</b> first (swords barely scratch it, gunpowder and siege guns do far more). Broken sections turn to rubble that builders clear and rebuild; quiet years mend the rest. The walls mark the siege line — they do not stop people walking.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their <b>ports</b>, and send them home to their berths in peace. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains and planes once their culture discovers them.<br>
+  • <b>Harbours</b>: coastal towns build a <b>Dock</b> (Fishing) and, once they are large and know Sailing, a <b>Port</b> on the open sea. Nobody puts to sea alone: travellers bound for another shore walk to a dock or port and wait for its ship. The ship takes everyone headed the same way, sails across, sets them down and comes home — docks run small ferry boats (sloops after Sailing), ports run big sailing ships and later steamships. The number on a ship at its berth is how many are aboard; click it to see who. <b>Merchants</b> sail their own small trading sloops (steam coasters later) from their town's dock or port; the boat waits at the far shore for the trip home.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Diseases</b>: <b>Plague</b> (deadly; survivors immune for life), <b>Cholera</b> (foul water; fierce but short — aqueducts and Sanitation check it), <b>Smallpox</b> (very catching; Vaccination ends it), <b>Influenza</b> (the most catching and mildest; immunity wears off) and <b>Leprosy</b> (slow, lingering, rarely cured). The sick lose health and pass it to their own kind nearby. Crowded towns now and then fall sick on their own; the chronicle announces each outbreak, each town it spreads to and its end. Hospitals, medicine and Sanitation help; <b>Bless</b> cures. Each disease has its own Powers tool.<br>• <b>Madness</b> (Powers) drives creatures under the brush mad for a year and a half: they attack anything alive they see, and those they attack fight back or flee.<br>• <b>Technology powers</b>: a culture's Technology tab can <b>pause</b> its research, <b>unlock</b> any technology at once (with what it needs) or <b>remove</b> one (with what rests on it).<br>• <b>Homeless</b>: when a town has more people than homes, its newest arrivals are homeless and unhappy until new homes go up. A person's panel shows their <b>inventory</b> — weapon, armor, purse, load, tools, clothes, jewelry, home goods, gadget, books and any manuscript — and every book has its own cover.<br>• <b>Names</b>: each culture names people its own way — given name first (Aldo Rell), <b>family name first</b> like Koreans, Chinese and Japanese (Kim Minjun), or by the father's name like Arabs (Omar ibn Yusuf Haddad); some invented tongues use only the father's name (Tovak Aldoson). Korean, Chinese and Arab wives keep their own family name. A person's panel has separate fields for the given and family name.<br>• <b>Family lines</b>: war heroes, famous authors, the newly rich, town founders and others sometimes take a new family name and found a family line of their own — their young children follow and later children inherit it. Use <b>🌳 Found new family</b> in a person's panel to do it yourself; the family tree marks founders with 🌳.<br>• <b>Resettlement</b>: when a town of a country has too few people left, its capital sends families to repopulate it (about once every five years per town).<br>• <b>Meteor size</b>: with the Meteor selected, pick Pebble, Small, Medium, Large, Huge or Cataclysm in place of the brush.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½x, 1x, 3x, 10x, 30x, 100x, 250x. At 1x three days pass every second (a year takes two minutes)</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -8693,6 +9060,8 @@ function migrateSave(ver){
     if(!u.traits)u.traits=fillTraits(u.trait?[u.trait]:[]);
     if(u.happy===undefined)u.happy=60;if(!u.moods)u.moods=[];
   }
+  /* worlds from before harbour ships */
+  if(!G.ferries)G.ferries=[];if(!G.ids.f)G.ids.f=1;
   /* people from before naming styles are named the way their culture names people */
   migrateNames();
   /* armouries always hold one count per weapon and armour type */
@@ -8705,10 +9074,11 @@ function migrateSave(ver){
 function applyWorld(s){
   rnd=mulberry32((Math.random()*2e9)|0);
   resetState();
-  humanCache.clear();bldCache.clear();vehCache.clear();
+  humanCache.clear();bldCache.clear();vehCache.clear();SEA_ROUTES.clear();
   allocWorld(s.W,s.H);
   const arr=worldArrays();
   for(const k in arr){const src=s.world[k];if(src&&src.length===arr[k].length)arr[k].set(src);}
+  terVer++;
   Object.assign(G,s.G);
   G.fx=[];G.selected=null;G.follow=0;
   const tb=$('toasts');if(tb)tb.innerHTML='';
@@ -10573,7 +10943,7 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   • 태어난 사람들은 떠돌다가 가까운 문화에 <b>합류</b>하거나 모여서 <b>새 문화를 세웁니다</b>.<br>
   • 부족은 식량, 나무, 돌, 광석을 모으고 집과 농장을 지으며 자신만의 <b>기술 나무</b>를 연구합니다.<br>
   • 지도력을 익힌 부족은 <b>나라</b>를 세웁니다. 나라는 교역하고, 동맹하고, <b>전쟁</b>하고, <b>휴전</b>합니다.<br>
-  • 모든 생명에게는 이름, 나이, 배고픔이 있습니다. 동물은 번식하고 늑대와 곰은 사냥합니다.<br>
+  • 모든 생명에게는 이름, 나이, 배고픔이 있습니다. 동물은 번식하고(천천히 — 무리가 땅을 채우는 데 몇 년이 걸립니다) 늑대와 곰은 사냥합니다.<br>
   • 사람을 살펴보면 <b>가계도</b>와 <b>재산</b>을, 나라를 살펴보면 <b>이름 바꾸기</b>, <b>전쟁 정책</b>, <b>세금</b>, <b>화폐와 환율, 교역</b>을 볼 수 있습니다.<br>
   • <b>국가</b> 도구: 선전포고, 평화, 동맹, 조공국, 해방, 병합, 도시 할양, 독립, 반란, 건국, 수도 이전 — 도구를 고른 뒤 지도에서 나라나 도시를 클릭하세요.<br>
   • <b>국경</b>: 새 도시는 작은 땅을 가지며, 사람들이 걸어 다니는 곳으로 조금씩 넓어지다가 다른 도시의 국경에서 멈춥니다. <b>국경 그리기</b>와 <b>국경 지우기</b>(지도 도구)로 직접 바꿀 수 있습니다.<br>
@@ -10581,6 +10951,7 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   • <b>왕족</b>: 군주의 가족은 금테 가계도로 표시되고, 군주는 왕관을 쓰며 왕자와 공주는 칭호를 얻습니다.<br>
   • <b>군대</b>: 도시의 병사들은 <b>사단</b>을 이루어 함께 야영하고, 행군하고, 포위하고, 싸웁니다. <b>전쟁술</b>을 익히면 <b>장군</b>이 대형(종대, 횡대, 쐐기진, 포위진), 태세, 공격 기동을 정합니다. 포위된 도시는 <b>점령률</b>을 보여 주며 100%가 되면 함락됩니다.<br>
   • <b>성벽</b>: 전쟁술을 익힌 나라의 도시는 중심부 둘레에 성벽을 두릅니다 — 집, 신전, 궁전은 안쪽에, 밭은 바깥에 둡니다. 길이 지나는 곳마다 <b>성문</b>을, 군데군데 망루를 세웁니다. 처음엔 통나무 <b>목책</b>, 축성술을 익히면 <b>석벽</b>, 화약까지 익히면 낮은 <b>능보 성벽</b>입니다. 병사들이 성문과 망루에서 지키며, 그곳에서는 더 멀리 쏘고 피해를 덜 받고, 검병은 그들에게 닿지 못합니다. 성벽이 온전한 동안에는 적이 도시의 어느 곳도 점령할 수 없어, 포위군은 먼저 <b>돌파구</b>를 내야 합니다(칼로는 거의 흠집도 못 내고, 화약과 공성포가 훨씬 세게 부숩니다). 무너진 구간은 잔해가 되어 건축가가 치우고 다시 쌓으며, 평화로운 해에는 나머지도 고쳐집니다. 성벽은 포위선을 나타낼 뿐, 사람의 통행을 막지는 않습니다.<br>
+  • <b>항구</b>: 해안 도시는 <b>부두</b>(어업)를 짓고, 커져서 항해술을 알게 되면 탁 트인 바다에 <b>항구</b>를 짓습니다. 아무도 혼자 바다에 나가지 않습니다. 다른 해안으로 가는 사람은 부두나 항구로 걸어가 배를 기다립니다. 배는 같은 방향으로 가는 사람들을 모두 태우고 건너가 내려 준 뒤 돌아옵니다. 부두는 작은 나룻배(항해술 이후 범선)를, 항구는 큰 범선과 나중에는 증기선을 운항합니다. 정박한 배 위의 숫자는 탄 사람 수이며, 배를 클릭하면 누가 탔는지 볼 수 있습니다. <b>상인</b>은 자기 도시의 부두나 항구에서 작은 무역 범선(나중에는 증기 연안선)을 타고 떠나며, 배는 돌아오는 길을 위해 건너편 해안에서 기다립니다. 전쟁 중인 나라는 <b>항구</b>에서 군함을 띄우고, 평화로울 때 군함은 항구로 돌아옵니다.<br>
   • <b>피해와 잔해</b>: 전쟁, 불, 번개, 운석, 포격에 맞은 건물은 금이 가고 부서집니다. 무너진 건물은 <b>잔해</b>를 남기며, 건축가들이 잔해를 치워야 그 자리에 다시 지을 수 있습니다. 손상된 건물은 평화로울 때 수리됩니다.<br>
   • <b>질병</b>: <b>역병</b>(치명적; 살아남으면 평생 면역), <b>콜레라</b>(더러운 물로 퍼짐; 격렬하지만 짧음 — 수도교와 위생이 막아 줌), <b>천연두</b>(매우 잘 옮음; 예방 접종이 끝냄), <b>독감</b>(가장 잘 옮고 가장 가벼움; 면역이 사라짐), <b>나병</b>(느리게 퍼지고 오래가며 좀처럼 낫지 않음). 아픈 이는 체력을 잃고 가까운 같은 종에게 병을 옮깁니다. 붐비는 도시는 때때로 저절로 병이 돌며, 연대기가 발병, 다른 도시로의 전파, 종식을 알립니다. 병원, 약, 위생이 도움이 되고 <b>축복</b>은 병을 고칩니다. 질병마다 권능 도구가 있습니다.<br>
   • <b>광기</b>(권능)는 붓 아래의 생명을 1년 반 동안 미치게 합니다. 미친 생명은 눈에 보이는 모든 것을 공격하고, 공격받은 이들은 맞서 싸우거나 달아납니다.<br>
@@ -10603,6 +10974,39 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   <div class="sec">조작</div>
   <div class="kv"><span>지도 이동</span><span>오른쪽/가운데 드래그, 살펴보기로 드래그, 또는 <kbd>WASD</kbd></span><span>확대/축소</span><span>마우스 휠, 핀치, 또는 <kbd>+</kbd> <kbd>-</kbd></span><span>일시정지</span><span><kbd>Space</kbd> 또는 일시정지 버튼 — 멈춘 동안에도 모든 도구를 쓸 수 있습니다</span><span>속도</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½배, 1배, 3배, 10배, 30배, 100배, 250배. 1배속에서는 1초에 3일이 흐릅니다</span><span>패널 닫기</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">생명이 있으라</button></div>`;
+
+KO_RX.unshift(
+  [/^Taking (\d+) ([a-z]+) to (.+)$/,m=>`${m[3]}에 ${TT(cap1(m[2]))} ${m[1]} 가져가는 중`],
+  [/^Bringing (\d+) ([a-z]+) home$/,m=>`${TT(cap1(m[2]))} ${m[1]} 가지고 집으로 가는 중`],
+);
+
+/* ---------------- harbours, ports and passenger ships ---------------- */
+Object.assign(KO,{
+  'Port':'항구','Home harbour':'모항','Passengers':'승객','Waiting ashore':'부두에서 대기','Voyages':'항해','People carried':'수송한 사람',
+  'In service since':'취항','Boarding passengers':'승객 탑승 중','Waiting at the berth':'정박지에서 대기 중','Carrying passengers':'승객 수송 중',
+  'Returning to its harbour':'모항으로 돌아가는 중','ON BOARD':'승선자','Out of service':'운항 종료','This ship is no longer in service.':'이 배는 더 이상 운항하지 않습니다.',
+  'Ferry boat':'나룻배','Sloop':'범선','Trading sloop':'무역 범선','Steam coaster':'증기 연안선','Sailboat':'돛단배','Sailing ship':'범선','Steamship':'증기선','Ocean liner':'원양 여객선',
+});
+const KO_VEH={'motor carriage':'자동마차','sedan':'승용차','pickup truck':'픽업트럭','van':'승합차','electric car':'전기차','hover car':'호버카','handcart':'손수레','horse cart':'마차',
+  'steam train':'증기 기관차','diesel train':'디젤 기차','electric train':'전기 기차','bullet train':'고속 열차','maglev train':'자기부상 열차','biplane':'복엽기','propeller airliner':'프로펠러 여객기',
+  'jet airliner':'제트 여객기','spaceplane':'우주 비행기','sailboat':'돛단배','trading sloop':'무역 범선','steam coaster':'증기 연안선','sailing ship':'범선','steamship':'증기선',
+  'ocean liner':'원양 여객선','container ship':'컨테이너선','car':'자동차','cart':'수레','train':'기차','plane':'비행기','boat':'배','ship':'배','sloop':'범선'};
+const KO_TRIPNOTE={'heading for the coast':'해안으로 가는 중','heading for the station':'역으로 가는 중','heading for the port':'항구로 가는 중','heading for the dock':'부두로 가는 중',
+  'waiting for a ship':'배를 기다리는 중','heading for their boat':'자기 배로 가는 중'};
+const KO_FERRY={'Swallow':'제비','Morning Star':'샛별','Gull':'갈매기','Good Hope':'희망','Wave':'물결','Pearl':'진주','Heron':'왜가리','Fortune':'행운','Mermaid':'인어','Seafarer':'뱃사람',
+  'Dolphin':'돌고래','Evening Tide':'저녁 물결','Albatross':'신천옹','Kestrel':'황조롱이','Silver Fin':'은지느러미','North Wind':'북풍'};
+function koShipName(n){
+  let m=/^(.+) ferry$/.exec(n);if(m)return m[1]+' 연락선';
+  m=/^(.+) of (.+)$/.exec(n);if(m&&KO_FERRY[m[1]])return `${m[2]}의 ${KO_FERRY[m[1]]}호`;
+  return n;
+}
+KO_RX.unshift(
+  /* "Travelling to join X by sailboat", "… aboard the Gull of Y", "… (waiting for a ship)" */
+  [/^(.+?) by ([a-z ]+)$/,m=>KO_VEH[m[2]]?`${tr(m[1])} (${euro(KO_VEH[m[2]])})`:null],
+  [/^(.+?) aboard the (.+)$/,m=>`${tr(m[1])} (${koShipName(m[2])} 승선 중)`],
+  [/^(.+?) \(([a-z ]+)\)$/,m=>KO_TRIPNOTE[m[2]]?`${tr(m[1])} (${KO_TRIPNOTE[m[2]]})`:null],
+  [/^(.+ ferry|(?:Swallow|Morning Star|Gull|Good Hope|Wave|Pearl|Heron|Fortune|Mermaid|Seafarer|Dolphin|Evening Tide|Albatross|Kestrel|Silver Fin|North Wind) of .+)$/,m=>{const k=koShipName(m[1]);return k!==m[1]?k:null;}],
+);
 
 /* =====================================================================
    MAIN: world setup & loop
@@ -10640,8 +11044,8 @@ function spawnBands(){
 function newWorld(o){
   rnd=mulberry32(o.seed||((Math.random()*2e9)|0));
   resetState();GENERIC_LANG=makeLang();
-  humanCache.clear();bldCache.clear();vehCache.clear();
-  allocWorld(o.w,o.h);genTerrain(o.type);renderAllTiles();flushTerrain();
+  humanCache.clear();bldCache.clear();vehCache.clear();SEA_ROUTES.clear();
+  allocWorld(o.w,o.h);genTerrain(o.type);terVer++;renderAllTiles();flushTerrain();
   computeTerritory();renderOverlay();
   if(o.animals)spawnWildlife();
   if(o.humans)spawnBands();
@@ -10656,6 +11060,7 @@ function simTick(){
   for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)updateUnit(u);}
   let j=0;for(let k=0;k<us.length;k++){const u=us[k];if(!u.dead)us[j++]=u;}us.length=j;
   navyTick();
+  ferryTick();
   armyTick();
   if(G.tick%30===0)weatherTick();
   worldTick();
