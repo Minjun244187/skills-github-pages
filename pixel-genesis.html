@@ -2707,7 +2707,7 @@ function reserve(i,ticks){resv[i]=G.tick+(ticks||500);}
    Objects that share a layout let the engine read u.x or u.dead directly; units that grew fields in
    different orders came in dozens of layouts and made every hot loop take the slow lookup path.
    A field set to undefined reads exactly like a missing one, and saves skip undefined fields. */
-function blankUnit(){return {id:undefined,sp:undefined,x:undefined,y:undefined,sex:undefined,age:undefined,maxAge:undefined,food:undefined,hp:undefined,maxHp:undefined,mother:undefined,father:undefined,born:undefined,dead:undefined,path:undefined,pi:undefined,pgoal:undefined,ptries:undefined,pbest:undefined,task:undefined,mateCd:undefined,preg:undefined,pregBy:undefined,dir:undefined,moving:undefined,cd:undefined,kids:undefined,think:undefined,veh:undefined,boatAt:undefined,name:undefined,lastHit:undefined,cause:undefined,deathYear:undefined,bornT:undefined,culture:undefined,village:undefined,eth:undefined,ns:undefined,first:undefined,last:undefined,pat:undefined,skin:undefined,hair:undefined,job:undefined,carry:undefined,weapon:undefined,armor:undefined,spouse:undefined,spouses:undefined,friends:undefined,traits:undefined,rel:undefined,happy:undefined,moods:undefined,lonely:undefined,kills:undefined,childCd:undefined,spawnT:undefined,migr:undefined,joined:undefined,soldier:undefined,warTarget:undefined,badV:undefined,homeFail:undefined,birthPlace:undefined,bSpd:undefined,bDmg:undefined,bDef:undefined,bHeal:undefined,money:undefined,cur:undefined,estate:undefined,ox:undefined,oy:undefined,working:undefined,hidden:undefined,eatT:undefined,joyT:undefined,nameHist:undefined,happyBase:undefined,homeless:undefined,homelessT:undefined,trip:undefined,matingUntil:undefined,atkT:undefined,sadT:undefined,deathT:undefined,deathAge:undefined,compact:undefined,fam:undefined,avoid:undefined,avoidT:undefined,sick:undefined,dis:undefined,sickT:undefined,imm:undefined,reign:undefined,army:undefined,general:undefined,hitT:undefined,fort:undefined,fortSpot:undefined,mad:undefined,madTarget:undefined,madKills:undefined,ms:undefined,fame:undefined,own:undefined,wrote:undefined,autobio:undefined,alt:undefined,_box:undefined,immune:undefined,trait:undefined,mship:undefined,ferry:undefined,pwall:undefined,held:undefined,caf:undefined};}
+function blankUnit(){return {id:undefined,sp:undefined,x:undefined,y:undefined,sex:undefined,age:undefined,maxAge:undefined,food:undefined,hp:undefined,maxHp:undefined,mother:undefined,father:undefined,born:undefined,dead:undefined,path:undefined,pi:undefined,pgoal:undefined,ptries:undefined,pbest:undefined,task:undefined,mateCd:undefined,preg:undefined,pregBy:undefined,dir:undefined,moving:undefined,cd:undefined,kids:undefined,think:undefined,veh:undefined,boatAt:undefined,name:undefined,lastHit:undefined,cause:undefined,deathYear:undefined,bornT:undefined,culture:undefined,village:undefined,eth:undefined,ns:undefined,first:undefined,last:undefined,pat:undefined,skin:undefined,hair:undefined,job:undefined,carry:undefined,weapon:undefined,armor:undefined,spouse:undefined,spouses:undefined,friends:undefined,traits:undefined,rel:undefined,happy:undefined,moods:undefined,lonely:undefined,kills:undefined,childCd:undefined,spawnT:undefined,migr:undefined,joined:undefined,soldier:undefined,warTarget:undefined,badV:undefined,homeFail:undefined,birthPlace:undefined,bSpd:undefined,bDmg:undefined,bDef:undefined,bHeal:undefined,money:undefined,cur:undefined,estate:undefined,ox:undefined,oy:undefined,working:undefined,hidden:undefined,eatT:undefined,joyT:undefined,nameHist:undefined,happyBase:undefined,homeless:undefined,homelessT:undefined,trip:undefined,matingUntil:undefined,atkT:undefined,sadT:undefined,deathT:undefined,deathAge:undefined,compact:undefined,fam:undefined,avoid:undefined,avoidT:undefined,sick:undefined,dis:undefined,sickT:undefined,imm:undefined,reign:undefined,army:undefined,general:undefined,hitT:undefined,fort:undefined,fortSpot:undefined,mad:undefined,madTarget:undefined,madKills:undefined,ms:undefined,fame:undefined,own:undefined,wrote:undefined,autobio:undefined,alt:undefined,_box:undefined,immune:undefined,trait:undefined,mship:undefined,ferry:undefined,pwall:undefined,held:undefined,caf:undefined,armsCd:undefined};}
 /* a saved unit is rebuilt on the same template when a world is loaded */
 function isSavedUnit(v){return v.pbest!==undefined&&v.maxAge!==undefined&&v.sp!==undefined;}
 function newUnit(sp,x,y,o){
@@ -3261,7 +3261,7 @@ function humanThink(u){
     const foe=nearest(u.x,u.y,u.soldier?12:6,o=>o.sp==='human'&&o.age>=14&&isEnemyOf(k,o));
     if(foe&&!(u.soldier&&(u.army||u.fort))&&canEngage(u,foe)){u.task={type:'fight',target:foe.id,t:0};return;}
   }
-  if(u.age>=16&&u.age<65&&hasUpgrade(u,v)&&chance(.5)){u.task={type:'equip'};return;}
+  if(u.age>=16&&u.age<65&&hasUpgrade(u,v)&&(u.soldier||chance(.5))){u.task={type:'equip'};return;}
   const onDuty=u.soldier&&k&&k.wars.size;
   if(!onDuty&&u.age>=16&&v.hasMarket&&chance(.3)&&startShop(u,v))return;
   if(!onDuty&&u.lonely>240&&chance(.6)&&startChat(u))return;
@@ -3401,20 +3401,24 @@ function deposit(v,carry,u){
   if(carry.hide)v.stock.hide=Math.min(v.stockCap,v.stock.hide+carry.hide);
 }
 function hasUpgrade(u,v){
-  for(let t=WEAPONS.length-1;t>u.weapon;t--)if(v.arm.w[t]>0)return true;
-  for(let t=ARMORS.length-1;t>u.armor;t--)if(v.arm.a[t]>0)return true;
+  for(let t=WEAPONS.length-1;t>u.weapon;t--)if(v.arm.w[t]>0&&(u.soldier||v.arm.w[t]>soldiersLacking(v,'w',t)))return true;
+  for(let t=ARMORS.length-1;t>u.armor;t--)if(v.arm.a[t]>0&&(u.soldier||v.arm.a[t]>soldiersLacking(v,'a',t)))return true;
   return false;
 }
 function takeUpgrades(u,v){
   if(u.age<16||u.age>=65)return;
   /* soldiers are equipped by the state; everyone else buys gear they can afford */
   const buy=price=>{if(u.soldier)return true;syncMoney(u);const local=price/rateOf(u.cur);if(u.money<local)return false;u.money-=local;const k=G.countries.get(countryOf(u));if(k&&k.alive)treasuryAdd(k,price);return true;};
-  for(let t=WEAPONS.length-1;t>u.weapon;t--)if(v.arm.w[t]>0){if(buy(W_PRICE[t]||0)){v.arm.w[t]--;u.weapon=t;}break;}
-  for(let t=ARMORS.length-1;t>u.armor;t--)if(v.arm.a[t]>0){if(buy(A_PRICE[t]||0)){v.arm.a[t]--;u.armor=t;}break;}
+  /* what the soldiers still need is kept for them */
+  const free=(kind,t)=>u.soldier||(kind==='w'?v.arm.w[t]:v.arm.a[t])>soldiersLacking(v,kind,t);
+  for(let t=WEAPONS.length-1;t>u.weapon;t--)if(v.arm.w[t]>0&&free('w',t)){if(buy(W_PRICE[t]||0)){v.arm.w[t]--;u.weapon=t;armsChanged();}break;}
+  for(let t=ARMORS.length-1;t>u.armor;t--)if(v.arm.a[t]>0&&free('a',t)){if(buy(A_PRICE[t]||0)){v.arm.a[t]--;u.armor=t;armsChanged();}break;}
 }
 
 /* ---------------- soldiers ---------------- */
 function soldierThink(u,v,k){
+  /* arms first — unless his division is already in the field */
+  {const a0=armyOf(u);if(!(a0&&a0.v===v.id&&a0.state!=='home')&&armSoldier(u,v))return true;}
   if(u.fort){const b=G.buildings.get(u.fort);if(fortStands(b)&&b.v===v.id){u.task={type:'garrison',b:b.id,t:0,life:k&&k.wars.size?600:300};return true;}u.fort=0;}
   const a=armyOf(u);
   if(a&&a.v===v.id){u.task={type:'army',t:0};return true;}
@@ -3746,6 +3750,7 @@ function runHumanTask(u){
       return;
     }
     case 'army':armyMember(u,t);return;
+    case 'buyarms':buyArmsTask(u,t);return;
     case 'march':case 'siege':{
       const v=villageOf(u),k=v&&v.country?G.countries.get(v.country):null,tv=G.villages.get(t.vid);
       if(!v||!k||!k.alive||!tv||!tv.alive||!k.wars.has(tv.country)){endTask(u);return;}
@@ -4839,8 +4844,18 @@ function bestArmor(v,c){const sm=v.bids.some(id=>{const b=G.buildings.get(id);re
 function computeCraftNeed(v,c){
   v.craftNeed=null;
   const bw=bestWeapon(v,c),ba=bestArmor(v,c);
+  /* the soldiers are served first */
+  if(bw>0&&soldiersLacking(v,'w',bw)>v.arm.w[bw]&&afford(v.stock,W_COST[bw])){v.craftNeed={kind:'w',tier:bw,sold:true};return;}
+  if(ba>0&&soldiersLacking(v,'a',ba)>v.arm.a[ba]&&afford(v.stock,A_COST[ba])){v.craftNeed={kind:'a',tier:ba,sold:true};return;}
   if(bw>0){const lack=v.members.filter(m=>m.age>=16&&m.age<65&&m.weapon<bw).length-v.arm.w[bw];if(lack>0&&afford(v.stock,W_COST[bw])){v.craftNeed={kind:'w',tier:bw};return;}}
   if(ba>0){const lack=v.members.filter(m=>m.age>=16&&m.age<65&&m.armor<ba).length-v.arm.a[ba];if(lack>0&&afford(v.stock,A_COST[ba])){v.craftNeed={kind:'a',tier:ba};return;}}
+  /* a town with a smithy and plenty to spare forges a few more, for friends abroad to buy */
+  if(v.level>=1&&bw>=3){
+    const k=v.country?G.countries.get(v.country):null;if(k&&k.wars.size)return;
+    const twice=cost=>{for(const r in cost)if((v.stock[r]||0)<cost[r]*2+4)return false;return true;};
+    if(v.arm.w[bw]<2&&twice(W_COST[bw])){v.craftNeed={kind:'w',tier:bw,sale:true};return;}
+    if(ba>=2&&v.arm.a[ba]<2&&twice(A_COST[ba])){v.craftNeed={kind:'a',tier:ba,sale:true};return;}
+  }
 }
 function craftItem(v){
   const c=G.cultures.get(v.culture);computeCraftNeed(v,c);
@@ -4869,7 +4884,8 @@ function assignJobs(v,c){
   const merch=Math.min(rest,(k&&k.cur||has(c,'trade'))&&v.level>=1&&n>=8?Math.min(6,Math.max(1,Math.round(n*.05))):0);rest-=merch;
   let pending=ruinWork(v);for(const id of v.bids){const b=G.buildings.get(id);if(b&&!b.done)pending++;}
   const build=pending?Math.min(rest,Math.max(1,Math.round(rest*.2)),pending*3):0;rest-=build;
-  const craft=v.craftNeed&&rest>=4?(v.level>=2?2:1):0;rest-=craft;
+  /* soldiers waiting on arms put more hands at the anvil */
+  const craft=v.craftNeed&&v.craftNeed.sold&&rest>=2?Math.min(rest-1,atWar?3:2):v.craftNeed&&rest>=4?(v.level>=2?2:1):0;rest-=craft;
   /* writers in literate towns (fewer in war), clergy where a temple serves the town's faith */
   const writer=has(c,'writing')&&n>=6?Math.min(rest-1,Math.min(4,Math.max(1,Math.round(n*.04))+(v.hasLibrary?1:0)+(v.hasUniversity?1:0))>>(atWar?1:0)):0;rest-=Math.max(0,writer);
   const clergy=v.hasTemple&&n>=6&&townFaith(v).id?Math.min(rest-1,n>=30?2:1):0;rest-=Math.max(0,clergy);
@@ -4899,6 +4915,7 @@ function assignJobs(v,c){
   }
   const B=bonusOf(v.culture);
   for(const w of workers){w.soldier=w.job==='soldier';w.maxHp=30+(w.soldier?(B.hp||0)+(v.hasBarracks?6:0):0);if(w.hp>w.maxHp)w.hp=w.maxHp;}
+  armsChanged();
   v.jobs=cnt;
 }
 function colonize(v,c){
@@ -6732,6 +6749,9 @@ function armyStep(a){
   a.foeN=foeN;a.foePow=fp;a.foeRf=foeN?frf/foeN:0;
   const prev=a.state,prevFort=a.fort;a.fort=0;
   const tv=war?armyTarget(a,k,v):null;
+  /* a division in camp waits for its soldiers to arm before it marches */
+  const arming=!foeN&&tv&&prev==='home'&&armyArming(a,v);
+  a.arming=!!arming;
   if(foeN>0){
     a.state='battle';
     const ex=fx/foeN,ey=fy/foeN,d=dist(a.ax,a.ay,ex,ey);
@@ -6744,7 +6764,8 @@ function armyStep(a){
     /* the anchor closes in unless the order is to stand */
     else if(a.move!=='hold'&&a.move!=='volley'&&d>3)moveAnchor(a,ex,ey,.06);
     a.sea=false;a.path=null;
-  }else if(tv){
+  }else if(tv&&!arming){
+    a.armT=0;
     const dc=dist(a.ax,a.ay,tv.x+.5,tv.y+.5),near=Math.max(3,tv.radius*.45);
     if(a.sea){
       /* overseas: the soldiers travel on their own; the division gathers where they land */
@@ -6815,6 +6836,8 @@ function armyMember(u,t){
   if(!a||!u.soldier||u.village!==a.v){endTask(u);return;}
   if(++t.t>(a.state==='home'?220:700)){endTask(u);return;}
   if(a.sea&&a.state==='march'){u.task={type:'march',vid:a.tv,t:0};return;}
+  /* in camp, a soldier arms himself before anything else */
+  if(a.state==='home'&&(G.tick+u.id)%30===0&&armSoldier(u,villageOf(u)))return;
   const S=ARMY_SLOTS.get(a.id),s=S&&S.get(u.id),gx=s?s[0]:a.ax,gy=s?s[1]:a.ay;
   /* fighting: each attack move sets how far a soldier leaves the ranks */
   if((a.state!=='march'||a.foeN||(G.tick+u.id)%15===0)&&(G.tick+u.id)%3===0){
@@ -6910,6 +6933,7 @@ function armyStatus(a){
     case 'siege':{const fb=a.fort&&G.buildings.get(a.fort);if(tv&&fortStands(fb))return `Besieging the ${fortName(fb)} of ${tv.name} (${Math.max(0,Math.round(fb.hp/fb.maxHp*100))}%)`;return tv?`Besieging ${tv.name}${tv.occ?` — ${Math.round(tv.occ)}% occupied`:''}`:'Besieging';}
     case 'battle':{const near=nearestVillage(a.ax,a.ay,40);return `In battle${near?' near '+near.name:''} against ${a.foeN} enemies`;}
   }
+  if(a.arming)return `Arming for war at ${v?v.name:'home'}`;
   return `In camp at ${v?v.name:'home'}`;
 }
 
@@ -7449,6 +7473,132 @@ function replanRoads(){
   for(const v of G.villages.values())v.roadTo=[];
   for(const b of G.buildings.values())if(b.done)linkBuilding(b);
   roadsYear();roadsYear();
+}
+
+/* ---------------- arming the soldiers ----------------
+   A soldier's first duty is to be armed. He takes the best the town's armoury holds (the state pays),
+   and the smiths work for the soldiers before anyone else. When home has nothing better to give and
+   nothing better on the anvil, he travels to a friendly town (another nation's, or one of his own
+   country's) and buys arms there with the state's money. A division in camp does not march to war
+   while its soldiers are still arming, unless most of a year has passed. */
+const ARM_WAIT=Math.round(TPY*.75),ARM_RANGE=70,ARM_MARKUP=1.5,ARM_BUYERS=3;
+/* counted once a tick per town and tier (the count is asked for often, the answer rarely changes) */
+let SL_T=-1;const SL=new Map();
+function lackingCount(v,kind,t,all){
+  if(SL_T!==G.tick){SL_T=G.tick;SL.clear();}
+  const key=(v.id*64+(kind==='w'?t:32+t))*2+(all?1:0);
+  let n=SL.get(key);if(n!==undefined)return n;
+  n=0;
+  for(const m of v.members)if((all||m.soldier)&&!m.dead&&m.age>=16&&m.age<65&&(kind==='w'?m.weapon<t:m.armor<t))n++;
+  SL.set(key,n);return n;
+}
+function soldiersLacking(v,kind,t){return lackingCount(v,kind,t,false);}
+function armsChanged(){SL_T=-1;}
+/* is the town's smithy already making something better for this soldier? */
+function craftComing(u,v){
+  const n=v.craftNeed;if(!n)return false;
+  return n.kind==='w'?n.tier>u.weapon:n.tier>u.armor;
+}
+/* arms a town can spare: what is left once its own people are served */
+function armsSpare(o,kind,t){
+  const have=kind==='w'?o.arm.w[t]:o.arm.a[t];
+  return have-lackingCount(o,kind,t,true);
+}
+function armsPurse(u,v){
+  const k=v.country?G.countries.get(v.country):null;
+  if(k&&k.alive)return treasuryGold(k);
+  syncMoney(u);return u.money*rateOf(u.cur);
+}
+/* the best piece this town can sell him, or null */
+function armsOffer(u,o,purse){
+  for(let t=WEAPONS.length-1;t>u.weapon;t--)if(armsSpare(o,'w',t)>0&&W_PRICE[t]*ARM_MARKUP<=purse)return {kind:'w',t};
+  for(let t=ARMORS.length-1;t>u.armor;t--)if(armsSpare(o,'a',t)>0&&A_PRICE[t]*ARM_MARKUP<=purse)return {kind:'a',t};
+  return null;
+}
+function armsSeller(u,v){
+  const purse=armsPurse(u,v);if(purse<=0)return null;
+  let best=null,bd=ARM_RANGE*ARM_RANGE;
+  for(const o of G.villages.values()){
+    if(!o.alive||o===v||!o.arm)continue;
+    const d=(o.x-v.x)*(o.x-v.x)+(o.y-v.y)*(o.y-v.y);if(d>=bd)continue;
+    if(!tradeOK(v,o)||v.unreach&&(v.unreach[o.id]||0)>G.tick||v.badTrade&&(v.badTrade[o.id]||0)>G.tick)continue;
+    if(!armsOffer(u,o,purse))continue;
+    bd=d;best=o;
+  }
+  return best;
+}
+function armsBuyers(v){let n=0;for(const m of v.members)if(m.task&&m.task.type==='buyarms')n++;return n;}
+/* sets the soldier about arming himself; false if there is nothing to be had */
+function armSoldier(u,v){
+  if(!v||!u.soldier||u.age<16||u.age>=65)return false;
+  if(hasUpgrade(u,v)){u.task={type:'equip'};return true;}
+  if(craftComing(u,v)||(u.armsCd||0)>G.tick)return false;
+  if(armsBuyers(v)>=ARM_BUYERS)return false;
+  const o=armsSeller(u,v);
+  u.armsCd=G.tick+TPY/2;
+  if(!o)return false;
+  u.task={type:'buyarms',vid:o.id,stage:'out',t:0};return true;
+}
+/* can this soldier still be better armed, at home or abroad? */
+function stillArming(u,v,bw,ba){
+  if(!u||u.dead||!u.soldier)return false;
+  if(u.task&&(u.task.type==='buyarms'||u.task.type==='equip'))return true;
+  if(hasUpgrade(u,v)||craftComing(u,v))return true;
+  /* the town has the smithy, the skill and the stuff to make him something better */
+  if(bw>u.weapon&&afford(v.stock,W_COST[bw]))return true;
+  if(ba>u.armor&&afford(v.stock,A_COST[ba]))return true;
+  return false;
+}
+/* a division in camp, about to march: are its soldiers still arming? */
+function armyArming(a,v){
+  if(!a.armT){
+    a.armT=G.tick+ARM_WAIT;
+    /* the call to arms: everyone in camp sees to his gear at once */
+    for(const id of a.mem){const u=G.people.get(id);if(u&&!u.dead&&u.task&&u.task.type==='army')armSoldier(u,v);}
+    armsChanged();
+  }
+  if(G.tick>a.armT)return false;
+  const c=G.cultures.get(v.culture),bw=bestWeapon(v,c),ba=bestArmor(v,c);
+  for(const id of a.mem)if(stillArming(G.people.get(id),v,bw,ba))return true;
+  return false;
+}
+function buyArms(u,home,dst){
+  const k=home.country?G.countries.get(home.country):null,sk=dst.country?G.countries.get(dst.country):null;
+  let bought=0;
+  for(let n=0;n<2;n++){
+    const purse=armsPurse(u,home),off=armsOffer(u,dst,purse);if(!off)break;
+    const price=(off.kind==='w'?W_PRICE[off.t]:A_PRICE[off.t])*ARM_MARKUP;
+    if(k&&k.alive)k.treasury-=price/(k.cur?k.cur.rate:1);
+    else{syncMoney(u);u.money-=price/rateOf(u.cur);}
+    if(sk&&sk.alive)treasuryAdd(sk,price);
+    if(off.kind==='w'){dst.arm.w[off.t]--;u.weapon=off.t;}else{dst.arm.a[off.t]--;u.armor=off.t;}
+    bought++;armsChanged();
+  }
+  if(bought){
+    dst.armsSold=(dst.armsSold||0)+bought;
+    if(dst.country!==home.country&&(home.armsLogY===undefined||G.year-home.armsLogY>=3)){
+      home.armsLogY=G.year;
+      const who=k?'The '+k.name:home.name;
+      log(`${who} bought arms in ${dst.name}${sk?' ('+sk.name+')':''}`,'trade',dst.x,dst.y);
+    }
+  }
+  return bought;
+}
+function buyArmsTask(u,t){
+  const home=villageOf(u),dst=G.villages.get(t.vid);
+  /* time at sea does not count against the trip */
+  if(!onWaterOrAir(u)&&++t.t>TPY*2){endTask(u);return;}
+  if(t.stage==='out'){
+    if(!home||!dst||!dst.alive||!tradeOK(home,dst)){t.stage='back';return;}
+    const r=travelTo(u,dst.c,1);
+    if(r==='fail'){home.badTrade=home.badTrade||{};home.badTrade[dst.id]=G.tick+TPY*3;t.fail=true;t.stage='back';return;}
+    if(r==='arrived'){t.got=buyArms(u,home,dst);t.stage='back';}
+    return;
+  }
+  if(!home){endTask(u);return;}
+  const r=travelTo(u,home.c,1);
+  if(r==='fail'){if(++u.homeFail>4)leaveVillage(u);endTask(u);return;}
+  if(r==='arrived'){u.homeFail=0;takeUpgrades(u,home);endTask(u);}
 }
 
 /* =====================================================================
@@ -8444,6 +8594,7 @@ function activityOf(u){
     case 'deliver':return u.carry?`Hauling ${u.carry.t} home`:'Heading home';
     case 'army':{const a=armyOf(u);return a?`${a.state==='home'?'Drilling with':'Serving in'} the ${a.name} — ${armyStatus(a)}`:'Serving in the army';}
     case 'gohome':return 'Going home to eat';case 'equip':return 'Collecting equipment';
+    case 'buyarms':return (t.stage==='out'?'Going to buy arms in '+vn(t.vid):t.got?'Bringing new arms home':'Returning home')+vehText(u);
     case 'write':return (t.arrived?'Writing ':'Going to write ')+(u.ms?`"${u.ms.title}" (${Math.round(u.ms.prog*100)}%)`:'');
     case 'preach':return (t.arrived?'Preaching at the temple':'Going to the temple to preach')+(u.ms?` · writing "${u.ms.title}" (${Math.round(u.ms.prog*100)}%)`:'');
     case 'pray':return t.bid?(t.arrived?'Praying at the temple':'Going to the temple to pray'):'Praying';
@@ -8946,6 +9097,7 @@ function helpModal(){
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
   <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed (slowly — a herd takes years to fill the land); wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour. Countries raise a new flag when their government changes, and sometimes when a new royal house takes the throne (a flag the gods designed stays); the Overview tab keeps every <b>past flag</b> with the years it flew and why it came down.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Town walls</b>: with Warfare, the towns of a country raise a wall right round their heart — homes, temple and palace inside, fields outside — with a <b>gate</b> wherever a road passes and towers along the way: a log <b>Palisade</b> first, a <b>Stone Wall</b> with Fortification and a low <b>Bastion Wall</b> once they also know Gunpowder. Soldiers stand guard on the gatehouses and towers; from there they shoot further and take less harm, and swordsmen can't reach them. While the wall is whole no enemy can occupy any of the town: a besieging army must batter a <b>breach</b> first (swords barely scratch it, gunpowder and siege guns do far more). Broken sections turn to rubble that builders clear and rebuild; quiet years mend the rest. Nobody walks through a standing wall: people, animals and armies go round to a <b>gate</b>, and the gates are shut to the town's enemies, who must break a section down to get in. Builders finish the circuit whatever stands in the way — any of the town's own buildings on the line is pulled down for it.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their <b>ports</b>, and send them home to their berths in peace. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains and planes once their culture discovers them.<br>
+  • <b>Arming</b>: a soldier's first duty is his gear. He takes the best weapon and armour in his town's armoury (the state pays), and the smiths work for the soldiers before anyone else. If home has nothing better, he travels to a friendly town — another nation's or his own country's — and buys arms there with the state's money. A division called to war waits in camp, <i>arming for war</i>, until its soldiers are armed or most of a year has passed.<br>
   • <b>Roads</b> are laid on purpose, not worn in by feet: each finished building gets a lane to its town, and every town paves a highway to one or two neighbours. Everything else is left to grass and forest.<br>
   • <b>Harbours</b>: coastal towns build a <b>Dock</b> (Fishing) and, once they are large and know Sailing, a <b>Port</b> on the open sea. Nobody puts to sea alone: travellers bound for another shore walk to a dock or port and wait for its ship. The ship takes everyone headed the same way, sails across, sets them down and comes home — docks run small ferry boats (sloops after Sailing), ports run big sailing ships and later steamships. The number on a ship at its berth is how many are aboard; click it to see who. <b>Merchants</b> sail their own small trading sloops (steam coasters later) from their town's dock or port; the boat waits at the far shore for the trip home.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Diseases</b>: <b>Plague</b> (deadly; survivors immune for life), <b>Cholera</b> (foul water; fierce but short — aqueducts and Sanitation check it), <b>Smallpox</b> (very catching; Vaccination ends it), <b>Influenza</b> (the most catching and mildest; immunity wears off) and <b>Leprosy</b> (slow, lingering, rarely cured). The sick lose health and pass it to their own kind nearby. Crowded towns now and then fall sick on their own; the chronicle announces each outbreak, each town it spreads to and its end. Hospitals, medicine and Sanitation help; <b>Bless</b> cures. Each disease has its own Powers tool.<br>• <b>Madness</b> (Powers) drives creatures under the brush mad for a year and a half: they attack anything alive they see, and those they attack fight back or flee.<br>• <b>Caffeine</b> (Powers) makes the people and animals under the brush move and work ten times faster for five years — they walk, build, farm, gather and hunt at ten times the pace, but they do not age or grow hungry any faster.<br>• <b>Grab</b> (Powers) picks up a person, an animal or a ship: drag it and let go to set it down somewhere else. People and animals land on the nearest dry ground; ships on the nearest water, and sail on from there.<br>• <b>Lightning</b>, <b>meteors</b> and <b>fire</b> strike ships too: warships and passenger ships lose hull and sink when it is gone, and their passengers swim for a nearby shore or drown. Raising land under a ship wrecks it; <b>Bless</b> mends hulls.<br>• <b>Technology powers</b>: a culture's Technology tab can <b>pause</b> its research, <b>unlock</b> any technology at once (with what it needs) or <b>remove</b> one (with what rests on it).<br>• <b>Homeless</b>: when a town has more people than homes, its newest arrivals are homeless and unhappy until new homes go up. A person's panel shows their <b>inventory</b> — weapon, armor, purse, load, tools, clothes, jewelry, home goods, gadget, books and any manuscript — and every book has its own cover.<br>• <b>Names</b>: each culture names people its own way — given name first (Aldo Rell), <b>family name first</b> like Koreans, Chinese and Japanese (Kim Minjun), or by the father's name like Arabs (Omar ibn Yusuf Haddad); some invented tongues use only the father's name (Tovak Aldoson). Korean, Chinese and Arab wives keep their own family name. A person's panel has separate fields for the given and family name.<br>• <b>Family lines</b>: war heroes, famous authors, the newly rich, town founders and others sometimes take a new family name and found a family line of their own — their young children follow and later children inherit it. Use <b>🌳 Found new family</b> in a person's panel to do it yourself; the family tree marks founders with 🌳.<br>• <b>Resettlement</b>: when a town of a country has too few people left, its capital sends families to repopulate it (about once every five years per town).<br>• <b>Meteor size</b>: with the Meteor selected, pick Pebble, Small, Medium, Large, Huge or Cataclysm in place of the brush.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
@@ -11294,6 +11446,7 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   • <b>왕족</b>: 군주의 가족은 금테 가계도로 표시되고, 군주는 왕관을 쓰며 왕자와 공주는 칭호를 얻습니다.<br>
   • <b>군대</b>: 도시의 병사들은 <b>사단</b>을 이루어 함께 야영하고, 행군하고, 포위하고, 싸웁니다. <b>전쟁술</b>을 익히면 <b>장군</b>이 대형(종대, 횡대, 쐐기진, 포위진), 태세, 공격 기동을 정합니다. 포위된 도시는 <b>점령률</b>을 보여 주며 100%가 되면 함락됩니다.<br>
   • <b>성벽</b>: 전쟁술을 익힌 나라의 도시는 중심부 둘레에 성벽을 두릅니다 — 집, 신전, 궁전은 안쪽에, 밭은 바깥에 둡니다. 길이 지나는 곳마다 <b>성문</b>을, 군데군데 망루를 세웁니다. 처음엔 통나무 <b>목책</b>, 축성술을 익히면 <b>석벽</b>, 화약까지 익히면 낮은 <b>능보 성벽</b>입니다. 병사들이 성문과 망루에서 지키며, 그곳에서는 더 멀리 쏘고 피해를 덜 받고, 검병은 그들에게 닿지 못합니다. 성벽이 온전한 동안에는 적이 도시의 어느 곳도 점령할 수 없어, 포위군은 먼저 <b>돌파구</b>를 내야 합니다(칼로는 거의 흠집도 못 내고, 화약과 공성포가 훨씬 세게 부숩니다). 무너진 구간은 잔해가 되어 건축가가 치우고 다시 쌓으며, 평화로운 해에는 나머지도 고쳐집니다. 서 있는 성벽은 아무도 지나갈 수 없습니다. 사람, 동물, 군대는 <b>성문</b>으로 돌아가야 하고, 성문은 도시의 적에게 닫혀 있어 적은 성벽 한 구간을 부숴야 들어올 수 있습니다. 건축가들은 무엇이 막고 있든 성벽을 끝까지 둘러쌓으며, 성벽 자리에 선 도시 자신의 건물은 허물어 버립니다.<br>
+  • <b>무장</b>: 병사의 첫째 임무는 장비입니다. 병사는 마을 무기고에서 가장 좋은 무기와 갑옷을 가져가고(값은 나라가 냅니다), 대장장이들은 누구보다 먼저 병사를 위해 일합니다. 고향에 더 나은 것이 없으면 우호적인 도시 — 다른 나라의 도시나 자기 나라의 다른 도시 — 로 가서 나랏돈으로 무기를 사 옵니다. 전쟁에 불려 나간 사단은 병사들이 무장을 마치거나 한 해 가까이 지날 때까지 진영에서 <i>출정에 앞서 무장</i>합니다.<br>
   • <b>길</b>은 발길에 닳아 생기지 않고 계획해서 놓습니다. 다 지은 건물마다 마을로 이어지는 길이 나고, 도시마다 이웃 도시 한두 곳으로 큰길을 냅니다. 나머지 땅은 풀과 숲으로 남겨 둡니다.<br>
   • <b>항구</b>: 해안 도시는 <b>부두</b>(어업)를 짓고, 커져서 항해술을 알게 되면 탁 트인 바다에 <b>항구</b>를 짓습니다. 아무도 혼자 바다에 나가지 않습니다. 다른 해안으로 가는 사람은 부두나 항구로 걸어가 배를 기다립니다. 배는 같은 방향으로 가는 사람들을 모두 태우고 건너가 내려 준 뒤 돌아옵니다. 부두는 작은 나룻배(항해술 이후 범선)를, 항구는 큰 범선과 나중에는 증기선을 운항합니다. 정박한 배 위의 숫자는 탄 사람 수이며, 배를 클릭하면 누가 탔는지 볼 수 있습니다. <b>상인</b>은 자기 도시의 부두나 항구에서 작은 무역 범선(나중에는 증기 연안선)을 타고 떠나며, 배는 돌아오는 길을 위해 건너편 해안에서 기다립니다. 전쟁 중인 나라는 <b>항구</b>에서 군함을 띄우고, 평화로울 때 군함은 항구로 돌아옵니다.<br>
   • <b>피해와 잔해</b>: 전쟁, 불, 번개, 운석, 포격에 맞은 건물은 금이 가고 부서집니다. 무너진 건물은 <b>잔해</b>를 남기며, 건축가들이 잔해를 치워야 그 자리에 다시 지을 수 있습니다. 손상된 건물은 평화로울 때 수리됩니다.<br>
@@ -11353,6 +11506,13 @@ KO_RX.unshift(
   [/^(.+?) aboard the (.+)$/,m=>`${tr(m[1])} (${koShipName(m[2])} 승선 중)`],
   [/^(.+?) \(([a-z ]+)\)$/,m=>KO_TRIPNOTE[m[2]]?`${tr(m[1])} (${KO_TRIPNOTE[m[2]]})`:null],
   [/^(.+ ferry|(?:Swallow|Morning Star|Gull|Good Hope|Wave|Pearl|Heron|Fortune|Mermaid|Seafarer|Dolphin|Evening Tide|Albatross|Kestrel|Silver Fin|North Wind) of .+)$/,m=>{const k=koShipName(m[1]);return k!==m[1]?k:null;}],
+);
+/* soldiers arming for war */
+Object.assign(KO,{'Bringing new arms home':'새 무기를 가지고 돌아오는 중'});
+KO_RX.unshift(
+  [/^Going to buy arms in ((?:(?! aboard the | by )[^()])+)$/,m=>`${m[1]}에 무기를 사러 가는 중`],
+  [/^Arming for war at (.+)$/,m=>`${m[1]==='home'?'본국':m[1]}에서 출정에 앞서 무장 중`],
+  [/^(?:The )?(.+?) bought arms in (.+?)(?: \((.+)\))?$/,m=>`${iga(NM(m[1]))} ${m[3]?NM(m[3])+'의 ':''}${m[2]}에서 무기를 샀습니다`]
 );
 
 /* =====================================================================
