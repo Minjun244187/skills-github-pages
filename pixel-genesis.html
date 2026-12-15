@@ -181,6 +181,10 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
 .fnode{position:relative}
 .lgflag{width:15px;height:10px;image-rendering:pixelated;border:1px solid #000;flex:none;margin-right:1px}
 .flag{image-rendering:pixelated;vertical-align:middle;border:1px solid #000}
+.pastflags{display:flex;flex-direction:column;gap:4px;margin:2px 0 8px}
+.pastflags .pf{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;font-size:14px}
+.pastflags .pf .flag{border:1px solid #000;image-rendering:pixelated}
+.pastflags .pf.now span:nth-child(2){color:#ffd23a}
 .flagbox{display:flex;gap:10px;align-items:flex-start;margin:6px 0 10px;flex-wrap:wrap}
 .flagbig{width:144px;height:96px;image-rendering:pixelated;border:3px solid #000;box-shadow:0 0 0 1px var(--hi),3px 3px 0 rgba(0,0,0,.5);flex:none}
 .flagform{display:flex;flex-direction:column;gap:5px;flex:1;min-width:180px}
@@ -702,7 +706,7 @@ function roman(n){const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],
 function freshState(){
   return {tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
     countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1,s:1,r:1,f:1},warLog:[],navy:[],ferries:[],favs:[],religions:new Map(),weather:[],armies:new Map(),
-    sc:{},alpha:1,rails:[],chron:[],wst:{},herLang:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0};
+    sc:{},alpha:1,rails:[],chron:[],wst:{},herLang:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0,roadVer:0};
 }
 const G=freshState();
 function resetState(){Object.assign(G,freshState());}
@@ -1391,7 +1395,6 @@ function worldTick(){
 function addTraffic(i){
   if(road[i]||bldAt[i]||!owner[i]||!walkable(i))return;
   if(traffic[i]<65000)traffic[i]++;
-  if(traffic[i]>=30&&ter[i]!==SAND){road[i]=1;tree[i]=0;renderTileN(i);}
 }
 /* is tile i beside water that is part of a sea (at least `need` connected water tiles), not a pond? */
 let wbMark=null,wbStamp=0;const wbQ=[];
@@ -2139,6 +2142,7 @@ const ICON_ROWS={
   bless:["................",".......y........",".......y........","...y..yYy..y....","....y.YYY.y.....",".....YYYYY......","..yyYYYwYYYyy...",".....YYYYY......","....y.YYY.y.....","...y..yYy..y....",".......y........",".......y........","...........y....","..y.......yYy...",".yYy.......y....","..y.............."],
   rain:["................","....kkkk........","..kkwwwwkk......",".kwwwwwwwwkkk...","kwwwwwwwwwwwwk..","kwwwwwwwwwwwwk..",".kkkkkkkkkkkk...","................","..b...b...b.....","..b...b...b.....","................","....b...b...b...","....b...b...b...","................","..b...b...b.....","................"],
   fire:["................",".......E........","......EE........","......EeE.......",".....EEeE..E....",".....EeeEE.EE...","....EEeeeEEeE...","....EeeyyeeeE...","...EEeyyyyeeEE..","...EeeyyyyyeeE..","...EeyyYYyyyeE..","...EeyyYYYyyeE..","....EeyyYYyyE...",".....EEeeeeE....","......EEEEE.....","................"],
+  caffeine:["................","......w..w......",".....w..w.......","......w..w......",".....w..w.......","................","..kkkkkkkkkk....","..kSSSSSSSSkkk..","..ktttttttSk.k..","..ktttttttSk.k..","..kSSSSSSSSkkk..","..kSSSSSSSSk....","...kSSSSSSk.....","....kkkkkk......",".kkkkkkkkkkkk...","................"],
   grab:["................",".....kk.kk......","....khhkhhk.kk..","....khhkhhkkhhk.",".kk.khhkhhkkhhk.","khhkkhhkhhkkhhk.","khhhkhhhhhhhhhk.","khhhhhhhhhhhhhk.",".khhhhhhhhhhhhk.",".khhhhhhhhhhhk..","..khhhhhhhhhHk..","..khhhhhhhhHk...","...khhhhhhHHk...","....khhhhHHk....","....kkkkkkkk....","................"],
   plague:["................","......gggg......","....gggggggg....","...gGGgggGGgg...","..ggGkGgggkGgg..","..ggGGgggGGggg..","..gggggggggggg..","...gggkkkkggg...","....gkgkgkgg....","....gggggggg....",".....g.g.g.g....","................","..g.........g...","................","......g.........","................"],
 };
@@ -2588,7 +2592,7 @@ function findPath(s,g,budget,walkFn,K){
         if(!wf(n))continue;
         if(k>=4&&(!wf(cy*W+nx)||!wf(ny*W+cx)))continue;
       }
-      const ng=pfG[cur]+tileCost(n)*(k>=4?1.4142:1);
+      const ng=pfG[cur]+(tileCost(n)+(pfRoad&&(bldAt[n]&&n!==g||dep[n])?4:0))*(k>=4?1.4142:1);
       if(pfSeen[n]!==st||ng<pfG[n]){pfSeen[n]=st;pfG[n]=ng;pfFrom[n]=cur;hpush(n,ng+hf(n));}
     }
   }
@@ -2601,7 +2605,7 @@ function findPath(s,g,budget,walkFn,K){
 /* ---------------- town walls in the way ----------------
    wallM marks every standing section (1) and gate (2), wallK the country holding it. Rebuilt at the start
    of each tick from the buildings, so a wall blocks from the tick it is finished until it is broken. */
-let wallM=new Uint8Array(1),wallK=new Int32Array(1),pfClimb=false;const wallTiles=[];
+let wallM=new Uint8Array(1),wallK=new Int32Array(1),pfClimb=false,pfRoad=false;const wallTiles=[];
 function allocWalls(){wallM=new Uint8Array(N);wallK=new Int32Array(N);wallTiles.length=0;}
 function refreshWalls(){
   for(let k=0;k<wallTiles.length;k++){const i=wallTiles[k];wallM[i]=0;wallK[i]=0;}
@@ -2703,7 +2707,7 @@ function reserve(i,ticks){resv[i]=G.tick+(ticks||500);}
    Objects that share a layout let the engine read u.x or u.dead directly; units that grew fields in
    different orders came in dozens of layouts and made every hot loop take the slow lookup path.
    A field set to undefined reads exactly like a missing one, and saves skip undefined fields. */
-function blankUnit(){return {id:undefined,sp:undefined,x:undefined,y:undefined,sex:undefined,age:undefined,maxAge:undefined,food:undefined,hp:undefined,maxHp:undefined,mother:undefined,father:undefined,born:undefined,dead:undefined,path:undefined,pi:undefined,pgoal:undefined,ptries:undefined,pbest:undefined,task:undefined,mateCd:undefined,preg:undefined,pregBy:undefined,dir:undefined,moving:undefined,cd:undefined,kids:undefined,think:undefined,veh:undefined,boatAt:undefined,name:undefined,lastHit:undefined,cause:undefined,deathYear:undefined,bornT:undefined,culture:undefined,village:undefined,eth:undefined,ns:undefined,first:undefined,last:undefined,pat:undefined,skin:undefined,hair:undefined,job:undefined,carry:undefined,weapon:undefined,armor:undefined,spouse:undefined,spouses:undefined,friends:undefined,traits:undefined,rel:undefined,happy:undefined,moods:undefined,lonely:undefined,kills:undefined,childCd:undefined,spawnT:undefined,migr:undefined,joined:undefined,soldier:undefined,warTarget:undefined,badV:undefined,homeFail:undefined,birthPlace:undefined,bSpd:undefined,bDmg:undefined,bDef:undefined,bHeal:undefined,money:undefined,cur:undefined,estate:undefined,ox:undefined,oy:undefined,working:undefined,hidden:undefined,eatT:undefined,joyT:undefined,nameHist:undefined,happyBase:undefined,homeless:undefined,homelessT:undefined,trip:undefined,matingUntil:undefined,atkT:undefined,sadT:undefined,deathT:undefined,deathAge:undefined,compact:undefined,fam:undefined,avoid:undefined,avoidT:undefined,sick:undefined,dis:undefined,sickT:undefined,imm:undefined,reign:undefined,army:undefined,general:undefined,hitT:undefined,fort:undefined,fortSpot:undefined,mad:undefined,madTarget:undefined,madKills:undefined,ms:undefined,fame:undefined,own:undefined,wrote:undefined,autobio:undefined,alt:undefined,_box:undefined,immune:undefined,trait:undefined,mship:undefined,ferry:undefined,pwall:undefined,held:undefined};}
+function blankUnit(){return {id:undefined,sp:undefined,x:undefined,y:undefined,sex:undefined,age:undefined,maxAge:undefined,food:undefined,hp:undefined,maxHp:undefined,mother:undefined,father:undefined,born:undefined,dead:undefined,path:undefined,pi:undefined,pgoal:undefined,ptries:undefined,pbest:undefined,task:undefined,mateCd:undefined,preg:undefined,pregBy:undefined,dir:undefined,moving:undefined,cd:undefined,kids:undefined,think:undefined,veh:undefined,boatAt:undefined,name:undefined,lastHit:undefined,cause:undefined,deathYear:undefined,bornT:undefined,culture:undefined,village:undefined,eth:undefined,ns:undefined,first:undefined,last:undefined,pat:undefined,skin:undefined,hair:undefined,job:undefined,carry:undefined,weapon:undefined,armor:undefined,spouse:undefined,spouses:undefined,friends:undefined,traits:undefined,rel:undefined,happy:undefined,moods:undefined,lonely:undefined,kills:undefined,childCd:undefined,spawnT:undefined,migr:undefined,joined:undefined,soldier:undefined,warTarget:undefined,badV:undefined,homeFail:undefined,birthPlace:undefined,bSpd:undefined,bDmg:undefined,bDef:undefined,bHeal:undefined,money:undefined,cur:undefined,estate:undefined,ox:undefined,oy:undefined,working:undefined,hidden:undefined,eatT:undefined,joyT:undefined,nameHist:undefined,happyBase:undefined,homeless:undefined,homelessT:undefined,trip:undefined,matingUntil:undefined,atkT:undefined,sadT:undefined,deathT:undefined,deathAge:undefined,compact:undefined,fam:undefined,avoid:undefined,avoidT:undefined,sick:undefined,dis:undefined,sickT:undefined,imm:undefined,reign:undefined,army:undefined,general:undefined,hitT:undefined,fort:undefined,fortSpot:undefined,mad:undefined,madTarget:undefined,madKills:undefined,ms:undefined,fame:undefined,own:undefined,wrote:undefined,autobio:undefined,alt:undefined,_box:undefined,immune:undefined,trait:undefined,mship:undefined,ferry:undefined,pwall:undefined,held:undefined,caf:undefined};}
 /* a saved unit is rebuilt on the same template when a world is loaded */
 function isSavedUnit(v){return v.pbest!==undefined&&v.maxAge!==undefined&&v.sp!==undefined;}
 function newUnit(sp,x,y,o){
@@ -2829,8 +2833,13 @@ function updateUnit(u){
   if(u.held)return;
   if(u.preg>0){if(--u.preg===0){if(onWaterOrAir(u))u.preg=1;else giveBirth(u);}}
   if(u.mad&&madTick(u))return;
-  if(u.sp==='human')humanTick(u);else animalTick(u,S);
+  /* on caffeine: everything it does — walking, working, gathering, hunting — happens ten times over each tick
+     (it does not age, hunger or heal any faster) */
+  let reps=1;if(u.caf){if(u.caf>G.tick)reps=CAF_X;else u.caf=0;}
+  for(let r=0;r<reps&&!u.dead&&!u.held;r++){if(u.sp==='human')humanTick(u,r>0);else animalTick(u,S);}
 }
+const CAF_X=10,CAF_YEARS=5;
+function caffeinate(u){if(u.dead)return false;u.caf=G.tick+CAF_YEARS*TPY;return true;}
 function killUnit(u,cause,killer){
   if(u.dead)return;
   u.dead=true;u.hp=0;u.path=null;u.task=null;u.cause=cause;u.deathYear=G.year;u.deathT=G.tick;u.deathAge=u.age;
@@ -3198,21 +3207,27 @@ function inVillage(u,v){return owner[idxOf(u)]===v.id||dist(u.x,u.y,v.x+.5,v.y+.
 function nearestVillage(x,y,maxD,pred){let best=null,bd=maxD;for(const v of G.villages.values()){if(!v.alive||(pred&&!pred(v)))continue;const d=dist(x,y,v.x,v.y);if(d<bd){bd=d;best=v;}}return best;}
 function isRuler(u){return G.rulers.has(u.id);}
 
-function humanTick(u){
-  if(u.childCd>0)u.childCd--;
-  u.lonely++;
-  if((G.tick+u.id)%120===0)moodTick(u);
+/* extra: a second or later turn in the same tick (on caffeine) — the clockwork of the day
+   (moods, loneliness, courtship, raids) runs once per tick, only the doing is repeated */
+function humanTick(u,extra){
+  if(!extra){
+    if(u.childCd>0)u.childCd--;
+    u.lonely++;
+    if((G.tick+u.id)%120===0)moodTick(u);
+  }
   /* on board a harbour's ship there is nothing to do but wait for the far shore */
   if(u.veh==='aboard'){
     if(u.trip&&u.trip.mode==='aboard'&&ferryById(u.ferry)){u.hidden=true;if(u.food<30)u.food=30;return;}
     landUnit(u);u.ferry=0;u.hidden=false;if(u.trip)u.trip.mode='last';
   }
+  if(!extra){
   if((G.tick+u.id)%8===0&&u.village&&!u.veh&&u.age>=6){const v=villageOf(u);if(v)discoverLand(u,v);}
   /* soldiers inside an enemy town's land raid its buildings */
   if(u.soldier&&(G.tick+u.id)%20===0){const ov=G.villages.get(owner[idxOf(u)]);if(ov&&ov.alive&&ov.country&&ov.country!==countryOf(u)){const k=G.countries.get(countryOf(u));if(k&&k.wars.has(ov.country))raidBuilding(u,ov);}}
   /* safety net: nobody stands on water without a boat */
   if((G.tick+u.id)%60===0&&!u.veh&&!walkable(idxOf(u))){const j=findTile(u.x,u.y,40,walkable);if(j>=0){u.x=j%W+.5;u.y=((j/W)|0)+.5;u.path=null;u.pgoal=-1;if(u.trip)u.trip=null;}}
   if(u.sex===0&&u.spouse&&(G.tick+u.id)%60===0){const v=villageOf(u);if(v)tryConceive(u,v);}
+  }
   if(u.task){
     if((u.trip||u.task.type==='army'&&u.army&&(armyOf(u)||{}).state!=='home')&&u.food<30)u.food=30; /* travellers and soldiers in the field carry rations */
     if(u.food<22&&!u.trip&&(G.tick+u.id)%20===0&&!NO_HUNGER_BREAK.has(u.task.type)&&!(u.task.type==='gather'&&u.task.eat)){endTask(u);humanThink(u);return;}
@@ -4582,6 +4597,7 @@ function completeBuilding(b){
   if(b.done)return;b.done=true;b.prog=b.need;
   const v=G.villages.get(b.v);if(!v)return;
   refreshVillageFlags(v);
+  linkBuilding(b);
   if(b.type==='castle'||b.type==='temple'||b.type==='library')log(`${v.name} completed a ${BUILD[b.type].name}`,'build',b.x,b.y);
   if(b.type==='statue'){
     /* the statue honours whoever leads at its unveiling */
@@ -5026,9 +5042,15 @@ function crown(k,p,how){
     if(prev.length&&(how==='inherited'||how==='chosen')&&chance(.55))name=pick(prev).name;
     k.regnal[name]=(k.regnal[name]||0)+1;
   }
+  /* a new royal house on the throne sometimes brings its own banner */
+  if(!elected&&how!=='inherited'){
+    let prev=null;for(let i=k.rulerHist.length-1;i>=0;i--)if(!k.rulerHist[i].elected){prev=k.rulerHist[i];break;}
+    const ph=prev?prev.house||(G.people.get(prev.id)||{}).last:null;
+    if(ph&&p.last&&ph!==p.last&&chance(.4))adoptFlag(k,'the House of '+p.last+' took the throne');
+  }
   p.reign={k:k.id,name,no:elected?0:k.regnal[name],title:rulerTitle(k,p),elected};
   k.ruler=p.id;G.rulers.add(p.id);mood(p,25,'came to power','glory');
-  k.rulerHist.push({id:p.id,name,full:p.name,no:p.reign.no,title:p.reign.title,elected,from:G.year,fromT:G.tick,how});
+  k.rulerHist.push({id:p.id,name,full:p.name,no:p.reign.no,title:p.reign.title,elected,from:G.year,fromT:G.tick,how,house:p.last||''});
   if(elected)k.termStart=G.year;
 }
 function holdElection(k,why){
@@ -5054,6 +5076,8 @@ function changeGov(k,gov,why,force){
   const was=k.name;k.gov=gov;k.place=place;
   setName(k,countryName(null,gov,place).name,why);
   log(`${was} became the ${k.name}${why?' ('+why+')':''}`,'country');
+  /* a new government flies a new flag */
+  adoptFlag(k,'the '+was+' became the '+k.name);
   const r=G.people.get(k.ruler);
   /* a ruler by Divine Right keeps power under any form of government */
   if(r&&!r.dead&&r.traits&&r.traits.includes('divine')&&countryOf(r)===k.id){endReign(k,'took a new title');crown(k,r,'crowned');}
@@ -5401,6 +5425,7 @@ function census(){
   for(const c of G.cultures.values())researchTick(c,30);
 }
 function yearly(){
+  roadsYear();
   // countries
   const list=[...G.countries.values()].filter(k=>k.alive);
   for(const k of list){
@@ -7351,6 +7376,81 @@ function rubbleSprite(spr){
   x.putImageData(img,0,0);m.rubble=c;return c;
 }
 
+/* ---------------- roads ----------------
+   Roads are laid on purpose, never worn in by feet: each finished building gets a lane to its town's
+   road network, and every town paves a highway to one or two neighbours. The rest of the land is
+   left for grass and forest. */
+const ROAD_SKIP=new Set(['farm','plantation','wall','gate','rubble','campfire','fort']);
+const ROAD_LINK_R=26,ROAD_TOWN_R=45,ROAD_TOWN_MAX=2;
+function roadOk(i){return walkable(i)&&!bldAt[i]&&!dep[i]&&!rail[i]&&!wallM[i];}
+/* pave along a path (roads are cheap to walk, so a new lane runs onto the roads already there) */
+function layRoad(path){
+  let n=0;
+  for(let k=0;k<path.length;k++){
+    const i=path[k];
+    if(road[i]||!roadOk(i))continue;
+    road[i]=1;tree[i]=0;renderTileN(i);n++;
+  }
+  return n;
+}
+/* a road's route goes around buildings and ore rather than through them */
+function roadPath(s,g,budget,K){
+  const was=pfClimb;pfClimb=false;pfRoad=true;
+  const p=findPath(s,g,budget,null,K);
+  pfClimb=was;pfRoad=false;return p;
+}
+/* a lane from a finished building to the town */
+function linkBuilding(b){
+  if(!b||ROAD_SKIP.has(b.type))return 0;
+  const v=G.villages.get(b.v);if(!v||!v.alive)return 0;
+  const s=b.y*W+b.x;if(s===v.c)return 0;
+  const dx=b.x-v.x,dy=b.y-v.y;if(dx*dx+dy*dy>ROAD_LINK_R*ROAD_LINK_R)return 0;
+  const p=roadPath(s,v.c,1500,v.country?G.countries.get(v.country)||null:null);
+  if(!p||p[p.length-1]!==v.c)return 0;
+  return layRoad(p);
+}
+function townsAtWar(a,b){
+  if(!a.country||!b.country||a.country===b.country)return false;
+  const k=G.countries.get(a.country);return !!(k&&k.wars&&k.wars.has(b.country));
+}
+function roadLinks(v){let n=v.roadTo?v.roadTo.length:0;for(const o of G.villages.values())if(o!==v&&o.roadTo&&o.roadTo.includes(v.id))n++;return n;}
+/* each year a town may pave one highway to its nearest neighbour it is not yet joined to */
+function roadsYear(){
+  const vs=[];for(const v of G.villages.values())if(v.alive&&v.level>=1)vs.push(v);
+  for(const v of vs){
+    if(!v.roadTo)v.roadTo=[];
+    if(roadLinks(v)>=ROAD_TOWN_MAX)continue;
+    let best=null,bd=ROAD_TOWN_R*ROAD_TOWN_R;
+    for(const o of vs){
+      if(o===v||v.roadTo.includes(o.id)||o.roadTo&&o.roadTo.includes(v.id))continue;
+      const d=(o.x-v.x)*(o.x-v.x)+(o.y-v.y)*(o.y-v.y);
+      if(d<bd&&roadLinks(o)<ROAD_TOWN_MAX&&!townsAtWar(v,o)&&sameLand(v.c,o.c)){bd=d;best=o;}
+    }
+    if(!best)continue;
+    v.roadTo.push(best.id);
+    const p=roadPath(v.c,best.c,6000,null);
+    if(p&&p[p.length-1]===best.c)layRoad(p);
+  }
+  /* lanes cut by a new wall or building are mended: each town looks over two of its buildings a year */
+  for(const v of G.villages.values()){
+    if(!v.alive)continue;const n=v.bids.length;if(!n)continue;
+    for(let r=0;r<2;r++){const b=G.buildings.get(v.bids[(rnd()*n)|0]);if(b&&b.done)linkBuilding(b);}
+  }
+}
+/* worlds from before planned roads: the worn paths are taken up and the towns lay proper ones */
+function replanRoads(){
+  refreshWalls();
+  for(let i=0;i<N;i++){
+    if(!road[i])continue;
+    const b=bldAt[i]?G.buildings.get(bldAt[i]):null;
+    if(b&&b.type==='gate')continue;
+    road[i]=0;
+  }
+  for(const v of G.villages.values())v.roadTo=[];
+  for(const b of G.buildings.values())if(b.done)linkBuilding(b);
+  roadsYear();roadsYear();
+}
+
 /* =====================================================================
    RENDERING
    ===================================================================== */
@@ -7682,6 +7782,8 @@ function drawUnit(ctx,u,z){
   const px=snap(spr.ax!==undefined?ux*T-5.5-spr.ax:ux*T-w/2),py=snap(uy*T-h+3)-bob-lift;
   ctx.drawImage(spr,px,py,w,h);
   if(u.sick){const D=DISEASES[disOf(u)];ctx.fillStyle=D.col;const f=((G.frame>>3)+u.id)&1;ctx.fillRect(px+w-3,py+2+f,2,2);ctx.fillRect(px+1,py+Math.round(h/2)-f,2,2);ctx.fillStyle=D.dark;ctx.fillRect(px+w-2,py+3+f,1,1);}
+  /* caffeine: a jittery little coffee-coloured spark over the head */
+  if(u.caf>G.tick){const f=((G.frame>>1)+u.id)&3;ctx.fillStyle='#e8a030';ctx.fillRect(px+Math.round(w/2)-3+f,py-4-(f&1),1,1);ctx.fillStyle='#fff2c0';ctx.fillRect(px+Math.round(w/2)+2-f,py-3+(f&1),1,1);}
   if(u.mad){const f=((G.frame>>2)+u.id)&3;ctx.fillStyle='#ff3a2a';ctx.fillRect(px+Math.round(w/2)-2+(f&1),py-5,1,3);ctx.fillRect(px+Math.round(w/2)+1-(f>>1),py-5,1,3);ctx.fillStyle='#ffd23a';ctx.fillRect(px+Math.round(w/2)-1,py-6+(f&1),2,1);}
   u._box=[px,py,w,h];
   if(u.fav)drawFavStar(ctx,Math.round(px+w/2)-1,py-5);
@@ -7954,7 +8056,7 @@ function fxSound(f){
 }
 const EVENT_SOUND={war:'war',peace:'peace',country:'fanfare',culture:'fanfare',capture:'capture',fall:'fall',alliance:'peace',tribute:'capture',economy:'economy',royal:'crown',royaldeath:'toll',era:'tech',unrest:'war',faith:'tech'};
 function eventSound(kind){const n=EVENT_SOUND[kind];if(n)sfx(n,undefined,undefined,.8);}
-const TOOL_SOUND={breed:'love',dep1:'dig',dep2:'dig',dep3:'coin',dep4:'coin',raise:'rumble',lower:'rumble',t0:'splash',t1:'splash',t2:'dig',t3:'dig',t4:'dig',t5:'rumble',t6:'rumble',forest:'rustle',axe:'chop',human:'pop',sheep:'baa',cow:'moo',deer:'bleat',rabbit:'squeak',chicken:'cluck',wolf:'howl',bear:'growl'};
+const TOOL_SOUND={caffeine:'pop',breed:'love',dep1:'dig',dep2:'dig',dep3:'coin',dep4:'coin',raise:'rumble',lower:'rumble',t0:'splash',t1:'splash',t2:'dig',t3:'dig',t4:'dig',t5:'rumble',t6:'rumble',forest:'rustle',axe:'chop',human:'pop',sheep:'baa',cow:'moo',deer:'bleat',rabbit:'squeak',chicken:'cluck',wolf:'howl',bear:'growl'};
 function toolSound(tool,x,y){const n=TOOL_SOUND[tool];if(n)sfx(n,x+.5,y+.5,tool==='wolf'?.6:1);}
 const ANIMAL_CALL={sheep:'baa',cow:'moo',deer:'bleat',chicken:'cluck',wolf:'howl',bear:'growl',rabbit:'squeak'};
 /* now and then a creature on screen calls out */
@@ -7972,7 +8074,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
    UI: toolbar, tools, inspector panels, input
    ===================================================================== */
 const $=id=>document.getElementById(id);
-const UI={grab:null,tool:'inspect',cat:'powers',brush:2,meteorR:4,speed:1,prevSpeed:1,panel:null,painting:false,lastSpawn:0,lastTile:-1,lastApply:0,viewMode:'countries',pick:null,hoverName:'',legend:[]};
+const UI={grab:null,flagEdit:null,tool:'inspect',cat:'powers',brush:2,meteorR:4,speed:1,prevSpeed:1,panel:null,painting:false,lastSpawn:0,lastTile:-1,lastApply:0,viewMode:'countries',pick:null,hoverName:'',legend:[]};
 try{const m=localStorage.getItem('pixel-genesis-view');if(['countries','villages','heritage','cultures','mood','none'].includes(m))UI.viewMode=m;}catch(e){}
 const SPEEDS=[0,.5,1,3,10,30,100,250];
 const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
@@ -7981,12 +8083,12 @@ const METEOR_SIZES=[[2,'Pebble'],[4,'Small'],[6,'Medium'],[9,'Large'],[14,'Huge'
 const TOOL_DEFS={
   terrain:[['raise','Raise'],['lower','Lower'],['t0','Ocean'],['t1','Water'],['t2','Sand'],['t3','Grass'],['forest','Forest'],['t4','Hills'],['t5','Mountain'],['t6','Snow'],['axe','Cut Trees'],['dep1','Stone'],['dep2','Iron'],['dep3','Gold'],['dep4','Silver']],
   life:[...HERITAGE_IDS.map(h=>['h_'+h,HERITAGE[h].name]),['sheep','Sheep'],['cow','Cow'],['deer','Deer'],['rabbit','Rabbit'],['chicken','Chicken'],['wolf','Wolf'],['bear','Bear']],
-  powers:[['inspect','Inspect'],['grab','Grab'],['breed','Reproduce'],['lightning','Lightning'],['meteor','Meteor'],['bless','Bless'],['rain','Rain'],['fire','Fire'],['plague','Plague'],['d_cholera','Cholera'],['d_smallpox','Smallpox'],['d_flu','Influenza'],['d_leprosy','Leprosy'],['madden','Madness']],
+  powers:[['inspect','Inspect'],['grab','Grab'],['breed','Reproduce'],['lightning','Lightning'],['meteor','Meteor'],['bless','Bless'],['rain','Rain'],['fire','Fire'],['plague','Plague'],['d_cholera','Cholera'],['d_smallpox','Smallpox'],['d_flu','Influenza'],['d_leprosy','Leprosy'],['madden','Madness'],['caffeine','Caffeine']],
 };
 const CAT_NAMES={terrain:'Terrain',life:'Life',powers:'Powers'};
-const BRUSH_TOOLS=new Set(['breed','raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','d_cholera','d_smallpox','d_flu','d_leprosy','madden','meteor','dep1','dep2','dep3','dep4']);
+const BRUSH_TOOLS=new Set(['caffeine','breed','raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','d_cholera','d_smallpox','d_flu','d_leprosy','madden','meteor','dep1','dep2','dep3','dep4']);
 const TOOL_HINT={
-  inspect:'Click anyone or any village to inspect it. Drag to pan.',grab:'Pick up a person, an animal or a ship and drag it somewhere else. Drag empty ground to pan.',raise:'Hold to raise land',lower:'Hold to lower land',forest:'Plant trees',axe:'Remove trees',
+  inspect:'Click anyone or any village to inspect it. Drag to pan.',grab:'Pick up a person, an animal or a ship and drag it somewhere else. Drag empty ground to pan.',caffeine:'Creatures under the brush move and work ten times faster for five years',raise:'Hold to raise land',lower:'Hold to lower land',forest:'Plant trees',axe:'Remove trees',
 lightning:'Strike the land',meteor:'Blast a crater',bless:'Heal, feed and bless creatures',
   breed:'Married women under the brush conceive a child with their spouse',rain:'Regrow grass and forests',dep1:'Place stone deposits for quarries',dep2:'Place iron deposits for mines',dep3:'Place gold deposits for mines',dep4:'Place silver deposits for mines',fire:'Burn trees and buildings',plague:'Plague: deadly — few recover, survivors are immune for life',d_cholera:'Cholera: spreads through foul water; fierce but short (aqueducts and sewers check it)',d_smallpox:'Smallpox: very catching; survivors are immune and Vaccination ends it',d_flu:'Influenza: the most catching and the mildest; immunity wears off after a few years',d_leprosy:'Leprosy: creeps slowly from person to person and lingers for years',madden:'Drive creatures mad: they attack everything they see',
 };
@@ -8002,7 +8104,7 @@ function buildToolbar(){
   for(let d=1;d<=4;d++)toolIcons['dep'+d]=depositIcon(d);
   for(const k of ['raise','lower','forest','axe','inspect','grab','lightning','meteor','bless','rain','fire','plague'])toolIcons[k]=rowIcon(k);
   for(const t in DISEASE_TOOLS)if(t!=='plague')toolIcons[t]=diseaseIcon(DISEASE_TOOLS[t]);
-  toolIcons.madden=madnessIcon();
+  toolIcons.madden=madnessIcon();toolIcons.caffeine=rowIcon('caffeine');
   for(const a of ANIMALS)toolIcons[a]=animalIcon(a);
   for(const id of [...Object.keys(NATION_TOOLS),...VIEW_TOOLS.map(v=>v[0]),'f_family','f_favs','breed','b_draw','b_erase'])toolIcons[id]=nationIcon(id);
   for(const h of HERITAGE_IDS){toolIcons['h_'+h]=humanIcon(h);TOOL_HINT['h_'+h]=`${HERITAGE[h].name} people — ${HERITAGE[h].perkText}. They join a culture or found their own.`;TOOL_SOUND['h_'+h]='pop';}
@@ -8167,6 +8269,13 @@ function applyTool(tx,ty,isDown){
       else if(isDown)toast({msg:`No one here can catch ${dl} — they are immune or already sick.`});
       return;
     }
+    case 'caffeine':{
+      const now=performance.now();if(!isDown&&now-UI.lastSpawn<150)return;UI.lastSpawn=now;
+      let n=0;forNear(tx+.5,ty+.5,r+.6,u=>{if(u.veh!=='aboard'&&caffeinate(u)){n++;addFx('star',u.x,u.y-1);}});
+      if(n)godDeed('caffeine',tx,ty,nm=>nm?`Creatures near ${nm} were given caffeine`:'Creatures in the wilds were given caffeine');
+      else if(isDown)toast({msg:'No creature here to give caffeine to.'});
+      return;
+    }
     case 'madden':{
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<150)return;UI.lastSpawn=now;
       let n=0;forNear(tx+.5,ty+.5,r+.6,u=>{if(!u.mad&&madden(u))n++;});
@@ -8193,12 +8302,13 @@ function selectUnit(u){openPanel(u.sp==='human'?'human':'animal',u.id);}
 
 /* ---------------- panel ---------------- */
 function openPanel(kind,id,tab){
+  if(!UI.panel||UI.panel.kind!==kind||UI.panel.id!==id)UI.flagEdit=null;
   UI.panel={kind,id,tab:tab||(UI.panel&&UI.panel.kind===kind?UI.panel.tab:null)};
   if(kind==='human'||kind==='animal')G.selected={kind:'unit',id};else if(kind==='village')G.selected={kind:'village',id};else G.selected=null;
   if(G.follow&&G.follow!==id)G.follow=0;
   $('panel').hidden=false;renderPanel(true);
 }
-function closePanel(){UI.panel=null;G.selected=null;G.follow=0;$('panel').hidden=true;}
+function closePanel(){UI.flagEdit=null;UI.panel=null;G.selected=null;G.follow=0;$('panel').hidden=true;}
 const RENAME_IDS=new Set(['kName','vName','cName','pFirst','pLast','curName']);
 function panelFocusLocked(){const a=document.activeElement;return UI.panelDown||(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')&&$('panel').contains(a));}
 function renderPanel(force){
@@ -8245,6 +8355,7 @@ function portraitURL(u){
 }
 function sickRow(u){
   let h='';
+  if(u.caf>G.tick&&!u.dead){const y=(u.caf-G.tick)/TPY;h+=`<span>Status</span><span style="color:#e8a030">On caffeine — moving and working ten times faster (${y>=1?Math.round(y)+' years':Math.max(1,Math.round(y*12))+' months'} left)</span>`;}
   if(u.mad&&!u.dead)h+=`<span>Status</span><span style="color:#ff6a5a">Mad — attacks everything in sight${u.madKills?` (${u.madKills} killed)`:''}</span>`;
   if(u.sick){const D=DISEASES[disOf(u)];h+=`<span>Status</span><span style="color:${D.col}">Sick with ${disLower(disOf(u))} (since Y${Math.floor((u.sickT||0)/TPY)})</span>`;}
   const im=immunities(u);if(im.length)h+=`<span>Immune</span><span>${im.map(d=>DISEASES[d].name).join(', ')}</span>`;
@@ -8620,6 +8731,7 @@ function countryPanel(k,P){
   let after=null;
   if(tab==='overview'){
     h+=flagEditor(k);
+    const pf=pastFlags(k);
     h+=`<div class="kv"><span>Government</span><span><select data-act="gov" aria-label="Reform the government">${GOV_TYPES.map(g=>`<option value="${g.t}"${g.t===k.gov?' selected':''}>${g.t} — ${g.m===g.f?g.m:g.m+' / '+g.f}</option>`).join('')}</select></span>`;
     h+=`<span>Ruler</span><span>${r&&!r.dead&&k.ruler?personLink(r.id)+(has4(r,'divine')?' <span class="tag trait divine" title="Chosen by the gods">Divine Right</span>':''):'Vacant'}</span>`;
     h+=`<span>Choose ruler</span><span>${rulerPicker(k)}</span>`;
@@ -8632,6 +8744,7 @@ function countryPanel(k,P){
     if(ov)h+=`<span>Status</span><span><span class="tag truce">TRIBUTARY</span> of ${lnk('country',ov.id,ov.name)}</span>`;
     if(vassals.length)h+=`<span>Tributaries</span><span>${vassals.map(o=>lnk('country',o.id,o.name)).join(', ')}</span>`;
     h+=`<span>War policy</span><span><select data-act="stance" aria-label="War policy">${[['auto','Let them decide'],['peaceful','Peaceful — never start wars'],['aggressive','Aggressive — eager for war']].map(([v,l])=>`<option value="${v}"${k.stance===v?' selected':''}>${l}</option>`).join('')}</select></span></div>`;
+    h+=pf;
     const vs=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id).sort((a,b)=>b.pop-a.pop);
     h+=`<div class="sec">SETTLEMENTS (${vs.length})</div><div class="list">`+vs.map(v=>`<button class="item" data-act="village" data-id="${v.id}"><span class="grow">${v.id===k.capital?'★ ':''}${esc(v.name)}</span><span class="dim">${LEVEL_NAMES[v.level]} · ${v.pop}</span></button>`).join('')+`</div>`;
     const fleet=shipsOf(k);
@@ -8832,8 +8945,9 @@ function helpModal(){
   showModal(`<h2>PIXEL GENESIS</h2>
   <p>You are the god of a tiny world. Shape the land, seed it with life, and watch civilizations rise.</p>
   <div class="sec">HOW LIFE WORKS</div>
-  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed (slowly — a herd takes years to fill the land); wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Town walls</b>: with Warfare, the towns of a country raise a wall right round their heart — homes, temple and palace inside, fields outside — with a <b>gate</b> wherever a road passes and towers along the way: a log <b>Palisade</b> first, a <b>Stone Wall</b> with Fortification and a low <b>Bastion Wall</b> once they also know Gunpowder. Soldiers stand guard on the gatehouses and towers; from there they shoot further and take less harm, and swordsmen can't reach them. While the wall is whole no enemy can occupy any of the town: a besieging army must batter a <b>breach</b> first (swords barely scratch it, gunpowder and siege guns do far more). Broken sections turn to rubble that builders clear and rebuild; quiet years mend the rest. Nobody walks through a standing wall: people, animals and armies go round to a <b>gate</b>, and the gates are shut to the town's enemies, who must break a section down to get in. Builders finish the circuit whatever stands in the way — any of the town's own buildings on the line is pulled down for it.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their <b>ports</b>, and send them home to their berths in peace. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains and planes once their culture discovers them.<br>
-  • <b>Harbours</b>: coastal towns build a <b>Dock</b> (Fishing) and, once they are large and know Sailing, a <b>Port</b> on the open sea. Nobody puts to sea alone: travellers bound for another shore walk to a dock or port and wait for its ship. The ship takes everyone headed the same way, sails across, sets them down and comes home — docks run small ferry boats (sloops after Sailing), ports run big sailing ships and later steamships. The number on a ship at its berth is how many are aboard; click it to see who. <b>Merchants</b> sail their own small trading sloops (steam coasters later) from their town's dock or port; the boat waits at the far shore for the trip home.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Diseases</b>: <b>Plague</b> (deadly; survivors immune for life), <b>Cholera</b> (foul water; fierce but short — aqueducts and Sanitation check it), <b>Smallpox</b> (very catching; Vaccination ends it), <b>Influenza</b> (the most catching and mildest; immunity wears off) and <b>Leprosy</b> (slow, lingering, rarely cured). The sick lose health and pass it to their own kind nearby. Crowded towns now and then fall sick on their own; the chronicle announces each outbreak, each town it spreads to and its end. Hospitals, medicine and Sanitation help; <b>Bless</b> cures. Each disease has its own Powers tool.<br>• <b>Madness</b> (Powers) drives creatures under the brush mad for a year and a half: they attack anything alive they see, and those they attack fight back or flee.<br>• <b>Grab</b> (Powers) picks up a person, an animal or a ship: drag it and let go to set it down somewhere else. People and animals land on the nearest dry ground; ships on the nearest water, and sail on from there.<br>• <b>Lightning</b>, <b>meteors</b> and <b>fire</b> strike ships too: warships and passenger ships lose hull and sink when it is gone, and their passengers swim for a nearby shore or drown. Raising land under a ship wrecks it; <b>Bless</b> mends hulls.<br>• <b>Technology powers</b>: a culture's Technology tab can <b>pause</b> its research, <b>unlock</b> any technology at once (with what it needs) or <b>remove</b> one (with what rests on it).<br>• <b>Homeless</b>: when a town has more people than homes, its newest arrivals are homeless and unhappy until new homes go up. A person's panel shows their <b>inventory</b> — weapon, armor, purse, load, tools, clothes, jewelry, home goods, gadget, books and any manuscript — and every book has its own cover.<br>• <b>Names</b>: each culture names people its own way — given name first (Aldo Rell), <b>family name first</b> like Koreans, Chinese and Japanese (Kim Minjun), or by the father's name like Arabs (Omar ibn Yusuf Haddad); some invented tongues use only the father's name (Tovak Aldoson). Korean, Chinese and Arab wives keep their own family name. A person's panel has separate fields for the given and family name.<br>• <b>Family lines</b>: war heroes, famous authors, the newly rich, town founders and others sometimes take a new family name and found a family line of their own — their young children follow and later children inherit it. Use <b>🌳 Found new family</b> in a person's panel to do it yourself; the family tree marks founders with 🌳.<br>• <b>Resettlement</b>: when a town of a country has too few people left, its capital sends families to repopulate it (about once every five years per town).<br>• <b>Meteor size</b>: with the Meteor selected, pick Pebble, Small, Medium, Large, Huge or Cataclysm in place of the brush.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  <p>• Pick a people in the <b>Life</b> tools — European, Persian, Jewish, Japanese, Korean, Chinese, Indian, Arab, African, Mesoamerican or Polynesian. Each has its own names, dress, architecture and two strengths from its history.<br>• Spawned humans wander, then <b>join</b> a nearby culture or gather and <b>found a new one</b>.<br>• Tribes gather food, wood, stone and ore, build homes and farms, and research their own <b>technology tree</b>.<br>• With Leadership a tribe founds a <b>country</b>. Countries trade, ally, go to <b>war</b> and sign <b>truces</b>.<br>• Every creature has a name, age and hunger. Animals breed (slowly — a herd takes years to fill the land); wolves and bears hunt.<br>• Inspect any person to see their <b>family tree</b> and <b>wealth</b>; inspect a country to <b>rename</b> it, set its <b>war policy</b> and <b>taxes</b>, and see its <b>currency, exchange rate and trade</b>.<br>• <b>Nations</b> tools: declare war, make peace, ally, make a tributary, free, annex, cede a town, grant independence, start a revolt, found a nation or move a capital — pick the tool, then click countries or towns on the map. A town's panel can also cede it to another country.<br>• <b>Borders</b>: a new town holds a small, uneven patch of land. It grows only where its people walk — tile by tile along its edge — and stops wherever it meets another town's border; bigger towns can hold more land. <b>Draw Border</b> and <b>Erase Border</b> (Map tools): click a town to choose it, then paint land into or out of its border. A town never grows back into land you erased from it.<br>• <b>Flags</b>: every country flies its own flag — on the map, its armies and its generals. Redesign it on the country's Overview tab: background pattern, three colours, a symbol and its colour, and the country's map colour. Countries raise a new flag when their government changes, and sometimes when a new royal house takes the throne (a flag the gods designed stays); the Overview tab keeps every <b>past flag</b> with the years it flew and why it came down.<br>• <b>Royal Clans</b>: the family of a reigning king, queen, emperor or sultan is a Royal Clan — their family trees are framed in gold, the monarch wears a crown and princes, princesses and consorts get their titles.<br>• <b>Armies</b>: each town's soldiers form a <b>division</b> that camps, marches, besieges and fights together, every soldier keeping a place in its formation. Zoomed out, each division shows as a banner with its soldier count — click it for its panel; a country's <b>Armies</b> tab lists them all. With <b>Warfare</b> a division gets a <b>general</b>, who picks its formation (column, line, wedge, encirclement), stance (aggressive, balanced, defensive) and attack move (charge, hold the line, volley fire) from the odds, the soldiers' weapons and their own character; <b>Military Tactics</b> adds squares, skirmish lines and flanking attacks. A besieged town shows how much of it the enemy has <b>occupied</b>; at 100% it falls.<br>• <b>Town walls</b>: with Warfare, the towns of a country raise a wall right round their heart — homes, temple and palace inside, fields outside — with a <b>gate</b> wherever a road passes and towers along the way: a log <b>Palisade</b> first, a <b>Stone Wall</b> with Fortification and a low <b>Bastion Wall</b> once they also know Gunpowder. Soldiers stand guard on the gatehouses and towers; from there they shoot further and take less harm, and swordsmen can't reach them. While the wall is whole no enemy can occupy any of the town: a besieging army must batter a <b>breach</b> first (swords barely scratch it, gunpowder and siege guns do far more). Broken sections turn to rubble that builders clear and rebuild; quiet years mend the rest. Nobody walks through a standing wall: people, animals and armies go round to a <b>gate</b>, and the gates are shut to the town's enemies, who must break a section down to get in. Builders finish the circuit whatever stands in the way — any of the town's own buildings on the line is pulled down for it.<br>• <b>Calendar</b>: the year has 12 months of 30 days; the top bar shows today's date and season, and births, deaths, reigns, wars, foundings and the chronicle are dated to the day.<br>• <b>Reform & crown</b>: on a country's Overview tab, pick any form of government (a Japanese confederacy becomes a <b>Shogunate</b>) or choose any citizen as ruler — the gods' choice gains <b>Divine Right</b>: never voted out, and the realm is calmer under them. A person's panel has a <b>Make ruler</b> button too.<br>• <b>Esc</b> puts the Inspect tool back in your hand (press again to close the panel).<br>• <b>Map</b> tools colour the land by country, settlement, heritage or culture, with a legend of who holds how much.<br>• <b>Laws</b> in the top bar can forbid wars, truces, alliances, independence or revolts, or approve new eras automatically; <b>Sound: On/Off</b> toggles sound effects.<br>• Everyone has <b>four traits</b> and a <b>happiness</b>. Meals, money, friends, marriage and babies cheer people up; deaths in the family, hunger, illness, war and taxes above 10% bring them down. A town's average happiness sets its <b>unrest</b> — long misery ends in a revolt or riots that topple the ruler. See it all with the <b>Happiness</b> map view.<br>• <b>Religions</b> arise among cultures that know Mysticism; scholars write holy books that become divine scripture, and states adopt a state religion and press their people to convert (see the <b>Faiths</b> tab, the <b>Religions</b> map view and the <b>Found Religion</b> tool). <b>Rain</b> greens the land; <b>droughts</b> halve harvests until they break.<br>• Towns whose culture knows Currency build a <b>market</b>. People spend their own money there on meals, fine clothes, furniture, tools, medicine, books, jewelry and later radios and phones; the takings pay the town's workers and the state's tax. A town's panel shows its prices, sales and recent purchases.<br>• Literate cultures <b>write books</b> — poems, epics, histories, plays, philosophy, science and later novels. See them in a culture's <b>Books</b> tab with how often each has been read. <b>Writers</b> work on books at the library or at home; <b>clergy</b> preach at temples, win converts and write sermons, hymns and theology; rulers, heirs, consorts, the rich and war heroes sometimes publish an <b>autobiography</b>. People read their culture's books at the library or at home, and buy copies at the market, paying the author a share.<br>• Weapons, armor and helmets follow each people's style (katana, scimitar, talwar, dao, macuahuitl, kabuto…), and cars, trains, planes and ships get new models as technology advances.<br>• <b>Reproduce</b> (Powers) makes married women under the brush expect a child with their spouse. <b>Family Tree</b> (Map) shows a person's family tree and links their living relatives on the map.<br>• Countries at war build <b>warships</b> (Navigation and Gunpowder) and <b>battleships</b> (Steam Power and Steel) at their <b>ports</b>, and send them home to their berths in peace. Fleets hunt enemy ships and shell people on the shore; the <b>Warship</b> Nations tool launches one from any coastal town. Click a ship to inspect it.<br>• Place <b>gold or silver</b> near a town and a <b>rush</b> begins: prospectors dig it by hand, even before mines.<br>• A culture waits for <b>your approval</b> before entering a new era — use <b>Eras</b> in the top bar (or switch on automatic approval there). War slows a culture's research by up to half.<br>• Research is slow and capped at 3,000 points a year per culture — a full tech tree takes about two thousand years.<br>• Merchants carry goods between towns. Travellers use carts, cars, trains and planes once their culture discovers them.<br>
+  • <b>Roads</b> are laid on purpose, not worn in by feet: each finished building gets a lane to its town, and every town paves a highway to one or two neighbours. Everything else is left to grass and forest.<br>
+  • <b>Harbours</b>: coastal towns build a <b>Dock</b> (Fishing) and, once they are large and know Sailing, a <b>Port</b> on the open sea. Nobody puts to sea alone: travellers bound for another shore walk to a dock or port and wait for its ship. The ship takes everyone headed the same way, sails across, sets them down and comes home — docks run small ferry boats (sloops after Sailing), ports run big sailing ships and later steamships. The number on a ship at its berth is how many are aboard; click it to see who. <b>Merchants</b> sail their own small trading sloops (steam coasters later) from their town's dock or port; the boat waits at the far shore for the trip home.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Diseases</b>: <b>Plague</b> (deadly; survivors immune for life), <b>Cholera</b> (foul water; fierce but short — aqueducts and Sanitation check it), <b>Smallpox</b> (very catching; Vaccination ends it), <b>Influenza</b> (the most catching and mildest; immunity wears off) and <b>Leprosy</b> (slow, lingering, rarely cured). The sick lose health and pass it to their own kind nearby. Crowded towns now and then fall sick on their own; the chronicle announces each outbreak, each town it spreads to and its end. Hospitals, medicine and Sanitation help; <b>Bless</b> cures. Each disease has its own Powers tool.<br>• <b>Madness</b> (Powers) drives creatures under the brush mad for a year and a half: they attack anything alive they see, and those they attack fight back or flee.<br>• <b>Caffeine</b> (Powers) makes the people and animals under the brush move and work ten times faster for five years — they walk, build, farm, gather and hunt at ten times the pace, but they do not age or grow hungry any faster.<br>• <b>Grab</b> (Powers) picks up a person, an animal or a ship: drag it and let go to set it down somewhere else. People and animals land on the nearest dry ground; ships on the nearest water, and sail on from there.<br>• <b>Lightning</b>, <b>meteors</b> and <b>fire</b> strike ships too: warships and passenger ships lose hull and sink when it is gone, and their passengers swim for a nearby shore or drown. Raising land under a ship wrecks it; <b>Bless</b> mends hulls.<br>• <b>Technology powers</b>: a culture's Technology tab can <b>pause</b> its research, <b>unlock</b> any technology at once (with what it needs) or <b>remove</b> one (with what rests on it).<br>• <b>Homeless</b>: when a town has more people than homes, its newest arrivals are homeless and unhappy until new homes go up. A person's panel shows their <b>inventory</b> — weapon, armor, purse, load, tools, clothes, jewelry, home goods, gadget, books and any manuscript — and every book has its own cover.<br>• <b>Names</b>: each culture names people its own way — given name first (Aldo Rell), <b>family name first</b> like Koreans, Chinese and Japanese (Kim Minjun), or by the father's name like Arabs (Omar ibn Yusuf Haddad); some invented tongues use only the father's name (Tovak Aldoson). Korean, Chinese and Arab wives keep their own family name. A person's panel has separate fields for the given and family name.<br>• <b>Family lines</b>: war heroes, famous authors, the newly rich, town founders and others sometimes take a new family name and found a family line of their own — their young children follow and later children inherit it. Use <b>🌳 Found new family</b> in a person's panel to do it yourself; the family tree marks founders with 🌳.<br>• <b>Resettlement</b>: when a town of a country has too few people left, its capital sends families to repopulate it (about once every five years per town).<br>• <b>Meteor size</b>: with the Meteor selected, pick Pebble, Small, Medium, Large, Huge or Cataclysm in place of the brush.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½x, 1x, 3x, 10x, 30x, 100x, 250x. At 1x three days pass every second (a year takes two minutes)</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -8949,7 +9063,7 @@ function bindUI(){
       case 'religion':openPanel('religion',+id);break;
       case 'fav':{const [k,i]=id.split(':');const o=favObj(k,+i);if(!o)break;if(k==='s'){openPanel('ship',o.id);centerOn(o.x,o.y);}else{openPanel(o.sp==='human'?'human':'animal',o.id);if(!o.dead)centerOn(o.x,o.y);}break;}
       case 'unfav':{const [k,i]=id.split(':');toggleFav(k,+i);renderPanel(true);break;}
-      case 'flagrnd':{const k=G.countries.get(+id);if(k){const keep=k.color;k.flag=randomFlag(k);k.color=keep;renderPanel(true);}break;}
+      case 'flagrnd':{const k=G.countries.get(+id);if(k){const keep=k.color;godFlagEdit(k);k.flag=randomFlag(k);k.color=keep;renderPanel(true);}break;}
       case 'flagmap':{const k=G.countries.get(+id);if(k){k.color=flagOf(k).c1;G.ovDirty=true;renderPanel(true);}break;}
       case 'army':{const a=G.armies&&G.armies.get(+id);if(a){openPanel('army',a.id);centerOn(a.ax,a.ay);}break;}
       case 'ship':{const s=(G.navy||[]).find(x=>x.id===+id);if(s){openPanel('ship',s.id);centerOn(s.x,s.y);}break;}
@@ -9245,6 +9359,8 @@ function migrateSave(ver){
   for(const u of G.units)if(u.held)u.held=false;
   for(const s of G.navy||[])if(s.held)s.held=false;
   for(const f of G.ferries)if(f.held)f.held=false;
+  /* worlds from before planned roads */
+  if(!(G.roadVer>=2)){replanRoads();G.roadVer=2;}
   /* people from before naming styles are named the way their culture names people */
   migrateNames();
   /* armouries always hold one count per weapon and armour type */
@@ -10227,6 +10343,9 @@ function drawGeneralFlag(ctx,u,px,py,w){
    FLAGS & ROYAL CLANS
    - Every country flies a pixel flag: a background pattern in up to three colours and a
      symbol. Countries get one when founded; the player can redesign it in the country panel.
+   - A country raises a new flag when its government changes, and sometimes when a new royal
+     house takes the throne (never over a flag the gods designed). Every flag it flew is kept,
+     with the years it flew and why it was replaced.
    - The family of a reigning monarch is a Royal Clan: their family trees are drawn in gold.
    ===================================================================== */
 const FLAG_W=24,FLAG_H=16;
@@ -10273,10 +10392,36 @@ function randomFlag(k){
   return {bg,c1,c2,c3,sym,sc};
 }
 function flagOf(k){if(!k.flag)k.flag=randomFlag(k);return k.flag;}
+/* ---------------- flags of the past ---------------- */
+const flagCopy=f=>({bg:f.bg,c1:f.c1,c2:f.c2,c3:f.c3,sym:f.sym,sc:f.sc});
+/* the flag now flying goes into the country's history: the years it flew, and why it came down */
+function retireFlag(k,why){
+  const H=k.flagHist=k.flagHist||[],from=k.flagFrom!==undefined?k.flagFrom:k.founded;
+  H.push({flag:flagCopy(flagOf(k)),from,until:G.year,why:why||''});
+  if(H.length>40)H.shift();
+  k.flagFrom=G.year;
+}
+/* a new flag for a new era; a flag the gods designed stays */
+function adoptFlag(k,why){
+  if(k.flagCustom||k.flagFrom===G.year&&k.flagHist&&k.flagHist.length)return false;
+  retireFlag(k,why);k.flag=randomFlag(k);
+  log(`The ${k.name} raised a new flag`,'country');
+  return true;
+}
+/* the gods redesign a flag: everything changed while the panel stays open counts as one redesign */
+function godFlagEdit(k){if(UI.flagEdit===k.id)return;retireFlag(k,'redesigned by the gods');UI.flagEdit=k.id;k.flagCustom=true;}
+function pastFlags(k){
+  const H=k&&k.flagHist;if(!H||!H.length)return '';
+  const since=k.flagFrom!==undefined?k.flagFrom:k.founded;
+  return `<div class="sec">PAST FLAGS</div><div class="pastflags">`+
+    `<div class="pf now">${flagImgOf(flagOf(k),18,k.name)}<span>Year ${since} – today</span><span class="dim">flying now</span></div>`+
+    H.slice().reverse().map(e=>`<div class="pf">${flagImgOf(e.flag,18,k.name)}<span>Year ${e.from} – ${e.until}</span><span class="dim">${esc(e.why||'')}</span></div>`).join('')+`</div>`;
+}
 const flagCache=new Map();
 /* the flag as a 24×16 pixel canvas */
-function flagCanvas(k){
-  const f=flagOf(k),key=`${f.bg}|${f.c1}|${f.c2}|${f.c3}|${f.sym}|${f.sc}`;
+function flagCanvas(k){return flagCanvasOf(flagOf(k));}
+function flagCanvasOf(f){
+  const key=`${f.bg}|${f.c1}|${f.c2}|${f.c3}|${f.sym}|${f.sc}`;
   let cv=flagCache.get(key);if(cv)return cv;
   cv=makeCanvas(FLAG_W,FLAG_H);const x=cv.getContext('2d');
   const R=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(a,b,w,h);};
@@ -10306,12 +10451,14 @@ function flagCanvas(k){
   flagCache.set(key,cv);return cv;
 }
 const flagUrlCache=new Map();
-function flagURL(k){
-  const cv=flagCanvas(k);let u=flagUrlCache.get(cv);if(u)return u;
+function flagURL(k){return flagURLOf(flagOf(k));}
+function flagURLOf(f){
+  const cv=flagCanvasOf(f);let u=flagUrlCache.get(cv);if(u)return u;
   const big=makeCanvas(FLAG_W*2,FLAG_H*2),x=big.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(cv,0,0,FLAG_W*2,FLAG_H*2);
   u=big.toDataURL();if(flagUrlCache.size>400)flagUrlCache.clear();flagUrlCache.set(cv,u);return u;
 }
-function flagImg(k,h){h=h||14;return `<img class="flag" src="${flagURL(k)}" width="${Math.round(h*1.5)}" height="${h}" alt="Flag of ${esc(k.name)}">`;}
+function flagImg(k,h){return flagImgOf(flagOf(k),h,k.name);}
+function flagImgOf(f,h,name){h=h||14;return `<img class="flag" src="${flagURLOf(f)}" width="${Math.round(h*1.5)}" height="${h}" alt="Flag of ${esc(name)}">`;}
 /* the editor on a country's overview tab */
 function flagEditor(k){
   const f=flagOf(k);
@@ -10327,7 +10474,7 @@ function flagEditor(k){
 function flagInput(el,k){
   const f=flagOf(k),key=el.dataset.flag;
   if(key==='map'){k.color=el.value;G.ovDirty=true;if(typeof renderLegend==='function')renderLegend();}
-  else f[key]=el.value;
+  else{if(f[key]===el.value)return;godFlagEdit(k);f[key]=el.value;}
   const img=document.querySelector('#panelBody .flagbig');if(img)img.src=flagURL(k);
 }
 
@@ -10538,7 +10685,7 @@ const KO={
 'Terrain':'지형','Life':'생명','Powers':'권능','Nations':'국가','Map':'지도',
 'Raise':'올리기','Lower':'내리기','Ocean':'대양','Water':'물','Sand':'모래','Grass':'풀','Forest':'숲','Hills':'언덕','Mountain':'산','Snow':'눈','Cut Trees':'벌목','Stone':'돌','Iron':'철','Gold':'금','Silver':'은','Wood':'나무','Food':'식량','Ore':'광석','Hide':'가죽',
 'Sheep':'양','Cow':'소','Deer':'사슴','Rabbit':'토끼','Chicken':'닭','Wolf':'늑대','Bear':'곰','Human':'인간','Humans':'인간',
-'Inspect':'살펴보기','Grab':'집기','Pick up a person, an animal or a ship and drag it somewhere else. Drag empty ground to pan.':'사람, 동물, 배를 집어 다른 곳으로 끌어 옮깁니다. 빈 땅을 끌면 지도를 움직입니다.','Reproduce':'번식','Lightning':'번개','Meteor':'운석','Bless':'축복','Rain':'비','Fire':'불','Plague':'역병',
+'Inspect':'살펴보기','PAST FLAGS':'옛 깃발','flying now':'지금 휘날리는 깃발','redesigned by the gods':'신들이 새로 그림','Grab':'집기','Pick up a person, an animal or a ship and drag it somewhere else. Drag empty ground to pan.':'사람, 동물, 배를 집어 다른 곳으로 끌어 옮깁니다. 빈 땅을 끌면 지도를 움직입니다.','Reproduce':'번식','Lightning':'번개','Meteor':'운석','Bless':'축복','Rain':'비','Fire':'불','Plague':'역병',
 'Declare War':'선전포고','Make Peace':'평화 조약','Alliance':'동맹','Tributary':'조공국','Free':'해방','Annex':'병합','Cede Town':'도시 할양','Independence':'독립','Revolt':'반란','Found Nation':'건국','Warship':'전함','Battleship':'철갑 전함','Found Religion':'종교 창시','Capital':'수도',
 'Countries':'나라','Settlements':'정착지','Heritage':'민족','Cultures':'문화','Religions':'종교','Happiness':'행복','Plain':'없음','Draw Border':'국경 그리기','Erase Border':'국경 지우기','Family Tree':'가계도','Favorites':'즐겨찾기',
 'Click anyone or any village to inspect it. Drag to pan.':'아무 사람이나 마을을 클릭해 살펴보세요. 드래그로 지도를 움직입니다.','Hold to raise land':'누르고 있으면 땅이 솟아오릅니다','Hold to lower land':'누르고 있으면 땅이 낮아집니다','Plant trees':'나무 심기','Remove trees':'나무 베기','Strike the land':'땅에 번개를 내리칩니다','Blast a crater':'운석으로 구덩이를 만듭니다','Heal, feed and bless creatures':'생명을 치유하고 먹이고 축복합니다','Married women under the brush conceive a child with their spouse':'붓 아래의 기혼 여성이 배우자와의 아이를 가집니다','Regrow grass and forests':'풀과 숲을 다시 자라게 합니다','Place stone deposits for quarries':'채석장을 위한 돌 매장지를 놓습니다','Place iron deposits for mines':'광산을 위한 철 매장지를 놓습니다','Place gold deposits for mines':'광산을 위한 금 매장지를 놓습니다','Place silver deposits for mines':'광산을 위한 은 매장지를 놓습니다','Burn trees and buildings':'나무와 건물을 태웁니다','Sicken creatures':'생명을 병들게 합니다','Click or drag on the map':'지도를 클릭하거나 드래그하세요',
@@ -10570,7 +10717,7 @@ const KO={
 'King':'국왕','Queen':'여왕','Emperor':'황제','Empress':'여제','Chieftess':'여족장','President':'대통령','Sultan':'술탄','Sultana':'술타나','Duke':'공작','Duchess':'여공작','Lord':'영주','Lady':'여영주','Shogun':'쇼군','Prince':'왕자','Princess':'공주',
 'Chosen by the gods':'신들이 선택함','chosen by the gods':'신들이 선택함','Reform & crown':'개혁과 즉위',
 /* armies */
-'Hull':'선체','Division':'사단','Formation':'대형','Stance':'태세','Attack move':'공격 기동','ORDERS':'명령','Warband':'전투단','Column':'종대','Line':'횡대','Wedge':'쐐기진','Square':'방진','Skirmish Line':'산개선','Encirclement':'포위진','Charge':'돌격','Hold the line':'전열 유지','Volley fire':'일제 사격','Flanking attack':'측면 공격','Encircle the town':'도시 포위','a loose crowd around its leader':'지도자 주위의 느슨한 무리','marching order, three abreast':'세 줄로 나란히 행군','a wide front, two or three ranks deep':'두세 줄 깊이의 넓은 전선','a spearhead to break the enemy line':'적 전열을 뚫는 창끝','a block facing every way, hard to break':'사방을 향한 단단한 방진','spread out to dodge arrows and bullets':'화살과 총알을 피하려 흩어짐','a ring closing around the enemy town':'적 도시를 둘러싸며 좁혀드는 고리','Without Warfare the soldiers fight as a warband with no general.':'전쟁술이 없으면 병사들은 장군 없이 전투단으로 싸웁니다.','Military Tactics would let the general form squares and skirmish lines and order flanking attacks.':'군사 전술을 익히면 장군이 방진과 산개선을 짜고 측면 공격을 명령할 수 있습니다.','This division has been disbanded — its soldiers went home, fell, or their town changed hands.':'이 사단은 해산되었습니다 — 병사들이 집에 갔거나, 전사했거나, 도시의 주인이 바뀌었습니다.','Disbanded':'해산됨','Casualties':'사상자','Victor':'승자','Result':'결과','Ended':'종료','Wars ever':'지금까지의 전쟁','Wars being fought':'진행 중인 전쟁','At war now':'지금 전쟁 중','No war has been fought yet.':'아직 전쟁이 없었습니다.','Truce — neither side prevailed':'휴전 — 어느 쪽도 이기지 못함','None — no clear winner':'없음 — 뚜렷한 승자 없음','Towns taken':'점령한 도시','People killed':'죽은 사람','Ships sunk':'격침한 배','Evenly matched':'호각','Began before records were kept':'기록 이전에 시작됨','Hull':'선체','Home port':'모항','Launched':'진수','This ship has been sunk or scuttled.':'이 배는 격침되었거나 자침되었습니다.',
+'Division':'사단','Formation':'대형','Stance':'태세','Attack move':'공격 기동','ORDERS':'명령','Warband':'전투단','Column':'종대','Line':'횡대','Wedge':'쐐기진','Square':'방진','Skirmish Line':'산개선','Encirclement':'포위진','Charge':'돌격','Hold the line':'전열 유지','Volley fire':'일제 사격','Flanking attack':'측면 공격','Encircle the town':'도시 포위','a loose crowd around its leader':'지도자 주위의 느슨한 무리','marching order, three abreast':'세 줄로 나란히 행군','a wide front, two or three ranks deep':'두세 줄 깊이의 넓은 전선','a spearhead to break the enemy line':'적 전열을 뚫는 창끝','a block facing every way, hard to break':'사방을 향한 단단한 방진','spread out to dodge arrows and bullets':'화살과 총알을 피하려 흩어짐','a ring closing around the enemy town':'적 도시를 둘러싸며 좁혀드는 고리','Without Warfare the soldiers fight as a warband with no general.':'전쟁술이 없으면 병사들은 장군 없이 전투단으로 싸웁니다.','Military Tactics would let the general form squares and skirmish lines and order flanking attacks.':'군사 전술을 익히면 장군이 방진과 산개선을 짜고 측면 공격을 명령할 수 있습니다.','This division has been disbanded — its soldiers went home, fell, or their town changed hands.':'이 사단은 해산되었습니다 — 병사들이 집에 갔거나, 전사했거나, 도시의 주인이 바뀌었습니다.','Disbanded':'해산됨','Casualties':'사상자','Victor':'승자','Result':'결과','Ended':'종료','Wars ever':'지금까지의 전쟁','Wars being fought':'진행 중인 전쟁','At war now':'지금 전쟁 중','No war has been fought yet.':'아직 전쟁이 없었습니다.','Truce — neither side prevailed':'휴전 — 어느 쪽도 이기지 못함','None — no clear winner':'없음 — 뚜렷한 승자 없음','Towns taken':'점령한 도시','People killed':'죽은 사람','Ships sunk':'격침한 배','Evenly matched':'호각','Began before records were kept':'기록 이전에 시작됨','Hull':'선체','Home port':'모항','Launched':'진수','This ship has been sunk or scuttled.':'이 배는 격침되었거나 자침되었습니다.',
 /* world panel */
 'THE WORLD OVER TIME':'시간에 따른 세계','OVER TIME':'시간에 따른 변화','Births':'출생','Deaths':'사망','Technologies known':'아는 기술','Technologies':'기술','Technology':'기술','Research':'연구','Researching now':'지금 연구 중','Available to research':'연구 가능','Discovered':'발견함','Locked':'잠김','Requires':'필요','Leads to':'다음 기술','Effects':'효과','Cost':'비용','Tap a technology to see what it does.':'기술을 누르면 효과를 볼 수 있습니다.','Collecting data — check back in a few years':'자료 수집 중 — 몇 년 뒤에 다시 보세요','No data this year':'올해 자료 없음','Nothing to rank yet.':'아직 순위를 매길 것이 없습니다.','Nothing matches.':'일치하는 것이 없습니다.','The chronicle is still empty — history is about to begin.':'연대기가 아직 비어 있습니다 — 역사가 곧 시작됩니다.','All':'전체','Military':'군사','Disasters':'재해','Newest first':'최신순','Oldest first':'오래된순','Newest':'최신','Oldest':'오래된','Deadliest':'가장 치명적','Most read':'가장 많이 읽힌','No countries yet.':'아직 나라가 없습니다.','No countries yet. Tribes found countries once they discover Leadership and grow to 10 people.':'아직 나라가 없습니다. 부족은 지도력을 발견하고 10명으로 늘어나면 나라를 세웁니다.','No cultures yet. Spawn some humans — they will gather and found one.':'아직 문화가 없습니다. 사람을 몇 명 만들어 보세요 — 모여서 문화를 세울 것입니다.','No country has minted money yet. A country mints its own currency once its culture discovers Currency.':'아직 화폐를 발행한 나라가 없습니다. 나라의 문화가 화폐를 발견하면 자국 화폐를 발행합니다.','Rulers':'통치자들','Population':'인구','Settlement':'정착지','Believers':'신자','Deity':'신','Scripture':'경전','Prophet':'예언자','Books written':'쓴 책','Books read':'읽은 책','Readers':'독자','Wrote':'씀','LIBRARY':'도서관','SACRED WRITINGS':'경전','BEING WRITTEN NOW':'지금 집필 중','Not yet written':'아직 쓰이지 않음','SAMPLE NAMES':'이름 예시','Bonuses':'보너스','SPECIES':'종',
 'No religion yet. Cultures that learn Mysticism may found one — or use the Found Religion tool in Nations.':'아직 종교가 없습니다. 신비주의를 배운 문화가 종교를 세울 수 있습니다 — 또는 국가 도구의 종교 창시를 쓰세요.',
@@ -10920,7 +11067,7 @@ Object.assign(KO,{
   'Palisade Tower':'목책 망루','Stone Tower':'석조 망루','Bastion':'능보','Wall':'성벽','Gate':'성문','Walls':'성벽',
   'whole':'온전함','breached':'뚫림','being built':'짓는 중','open in places':'군데군데 열림',
   'Holding off the enemy — no part of the town can be taken while the walls stand whole':'적을 막아 내는 중 — 성벽이 온전한 동안에는 도시의 어느 곳도 점령할 수 없습니다',
-  'Plague':'역병','Cholera':'콜레라','Smallpox':'천연두','Influenza':'독감','Leprosy':'나병','Madness':'광기',
+  'Plague':'역병','Cholera':'콜레라','Smallpox':'천연두','Influenza':'독감','Leprosy':'나병','Madness':'광기','Caffeine':'카페인','Creatures under the brush move and work ten times faster for five years':'붓 아래의 생명들이 5년 동안 열 배 빠르게 움직이고 일합니다','No creature here to give caffeine to.':'여기에는 카페인을 줄 생명이 없습니다.',
   'plague':'역병','cholera':'콜레라','smallpox':'천연두','influenza':'독감','leprosy':'나병',
   'Plague: deadly — few recover, survivors are immune for life':'역병: 치명적 — 회복하는 이가 드물고, 살아남으면 평생 면역',
   'Cholera: spreads through foul water; fierce but short (aqueducts and sewers check it)':'콜레라: 더러운 물로 퍼짐. 격렬하지만 짧음(수도교와 하수도가 막아 줌)',
@@ -10943,6 +11090,11 @@ Object.assign(KO,{
 Object.assign(KO_CAUSES,{cholera:'콜레라',smallpox:'천연두',influenza:'독감',leprosy:'나병'});
 const KO_DIS='(Plague|Cholera|Smallpox|Influenza|Leprosy)',KO_DISL='(plague|cholera|smallpox|influenza|leprosy)';
 KO_RX.unshift(
+  [/^The (.+) raised a new flag$/,m=>`${iga(NM(m[1]))} 새 깃발을 올렸습니다`],
+  [/^Year (\d+) – today$/,m=>`${m[1]}년 – 현재`],
+  [/^Year (\d+) – (\d+)$/,m=>`${m[1]}년 – ${m[2]}년`],
+  [/^the (.+) became the (.+)$/,m=>`${iga(NM(m[1]))} ${NM(m[2])}${J(NM(m[2]),'이','가')} 됨`],
+  [/^the House of (.+) took the throne$/,m=>`${m[1]} 가문이 왕위에 오름`],
   [/^The walls of (.+) were breached(?: by the (.+))?!$/,m=>`${m[1]}의 성벽이 ${m[2]?NM(m[2])+'에 의해 ':''}뚫렸습니다!`],
   [/^The (Palisade|Stone Wall|Bastion Wall) of (.+) was rebuilt as a (.+)$/,m=>`${m[2]}의 ${iga(TT(m[1]))} ${euro(TT(m[3]))} 다시 지어졌습니다`],
   [/^(Palisade|Stone Wall|Bastion Wall) · (\d+)\/(\d+) sections · (\d+) gates?, (\d+) towers? · (whole|breached|being built|open in places)(?: · (\d+)% where struck)?(?: · (\d+) on guard)?$/,
@@ -10956,6 +11108,9 @@ KO_RX.unshift(
   [new RegExp('^'+KO_DIS+' spread to (.+)$'),m=>`${iga(TT(m[1]))} ${m[2]}까지 퍼졌습니다`],
   [new RegExp('^The '+KO_DISL+' in (.+) has passed(?: — (\\d+) dead)?$'),m=>`${m[2]}의 ${iga(TT(m[1]))} 지나갔습니다${m[3]?` — ${m[3]}명 사망`:''}`],
   [new RegExp('^No one here can catch '+KO_DISL+' — they are immune or already sick\\.$'),m=>`이곳에는 ${TT(m[1])}에 걸릴 수 있는 이가 없습니다 — 모두 면역이거나 이미 앓고 있습니다.`],
+  [/^Creatures near (.+) were given caffeine$/,m=>`${m[1]} 근처의 생명들이 카페인을 먹었습니다`],
+  [/^Creatures in the wilds were given caffeine$/,()=>'야생의 생명들이 카페인을 먹었습니다'],
+  [/^On caffeine — moving and working ten times faster \((\d+) (years|months) left\)$/,m=>`카페인 — 열 배 빠르게 움직이고 일함 (${m[1]}${m[2]==='years'?'년':'개월'} 남음)`],
   [/^Madness seized creatures near (.+)$/,m=>`${m[1]} 근처의 생명들이 광기에 사로잡혔습니다`],
   [/^Madness seized creatures in the wilds$/,()=>'야생의 생명들이 광기에 사로잡혔습니다'],
   [/^By the will of the gods, the (.+) learned (.+?)(?: and (\d+) other technolog(?:y|ies))?$/,m=>`신들의 뜻에 따라 ${iga(NM(m[1]))} ${eulreul(TT(m[2]))} 익혔습니다${m[3]?` (다른 기술 ${m[3]}개와 함께)`:''}`],
@@ -11135,14 +11290,16 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   • 사람을 살펴보면 <b>가계도</b>와 <b>재산</b>을, 나라를 살펴보면 <b>이름 바꾸기</b>, <b>전쟁 정책</b>, <b>세금</b>, <b>화폐와 환율, 교역</b>을 볼 수 있습니다.<br>
   • <b>국가</b> 도구: 선전포고, 평화, 동맹, 조공국, 해방, 병합, 도시 할양, 독립, 반란, 건국, 수도 이전 — 도구를 고른 뒤 지도에서 나라나 도시를 클릭하세요.<br>
   • <b>국경</b>: 새 도시는 작은 땅을 가지며, 사람들이 걸어 다니는 곳으로 조금씩 넓어지다가 다른 도시의 국경에서 멈춥니다. <b>국경 그리기</b>와 <b>국경 지우기</b>(지도 도구)로 직접 바꿀 수 있습니다.<br>
-  • <b>깃발</b>: 나라마다 깃발이 있습니다. 나라의 개요 탭에서 무늬, 색, 상징을 바꿀 수 있습니다.<br>
+  • <b>깃발</b>: 나라마다 깃발이 있습니다. 나라의 개요 탭에서 무늬, 색, 상징을 바꿀 수 있습니다. 정부가 바뀌면 새 깃발을 올리고, 새 왕가가 왕위에 오를 때도 가끔 깃발을 바꿉니다(신들이 그린 깃발은 그대로 둡니다). 개요 탭에는 지금까지 휘날린 모든 <b>옛 깃발</b>이 휘날린 해와 내려간 까닭과 함께 남습니다.<br>
   • <b>왕족</b>: 군주의 가족은 금테 가계도로 표시되고, 군주는 왕관을 쓰며 왕자와 공주는 칭호를 얻습니다.<br>
   • <b>군대</b>: 도시의 병사들은 <b>사단</b>을 이루어 함께 야영하고, 행군하고, 포위하고, 싸웁니다. <b>전쟁술</b>을 익히면 <b>장군</b>이 대형(종대, 횡대, 쐐기진, 포위진), 태세, 공격 기동을 정합니다. 포위된 도시는 <b>점령률</b>을 보여 주며 100%가 되면 함락됩니다.<br>
   • <b>성벽</b>: 전쟁술을 익힌 나라의 도시는 중심부 둘레에 성벽을 두릅니다 — 집, 신전, 궁전은 안쪽에, 밭은 바깥에 둡니다. 길이 지나는 곳마다 <b>성문</b>을, 군데군데 망루를 세웁니다. 처음엔 통나무 <b>목책</b>, 축성술을 익히면 <b>석벽</b>, 화약까지 익히면 낮은 <b>능보 성벽</b>입니다. 병사들이 성문과 망루에서 지키며, 그곳에서는 더 멀리 쏘고 피해를 덜 받고, 검병은 그들에게 닿지 못합니다. 성벽이 온전한 동안에는 적이 도시의 어느 곳도 점령할 수 없어, 포위군은 먼저 <b>돌파구</b>를 내야 합니다(칼로는 거의 흠집도 못 내고, 화약과 공성포가 훨씬 세게 부숩니다). 무너진 구간은 잔해가 되어 건축가가 치우고 다시 쌓으며, 평화로운 해에는 나머지도 고쳐집니다. 서 있는 성벽은 아무도 지나갈 수 없습니다. 사람, 동물, 군대는 <b>성문</b>으로 돌아가야 하고, 성문은 도시의 적에게 닫혀 있어 적은 성벽 한 구간을 부숴야 들어올 수 있습니다. 건축가들은 무엇이 막고 있든 성벽을 끝까지 둘러쌓으며, 성벽 자리에 선 도시 자신의 건물은 허물어 버립니다.<br>
+  • <b>길</b>은 발길에 닳아 생기지 않고 계획해서 놓습니다. 다 지은 건물마다 마을로 이어지는 길이 나고, 도시마다 이웃 도시 한두 곳으로 큰길을 냅니다. 나머지 땅은 풀과 숲으로 남겨 둡니다.<br>
   • <b>항구</b>: 해안 도시는 <b>부두</b>(어업)를 짓고, 커져서 항해술을 알게 되면 탁 트인 바다에 <b>항구</b>를 짓습니다. 아무도 혼자 바다에 나가지 않습니다. 다른 해안으로 가는 사람은 부두나 항구로 걸어가 배를 기다립니다. 배는 같은 방향으로 가는 사람들을 모두 태우고 건너가 내려 준 뒤 돌아옵니다. 부두는 작은 나룻배(항해술 이후 범선)를, 항구는 큰 범선과 나중에는 증기선을 운항합니다. 정박한 배 위의 숫자는 탄 사람 수이며, 배를 클릭하면 누가 탔는지 볼 수 있습니다. <b>상인</b>은 자기 도시의 부두나 항구에서 작은 무역 범선(나중에는 증기 연안선)을 타고 떠나며, 배는 돌아오는 길을 위해 건너편 해안에서 기다립니다. 전쟁 중인 나라는 <b>항구</b>에서 군함을 띄우고, 평화로울 때 군함은 항구로 돌아옵니다.<br>
   • <b>피해와 잔해</b>: 전쟁, 불, 번개, 운석, 포격에 맞은 건물은 금이 가고 부서집니다. 무너진 건물은 <b>잔해</b>를 남기며, 건축가들이 잔해를 치워야 그 자리에 다시 지을 수 있습니다. 손상된 건물은 평화로울 때 수리됩니다.<br>
   • <b>질병</b>: <b>역병</b>(치명적; 살아남으면 평생 면역), <b>콜레라</b>(더러운 물로 퍼짐; 격렬하지만 짧음 — 수도교와 위생이 막아 줌), <b>천연두</b>(매우 잘 옮음; 예방 접종이 끝냄), <b>독감</b>(가장 잘 옮고 가장 가벼움; 면역이 사라짐), <b>나병</b>(느리게 퍼지고 오래가며 좀처럼 낫지 않음). 아픈 이는 체력을 잃고 가까운 같은 종에게 병을 옮깁니다. 붐비는 도시는 때때로 저절로 병이 돌며, 연대기가 발병, 다른 도시로의 전파, 종식을 알립니다. 병원, 약, 위생이 도움이 되고 <b>축복</b>은 병을 고칩니다. 질병마다 권능 도구가 있습니다.<br>
   • <b>광기</b>(권능)는 붓 아래의 생명을 1년 반 동안 미치게 합니다. 미친 생명은 눈에 보이는 모든 것을 공격하고, 공격받은 이들은 맞서 싸우거나 달아납니다.<br>
+  • <b>카페인</b>(권능)은 붓 아래의 사람과 동물이 5년 동안 열 배 빠르게 움직이고 일하게 합니다. 걷고, 짓고, 농사짓고, 모으고, 사냥하는 속도가 열 배가 되지만, 더 빨리 늙거나 배고파지지는 않습니다.<br>
   • <b>집기</b>(권능)는 사람, 동물, 배를 집어 듭니다. 끌어다 놓으면 다른 곳에 내려놓습니다. 사람과 동물은 가장 가까운 마른 땅에, 배는 가장 가까운 물 위에 내려앉아 그곳에서 다시 항해합니다.<br>
   • <b>번개</b>, <b>운석</b>, <b>불</b>은 배에도 떨어집니다. 군함과 여객선은 선체가 상하고 다 부서지면 가라앉으며, 탄 사람들은 가까운 해안으로 헤엄쳐 가거나 물에 빠져 죽습니다. 배 밑의 땅을 솟게 하면 배가 부서지고, <b>축복</b>은 선체를 고칩니다.<br>
   • <b>기술 권능</b>: 문화의 기술 탭에서 연구를 <b>멈추거나</b>, 어떤 기술이든 곧바로 <b>해금</b>하거나(필요한 기술과 함께), <b>제거</b>할 수 있습니다(그 기술에 기대는 기술과 함께).<br>
@@ -11310,7 +11467,7 @@ function spawnBands(){
 }
 function newWorld(o){
   rnd=mulberry32(o.seed||((Math.random()*2e9)|0));
-  resetState();GENERIC_LANG=makeLang();
+  resetState();G.roadVer=2;GENERIC_LANG=makeLang();
   humanCache.clear();bldCache.clear();vehCache.clear();SEA_ROUTES.clear();
   allocWorld(o.w,o.h);genTerrain(o.type);terVer++;renderAllTiles();flushTerrain();
   computeTerritory();renderOverlay();
