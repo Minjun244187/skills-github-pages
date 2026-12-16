@@ -2946,11 +2946,14 @@ function giveBirth(m){
 function attack(a,b){
   if(a.cd>0||b.dead)return;
   a.cd=a.sp==='human'?18:22;a.atkT=G.tick;
-  let dmg=a.sp==='human'?2+WEAPONS[a.weapon].dmg+(a.bDmg||0):(SPECIES[a.sp].dmg||1);
+  let dmg=a.sp==='human'?2+weaponDmg(a)+(a.bDmg||0):(SPECIES[a.sp].dmg||1);
+  if(a.sp==='human')wearWeapon(a);
   if(a.sp==='human'&&a.soldier){const v=G.villages.get(a.village);if(v&&v.hasBarracks)dmg*=1.2;if(a.army)dmg*=armyAtkMul(a,a);}
   if(a.riding)dmg*=RIDE_DMG;
   if(a.sp==='human')dmg*=heroMult(a)*luckMult(countryOf(a),'war')*skillMult(a,'soldier');
-  if(b.sp==='human')dmg=Math.max(.6,dmg-ARMORS[b.armor].def-(b.bDef||0));
+  /* someone riding in a vehicle: the blow lands on the vehicle */
+  if(b.sp==='human'&&b.veh&&VEH_HP[b.veh]&&hitVehicle(b,dmg*rand(.75,1.25),a))return;
+  if(b.sp==='human'){dmg=Math.max(.6,dmg-armorDef(b)-(b.bDef||0));wearArmor(b);}
   if(b.sp==='human'&&b.army)dmg*=armyDefMul(b,a);
   if(b.sp==='human'&&onFort(b))dmg*=.45;
   dmg*=rand(.75,1.25);
@@ -3825,6 +3828,7 @@ function runHumanTask(u){
     case 'army':armyMember(u,t);return;
     case 'buyarms':buyArmsTask(u,t);return;
     case 'tame':tameTask(u,t);return;
+    case 'mend':mendTask(u,t);return;
     case 'celebrate':celebrateTask(u,t);return;
     case 'rob':robTask(u,t);return;
     case 'steal':stealTask(u,t);return;
@@ -4176,6 +4180,7 @@ function uprising(v){
   if(k&&k.alive){
     const r=G.people.get(k.ruler);
     if(r&&!r.dead&&has4(r,'divine')&&chance(.6)){log(`Riots in ${v.name} broke against the divine authority of ${displayName(r)}`,'unrest',v.x,v.y);moodAll(v.members,8,'awed by the divine ruler','glory');return;}
+    if(!WORLD_RULES.revolutions){log(`Riots in ${v.name} were put down; by divine law the government of the ${k.name} stands`,'unrest',v.x,v.y);moodAll(v.members,-4,'saw the riots crushed','unrest');return;}
     log(`Riots in ${v.name} brought down ${r&&!r.dead?displayName(r):'the government'} of the ${k.name}`,'unrest',v.x,v.y);
     /* the toppled ruler is out for good: an election without them, or the people raise someone else */
     const old=k.ruler;endReign(k,'overthrown by riots');
@@ -5261,7 +5266,7 @@ function relocateCapital(k){
 }
 function fallCountry(k,by,quiet){
   if(!k.alive)return;
-  k.alive=false;k.fell=G.year;k.overlord=0;
+  k.alive=false;k.fell=G.year;k.fellT=G.tick;k.fellTo=by?by.id:0;k.overlord=0;
   for(const [oid,w] of k.wars){
     if(by&&oid===by.id)endWar(w,`The ${k.name} fell to the ${by.name}`,oid);
     else if(by)endWar(w,`Ended when the ${k.name} fell to the ${by.name}`,0);
@@ -5549,7 +5554,7 @@ function yearly(){
     /* governments evolve with ideas */
     const kc=G.cultures.get(k.culture);
     if(k.gov==='Chiefdom'&&(has(kc,'monarchy')||has(kc,'feudalism'))&&chance(.12))changeGov(k,pick(['Kingdom','Kingdom','Empire','Duchy']),'the chiefs crowned a monarch');
-    else if(!ELECTED.has(k.gov)&&has(kc,'democracy')&&chance(.025))changeGov(k,'Republic','a revolution');
+    else if(WORLD_RULES.revolutions&&!ELECTED.has(k.gov)&&has(kc,'democracy')&&chance(.025))changeGov(k,'Republic','a revolution');
   }
   if(WORLD_RULES.independence)independenceChecks();
   /* tributaries with grievances and strength may rise up */
@@ -5615,7 +5620,7 @@ function yearly(){
    ===================================================================== */
 const PRICE={food:1,wood:1.2,stone:1.5,ore:3,hide:2,gold:12,silver:6};
 const TRADE_RES=['food','wood','stone','ore'];
-const WORLD_RULES={wars:true,autoEra:false,revolts:true,truces:true,alliances:true,independence:true,popCap:1500,weather:true};
+const WORLD_RULES={wars:true,autoEra:false,revolts:true,revolutions:true,truces:true,alliances:true,independence:true,popCap:1500,weather:true};
 
 function currencyName(L){return makeName(()=>word(L,randi(1,2))+pick(['','o','an','a','i','ar','um','el','ix']),9);}
 function rateOf(kid){if(!kid)return 1;const k=G.countries.get(kid);return k&&k.cur?k.cur.rate:1;}
@@ -5911,9 +5916,9 @@ const CHRON_CAT={
   country:'nations',fall:'nations',found:'nations',join:'nations',abandon:'nations',grow:'nations',world:'nations',
   culture:'culture','culture-shift':'culture',tech:'culture',
   economy:'economy',trade:'economy',
-  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war',faith:'culture',book:'culture',army:'war',fort:'war',disease:'disasters',diseaseEnd:'disasters',family:'culture',resettle:'nations',legend:'culture',festival:'culture',crime:'nations',treaty:'nations',royalwed:'rulers',spy:'war',wonder:'culture',colony:'nations',siege:'war',merc:'war',debt:'economy',luck:'disasters',fortune:'disasters',lux:'economy',tame:'culture'
+  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war',faith:'culture',book:'culture',army:'war',fort:'war',disease:'disasters',diseaseEnd:'disasters',family:'culture',resettle:'nations',legend:'culture',festival:'culture',crime:'nations',treaty:'nations',royalwed:'rulers',spy:'war',wonder:'culture',colony:'nations',siege:'war',merc:'war',debt:'economy',luck:'disasters',fortune:'disasters',wreck:'war',lux:'economy',tame:'culture'
 };
-const CHRON_MINOR=new Set(['festival','tame','crime','fortune','book','tech','wedding','grow','join','abandon','culture-shift','army']);
+const CHRON_MINOR=new Set(['festival','tame','crime','fortune','wreck','book','tech','wedding','grow','join','abandon','culture-shift','army']);
 const CHRON_CATS=[['all','All'],['war','Wars'],['rulers','Rulers'],['nations','Nations'],['culture','Culture & science'],['economy','Economy'],['disasters','Disasters']];
 const CHRON_MAX=6000,STAT_MAX=360;
 
@@ -6063,8 +6068,11 @@ function shipThink(s,k){
     let best=null,bd=18;
     for(const o of G.navy){if(o===s||!k.wars.has(o.k))continue;const d=dist(o.x,o.y,s.x,s.y);if(d<bd){bd=d;best=o;}}
     if(best){s.tgt={ship:best.id};return goNear(s,best.x,best.y,D.range*.8);}
+    /* enemy passenger ships nearby */
+    const fe=nearestEnemyFerry(s,k,14);
+    if(fe){s.tgt={ferry:fe.id};return goNear(s,fe.x,fe.y,D.range*.8);}
     /* people already within cannon range */
-    const u=nearest(s.x,s.y,D.range,o=>o.sp==='human'&&!o.dead&&isEnemyOf(k,o)&&!onWaterOrAir(o));
+    const u=nearest(s.x,s.y,D.range,o=>o.sp==='human'&&!o.dead&&isEnemyOf(k,o)&&shipTargetOk(o));
     if(u){s.tgt={unit:u.id};s.path=null;return;}
     /* keep sailing for the chosen enemy town while it is still an enemy; otherwise pick the nearest one we can reach */
     let tv=s.tgtV&&G.villages.get(s.tgtV);
@@ -6113,16 +6121,17 @@ function navyTick(){
     if(s.cd>0)s.cd--;
     if((G.tick+s.think)%30===0)shipThink(s,k);
     /* in range of the target: stop and fire */
-    let tx=null,ty=null,tShip=null;
+    let tx=null,ty=null,tShip=null,tFerry=null;
     if(s.tgt&&s.tgt.ship){tShip=N2.find(o=>o.id===s.tgt.ship);if(tShip&&k.wars.has(tShip.k)){tx=tShip.x;ty=tShip.y;}else{s.tgt=null;tShip=null;}}
+    else if(s.tgt&&s.tgt.ferry){tFerry=G.ferries&&G.ferries.find(f=>f.id===s.tgt.ferry);if(tFerry&&k.wars.has(ferryCountry(tFerry))){tx=tFerry.x;ty=tFerry.y;}else{s.tgt=null;tFerry=null;}}
     else if(s.tgt&&s.tgt.unit){const u=G.byId.get(s.tgt.unit);if(u&&!u.dead&&isEnemyOf(k,u)){tx=u.x;ty=u.y;}else s.tgt=null;}
     if(tx===null&&k.wars.size&&s.cd===0){
       /* opportunistic shots at enemies that come within range */
-      const u=nearest(s.x,s.y,D.range,o=>o.sp==='human'&&!o.dead&&isEnemyOf(k,o)&&!onWaterOrAir(o));if(u){tx=u.x;ty=u.y;}
+      const u=nearest(s.x,s.y,D.range,o=>o.sp==='human'&&!o.dead&&isEnemyOf(k,o)&&shipTargetOk(o));if(u){tx=u.x;ty=u.y;}
     }
     if(tx!==null&&dist(tx,ty,s.x,s.y)<=D.range){
       s.path=null;s.dir=tx>s.x?1:-1;
-      if(s.cd===0){s.cd=D.cd;fireShip(s,k,D,tx,ty,tShip);}
+      if(s.cd===0){s.cd=D.cd;if(tFerry){addFx('ball',s.x+s.dir*.5,s.y-.4,{tx,ty});shellFerry(tFerry,D);}else fireShip(s,k,D,tx,ty,tShip);}
       continue;
     }
     /* sail along the route */
@@ -6148,7 +6157,8 @@ function fireShip(s,k,D,tx,ty,tShip){
   }
   addFx('boom',tx,ty,{r:.6,small:true});
   forNear(tx,ty,1.3,u=>{
-    if(u.sp!=='human'||u.dead||!isEnemyOf(k,u))return;
+    if(u.sp!=='human'||u.dead||!isEnemyOf(k,u)||!shipTargetOk(u))return;
+    if(u.veh&&VEH_HP[u.veh]){hitVehicle(u,D.dmg*rand(.6,1.2),s);return;}
     u.hp-=D.dmg*rand(.6,1.2);u.hitT=G.tick;mood(u,-6,'was shelled from the sea','war');
     if(u.hp<=0){
       const oc=countryOf(u),war=k.wars.get(oc);
@@ -6169,7 +6179,7 @@ function sinkShip(s,by,why){
   const k=G.countries.get(s.k),bk=by?G.countries.get(by.k):null;
   if(by){by.sank++;const w=bk&&bk.wars.get(s.k);if(w){w.sunk=w.sunk||{};w.sunk[by.k]=(w.sunk[by.k]||0)+1;}}
   if(why==='ran aground'){log(`⚓ The ${k?k.name+'\'s':''} ${SHIP_DEF[s.type].name.toLowerCase()} ${s.name} ran aground and was wrecked!`,'disaster',s.x,s.y);return;}
-  log(`⚓ The ${k?k.name+'\'s':''} ${SHIP_DEF[s.type].name.toLowerCase()} ${s.name} was sunk${by?' by the '+by.name+(bk?' of the '+bk.name:''):why?' '+why:''}!`,by?'war':'disaster',s.x,s.y);
+  log(`⚓ The ${k?k.name+'\'s':''} ${SHIP_DEF[s.type].name.toLowerCase()} ${s.name} was sunk${by?' by the '+by.name+(bk?' of the '+bk.name:''):why?' '+why:''}!`,by||why==='by enemy soldiers'?'war':'disaster',s.x,s.y);
 }
 
 /* =====================================================================
@@ -6682,7 +6692,7 @@ function ordinal(n){const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]
 function armyOf(u){return u&&u.army&&G.armies?G.armies.get(u.army)||null:null;}
 function hasGenerals(k){const c=G.cultures.get(k.culture);return has(c,'warfare');}
 function armyTech(k){const c=G.cultures.get(k.culture);return {gen:has(c,'warfare'),tac:has(c,'tactics')};}
-function armyPower(u){return (1+WEAPONS[u.weapon].dmg*.075+u.armor*.2)*(u.riding?1.25:1)*(u.hero?1.3:1);}
+function armyPower(u){return (1+weaponDmg(u)*.075+u.armor*.2*wearMult(u.awear))*(u.riding?1.25:1)*(u.hero?1.3:1);}
 
 /* ---------------- organisation (every 60 ticks) ---------------- */
 function musterPoint(v){
@@ -8253,7 +8263,7 @@ function spiesYear(){
     let mission=tech?'tech':'revolt';
     if(war&&towns.length>1&&chance(.4))mission='revolt';
     if(war&&ruler&&!ruler.dead&&villageOf(ruler)&&chance(.2))mission='kill';
-    if(mission==='revolt'&&towns.length<2)mission=tech?'tech':'';
+    if(mission==='revolt'&&(towns.length<2||!WORLD_RULES.revolts))mission=tech?'tech':'';
     if(!mission)continue;
     const tv=mission==='kill'?villageOf(ruler):mission==='revolt'?pick(towns.filter(v=>v.id!==o.capital)):(G.villages.get(o.capital)||pick(towns));
     if(!tv)continue;
@@ -8293,7 +8303,7 @@ function spyResolve(u,t,k,o,tv){
   }else if(t.mission==='revolt'){
     moodAll(tv.members,-25,'was stirred up by foreign agents','unrest');
     log(`🕵 Agents of the ${k.name} stirred up unrest in ${tv.name}`,'spy',tv.x,tv.y);
-    if(canSecede(tv)&&chance(.35))secede(tv,true);
+    if(WORLD_RULES.revolts&&canSecede(tv)&&chance(.35))secede(tv,true);
   }else if(t.mission==='kill'){
     const r=G.people.get(o.ruler);
     if(!r||r.dead||villageOf(r)!==tv)return;
@@ -8309,7 +8319,7 @@ function spyResolve(u,t,k,o,tv){
 
 /* ---------------- civil wars ---------------- */
 function civilWarCheck(k,heir){
-  if(!WORLD_RULES.wars||(k.vcount||0)<4||!chance(.45))return;
+  if(!WORLD_RULES.wars||!WORLD_RULES.revolutions||(k.vcount||0)<4||!chance(.45))return;
   const cap=G.villages.get(k.capital);if(!cap)return;
   const towns=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id&&v.id!==k.capital&&v.pop>=10).sort((a,b)=>b.pop-a.pop);
   const v=towns[0];if(!v)return;
@@ -8709,6 +8719,175 @@ function spectateFrame(now){
 }
 
 /* =====================================================================
+   WEAR, REPAIR AND WRECKS
+   Weapons and armour wear down in battle and fight worse as they do; a worn-out piece may
+   break. Once the fighting is over, people take their gear to the smithy (or mend it at
+   home) before going back to work. Carts, cars, trains, boats, ships and planes can be
+   wrecked by enemies in war, and soldiers on the shore attack enemy ships within reach.
+   ===================================================================== */
+const WEAR_FIX=20;                     /* gear this worn (of 100) goes in for repair */
+const wearMult=w=>1-.5*Math.min(1,(w||0)/100);
+/* how much of a weapon's punch is left */
+function weaponDmg(u){return WEAPONS[u.weapon].dmg*wearMult(u.wear);}
+function armorDef(u){return ARMORS[u.armor].def*wearMult(u.awear);}
+function wearWeapon(u){
+  if(u.sp!=='human'||!(u.weapon>0))return;
+  u.wear=(u.wear||0)+rand(.5,1.1);
+  if(u.wear>=100&&chance(.12)){
+    const n=weaponName(u);u.weapon=0;u.wear=0;armsChanged();addFx('poof',u.x,u.y-.6);
+    mood(u,-4,'their '+n.toLowerCase()+' broke','war');
+  }
+}
+function wearArmor(u){
+  if(u.sp!=='human'||!(u.armor>0))return;
+  u.awear=(u.awear||0)+rand(.4,.9);
+  if(u.awear>=100&&chance(.08)){u.armor=0;u.awear=0;armsChanged();addFx('poof',u.x,u.y-.4);mood(u,-4,'their armour fell apart','war');}
+}
+function needsMend(u){return (u.weapon>0&&(u.wear||0)>=WEAR_FIX)||(u.armor>0&&(u.awear||0)>=WEAR_FIX);}
+/* still in the fight: on campaign, guarding the walls during a war, or locked in combat */
+function stillFighting(u,k){
+  if(u.task&&['fight','army','march','siege','flee'].includes(u.task.type))return true;
+  if(u.task&&u.task.type==='garrison'&&k&&k.wars.size)return true;
+  const A=u.army?armyOf(u):null;if(A&&A.state!=='home')return true;
+  if(k&&k.wars.size&&G.tick-(u.hitT||-1e9)<TPY*.1)return true;
+  return false;
+}
+/* after battle: up to three at a time take their gear in to be mended */
+function repairVillage(v){
+  let busy=0;for(const m of v.members)if(m.task&&m.task.type==='mend')busy++;
+  if(busy>=3)return;
+  const k=v.country?G.countries.get(v.country):null;
+  for(const m of v.members){
+    if(busy>=3)break;
+    if(m.dead||m.age<14||m.veh||m.migr||m.outlaw||m.jailed>G.tick||!needsMend(m))continue;
+    if(m.task&&!PEACE_TASKS.has(m.task.type)&&m.task.type!=='soldier'&&m.task.type!=='garrison')continue;
+    if(stillFighting(m,k))continue;
+    let smithy=null;
+    for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.type==='smithy'&&b.done){smithy=b;break;}}
+    if(m.task)endTask(m);
+    m.task={type:'mend',bid:smithy?smithy.id:0,t:smithy?50:100,arrived:false};busy++;
+  }
+}
+function mendTask(u,t){
+  const v=villageOf(u);if(!v){endTask(u);return;}
+  if(!t.arrived){
+    const b=t.bid?G.buildings.get(t.bid):null;
+    if(t.bid&&(!b||!b.done)){t.bid=0;t.t=100;}
+    const r=goTo(u,b&&b.done?b.y*W+b.x:v.c,1);
+    if(r==='fail'){endTask(u);return;}
+    if(r==='moving')return;
+    t.arrived=true;
+  }
+  u.working=true;
+  if(t.t%20===0)addFx('spark',u.x+u.dir*.3,u.y-.5);
+  if(--t.t>0)return;
+  const st=v.stock,smithy=!!t.bid;
+  const fix=(key,cost)=>{
+    if(!((u[key]||0)>0))return;
+    const mat=cost&&(cost.ore?'ore':cost.hide?'hide':cost.wood?'wood':'');
+    if(smithy&&(!mat||(st[mat]||0)>=1)){if(mat)st[mat]-=1;u[key]=0;}
+    else u[key]=Math.max(0,u[key]-50);
+  };
+  if(u.weapon>0)fix('wear',W_COST[u.weapon]);
+  if(u.armor>0)fix('awear',A_COST[u.armor]);
+  mood(u,2,'mended their gear','');
+  endTask(u);
+}
+
+/* ---------------- vehicles ---------------- */
+const VEH_HP={cart:18,car:30,train:90,boat:14,sloop:28,ship:45,steamship:65,plane:26};
+const VEH_LOG=new Set(['train','ship','steamship','plane']);
+const VEH_WORD={cart:'cart',car:'car',train:'train',boat:'boat',sloop:'sloop',ship:'ship',steamship:'steamship',plane:'plane'};
+/* a blow meant for someone in a vehicle lands on the vehicle; true when it was absorbed */
+function hitVehicle(b,dmg,a){
+  const kind=b.veh;if(!kind||!VEH_HP[kind])return false;
+  if(b.vehK!==kind){b.vehK=kind;b.vdmg=0;}
+  b.vdmg+=dmg;b.hitT=G.tick;
+  addFx('hit',b.x,b.y-.3,{});
+  if(b.vdmg>=VEH_HP[kind])wreckVehicle(b,a);
+  return true;
+}
+function wreckVehicle(b,a){
+  const kind=b.veh;b.vehK=null;b.vdmg=0;
+  addFx('boom',b.x,b.y-.2,{r:.6,small:true});
+  const ak=a&&a.sp==='human'?G.countries.get(countryOf(a)):a&&a.k?G.countries.get(a.k):null;
+  if(VEH_LOG.has(kind))log(`${b.name}'s ${VEH_WORD[kind]} was destroyed${ak?' by the '+ak.name:''}`,'wreck',b.x,b.y);
+  const how={plane:'shot down',train:'wrecked'}[kind]||(WATER_VEH.has(kind)?'sunk':'wrecked');
+  if(kind==='plane'){
+    if(chance(.6)){b.veh=null;b.trip=null;killUnit(b,`died when their plane was ${how}`,a&&a.sp==='human'?a:null);return;}
+    endTrip(b);return;
+  }
+  if(WATER_VEH.has(kind)){
+    const L=findTile(b.x,b.y,3,walkable);
+    if(L>=0&&chance(.6)){b.trip=null;b.veh=null;b.x=L%W+.5;b.y=((L/W)|0)+.5;b.path=null;b.pgoal=-1;}
+    else{b.veh=null;b.trip=null;killUnit(b,`drowned when their ${VEH_WORD[kind]} was ${how}`,a&&a.sp==='human'?a:null);}
+    return;
+  }
+  if(kind==='cart'&&b.carry)b.carry=null;
+  endTrip(b);
+}
+
+/* ---------------- soldiers on the shore and warships against ships ---------------- */
+const FERRY_HP=60;
+function ferryCountry(f){const v=G.villages.get(f.vid);return v&&v.alive?v.country:0;}
+function shipFoes(x,y,kid,max,fn){
+  let n=0;
+  forNear(x,y,6,o=>{
+    if(n>=max||o.sp!=='human'||o.dead||o.age<16||o.veh||o.hidden||o.cd>0||o.held)return;
+    const ok=countryOf(o);if(!ok)return;const k=G.countries.get(ok);if(!k||!k.wars.has(kid))return;
+    if(!(o.soldier||o.weapon>0))return;
+    const reach=isRanged(o)?rangeOf(o):1.7;if(dist(o.x,o.y,x,y)>reach)return;
+    n++;fn(o,k);
+  });
+}
+function shotFx(o,x,y){
+  const wk=WEAPONS[o.weapon].kind;o.cd=18;o.atkT=G.tick;o.dir=x>o.x?1:-1;
+  if(wk==='bow'||wk==='crossbow')addFx('arrow',o.x,o.y-.5,{tx:x,ty:y-.3,bolt:wk==='crossbow'});
+  else if(['musket','rifle','mg','laser','plasma'].includes(wk))addFx('shot',o.x,o.y-.5,{tx:x,ty:y-.3,col:wk==='laser'?'#ff4040':wk==='plasma'?'#40f0ff':'#ffe14a',k:wk});
+  else addFx('hit',x,y-.3,{melee:true});
+  wearWeapon(o);
+}
+function shoreAttackTick(){
+  if(G.navy)for(const s of G.navy.slice()){
+    if(s.held||G.navy.indexOf(s)<0)continue;
+    shipFoes(s.x,s.y,s.k,3,(o,k)=>{
+      if(G.navy.indexOf(s)<0)return;
+      shotFx(o,s.x,s.y);s.hp-=(2+weaponDmg(o))*.6*rand(.8,1.2);s.hitT=G.tick;
+      if(s.hp<=0){const w=k.wars.get(s.k);if(w){w.sunk=w.sunk||{};w.sunk[k.id]=(w.sunk[k.id]||0)+1;}sinkShip(s,null,'by enemy soldiers');}
+    });
+  }
+  if(G.ferries)for(const f of G.ferries.slice()){
+    const kid=ferryCountry(f);if(!kid||G.ferries.indexOf(f)<0)continue;
+    shipFoes(f.x,f.y,kid,3,o=>{
+      if(G.ferries.indexOf(f)<0)return;
+      shotFx(o,f.x,f.y);f.dmg=(f.dmg||0)+(2+weaponDmg(o))/FERRY_HP*rand(.8,1.2);f.hitT=G.tick;
+      if(f.dmg>=1)sinkFerry(f,'by enemy fire');
+    });
+  }
+  /* merchants' boats tied up at an enemy's shore are burned */
+  for(const u of G.units){
+    if(u.dead||!u.mship)continue;const wi=u.mship.W;if(wi===undefined||wi<0)continue;
+    const kid=countryOf(u);if(!kid)continue;
+    const x=wi%W+.5,y=((wi/W)|0)+.5;let hit=false;
+    shipFoes(x,y,kid,1,o=>{shotFx(o,x,y);hit=true;});
+    if(hit&&chance(.3)){addFx('splash',x,y);addFx('fire',x,y);u.mship=null;}
+  }
+}
+/* warships hunt enemy passenger ships too */
+function nearestEnemyFerry(s,k,r){
+  let best=null,bd=r;
+  if(G.ferries)for(const f of G.ferries){const kid=ferryCountry(f);if(!kid||!k.wars.has(kid))continue;const d=dist(f.x,f.y,s.x,s.y);if(d<bd){bd=d;best=f;}}
+  return best;
+}
+function shellFerry(f,D){
+  f.dmg=(f.dmg||0)+D.dmg/FERRY_HP*rand(.8,1.2);f.hitT=G.tick;
+  addFx('boom',f.x,f.y-.2,{r:.6,small:true});
+  if(f.dmg>=1)sinkFerry(f,'by enemy fire');
+}
+/* who a warship may fire on: anyone in the open or in a boat, but not passengers below decks or planes */
+function shipTargetOk(o){return !o.hidden&&o.veh!=='plane';}
+
+/* =====================================================================
    EXTRAS: the yearly, per-village and per-tick hooks of the newer systems
    ===================================================================== */
 const EXT_VER=1;
@@ -8730,8 +8909,11 @@ function extrasVillage(v,c){
   tameVillage(v,c);
   crimeVillage(v);
   apprenticeVillage(v);
+  repairVillage(v);
 }
 function extrasTick(){
+  if(G.tick%6===3)shoreAttackTick();
+  if(G.tick%30===0)warViewCheck();
   if(G.tick%20===0)for(const v of G.villages.values())if(v.alive&&v.fest)festTick(v);
   if(G.armies){
     if(G.tick%5===0)for(const a of G.armies.values())engineStep(a);
@@ -9155,6 +9337,7 @@ function render(){
   // labels
   ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
   if(viewOpts.names)drawLabels(ctx,z,ox,oy);
+  if(UI.viewMode==='wars')drawWarLines(ctx,z,ox,oy);
   drawArmyMarkers(ctx,z,ox,oy);
   drawFlash(ctx);
   drawMini();
@@ -9369,7 +9552,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
    ===================================================================== */
 const $=id=>document.getElementById(id);
 const UI={grab:null,flagEdit:null,tool:'inspect',cat:'powers',brush:2,meteorR:4,speed:1,prevSpeed:1,panel:null,painting:false,lastSpawn:0,lastTile:-1,lastApply:0,viewMode:'countries',pick:null,hoverName:'',legend:[]};
-try{const m=localStorage.getItem('pixel-genesis-view');if(['countries','villages','heritage','cultures','mood','none'].includes(m))UI.viewMode=m;}catch(e){}
+try{const m=localStorage.getItem('pixel-genesis-view');if(['countries','villages','heritage','cultures','faith','mood','wars','none'].includes(m))UI.viewMode=m;}catch(e){}
 const SPEEDS=[0,.5,1,3,10,30,100,250];
 const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
 /* meteor sizes: the crater radius in tiles */
@@ -9757,6 +9940,7 @@ function activityOf(u){
     case 'rob':return 'Lying in wait to rob '+nm(t.target);
     case 'steal':return 'Raiding the stores of '+vn(t.vid);
     case 'jailed':return 'Locked in jail';
+    case 'mend':return t.bid?'Repairing their gear at the smithy':'Mending their gear at home';
     case 'tame':{const p=G.byId.get(t.target);return p?(p.sp==='wolf'?'Taming a wolf':'Taming a wild horse'):'Taming an animal';}
     case 'buyarms':return (t.stage==='out'?'Going to buy arms in '+vn(t.vid):t.got?'Bringing new arms home':'Returning home')+vehText(u);
     case 'write':return (t.arrived?'Writing ':'Going to write ')+(u.ms?`"${u.ms.title}" (${Math.round(u.ms.prog*100)}%)`:'');
@@ -9830,8 +10014,9 @@ const CARRY_NAME={food:'food',wood:'wood',stone:'stone',ore:'ore',hide:'hides',g
 function inventoryView(u,c){
   const o=u.own||NO_OWN,S=[];
   const slot=(ic,label,val,on)=>S.push(`<div class="islot${on?'':' empty'}"><span class="iic" aria-hidden="true">${ic}</span><span><span class="dim">${label}</span><br>${val}</span></div>`);
-  slot('⚔','Weapon',esc(weaponName(u)),u.weapon>0);
-  slot('🛡','Armor',esc(armorName(u)),u.armor>0);
+  const cond=w=>` <span class="dim">· condition ${Math.max(0,100-Math.round(w||0))}%</span>`;
+  slot('⚔','Weapon',esc(weaponName(u))+(u.weapon>0&&(u.wear||0)>=1?cond(u.wear):''),u.weapon>0);
+  slot('🛡','Armor',esc(armorName(u))+(u.armor>0&&(u.awear||0)>=1?cond(u.awear):''),u.armor>0);
   if(!u.dead){syncMoney(u);slot('💰','Purse',esc(fmtMoney(u.money,u.cur)),goldOf(u)>=1);}
   const cr=u.carry;slot('🎒','Carrying',cr&&cr.n>0?`${Math.max(1,Math.round(cr.n))} ${esc(CARRY_NAME[cr.t]||cr.t)}${cr.trade?' (trade goods)':''}`:'nothing',!!(cr&&cr.n>0));
   slot('🔨','Tools',o.tools?'Good tools':'plain tools',!!o.tools);
@@ -10034,11 +10219,12 @@ function rulersList(k){
 function countryPanel(k,P){
   let tab=P.tab||'overview';
   const c=G.cultures.get(k.culture),cap=G.villages.get(k.capital),r=G.people.get(k.ruler);
-  const tabs=k.alive?['overview','diplomacy','armies','wars','economy','stats','history']:['history','wars','stats'];
+  const tabs=k.alive?['overview','diplomacy','armies','wars','economy','stats','history']:['rulers','history','wars','stats'];
   if(!tabs.includes(tab))tab=tabs[0];
   let h=`<div class="tabs">${tabs.map(t=>`<button data-act="tab" data-id="${t}" class="${tab===t?'on':''}">${cap1(t)}</button>`).join('')}</div>`;
   h+=`<div class="kv"><span>Name</span><span><input type="text" id="kName" value="${esc(k.name)}" maxlength="40" style="width:100%" aria-label="Country name"></span></div>`;
   if(!k.alive)h+=`<div class="kv"><span>Status</span><span style="color:#ff6a5a">Founded in year ${k.founded}, fell in year ${k.fell}</span></div>`;
+  if(tab==='rulers')return {html:h+fallenRulersView(k)};
   if(tab==='stats'){P.slow=true;return {html:h+countryStatsView(k)};}
   if(tab==='wars'){P.slow=true;return {html:h+warsView(P,k)};}
   if(tab==='armies')return {html:h+countryArmiesView(k)};
@@ -10212,7 +10398,7 @@ function worldPanel(P){
   if(tab==='countries'){
     const ks=[...G.countries.values()].sort((a,b)=>(b.alive-a.alive)||(b.pop-a.pop));
     if(!ks.length)h+=`<p class="hint">No countries yet. Tribes found countries once they discover Leadership and grow to 10 people.</p>`;
-    h+=`<div class="list">`+ks.map(k=>`<button class="item ${k.alive?'':'dead'}" data-act="country" data-id="${k.id}"><i class="sw" style="background:${k.color}"></i><span class="grow">${esc(k.name)}</span>${k.alive?(k.wars.size?`<span class="tag war">WAR ×${k.wars.size}</span>`:'')+`<span class="dim">${k.pop} ppl · ${k.vcount||0} towns</span>`:'<span class="dim">fallen</span>'}</button>`).join('')+`</div>`;
+    h+=`<div class="list">`+ks.map(k=>`<button class="item ${k.alive?'':'dead'}" data-act="country" data-id="${k.id}"><i class="sw" style="background:${k.color}"></i><span class="grow">${esc(k.name)}</span>${k.alive?(k.wars.size?`<span class="tag war">WAR ×${k.wars.size}</span>`:'')+`<span class="dim">${k.pop} ppl · ${k.vcount||0} towns</span>`:`<span class="dim">fallen Y${k.fell}${(k.rulerHist||[]).length?' · '+k.rulerHist.length+' ruler'+(k.rulerHist.length>1?'s':''):''}</span>`}</button>`).join('')+`</div>`;
   }else if(tab==='cultures'){
     const cs=[...G.cultures.values()].sort((a,b)=>(b.alive-a.alive)||(b.pop-a.pop));
     if(!cs.length)h+=`<p class="hint">No cultures yet. Spawn some humans — they will gather and found one.</p>`;
@@ -10278,6 +10464,9 @@ function helpModal(){
   • <b>Warfare</b>: armies build catapults, cannons or artillery to batter walls, invade across the sea, need <b>supplies</b> carried by wagon when far from home (they starve without them), and rich nations hire <b>mercenaries</b>, who desert when unpaid.<br>
   • <b>Money and goods</b>: nations borrow when broke and pay interest; too much debt means bankruptcy. Towns may produce a <b>luxury</b> (silk, spice, wine, dyes, furs, incense) that makes everyone who trades for it happier — and nations go to war over them.<br>
   • <b>Divine favour</b>: the <b>Prophet</b> power makes a person found a religion; <b>Bless Nation</b> and <b>Curse Nation</b> (Nations tools) bring ten years of fortune or misfortune. <b>Spectate</b> (top bar) lets the camera follow the most exciting events by itself.<br>
+  • <b>Wear and repair</b>: weapons and armour wear down in battle (their condition shows in a person's panel) and may break. After the fighting, people take them to the smithy or mend them at home.<br>
+  • <b>Wrecks</b>: in war, carts, cars, trains, boats, ships and planes can be destroyed. Soldiers on the shore attack enemy warships and passenger ships, and warships hunt enemy passenger ships.<br>
+  • The <b>Wars</b> map view colours countries by war and peace and joins every pair of enemies with a line. The <b>Revolutions</b> law stops riots toppling rulers, revolutions and civil wars. A fallen country's panel lists all its rulers.<br>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½x, 1x, 3x, 10x, 30x, 100x, 250x. At 1x three days pass every second (a year takes two minutes)</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -10325,7 +10514,8 @@ function erasModal(){
 const LAWS=[['wars','Wars','Countries may declare war on each other.'],['truces','Truces','Countries at war may agree to a truce. Without it, wars end only by conquest.'],
   ['alliances','Alliances','Friendly countries may form alliances.'],['independence','Independence','Distant towns may break away peacefully.'],
   ['weather','Weather','Natural rain storms and droughts come and go.'],
-  ['revolts','Revolts','Miserable towns may rise up or riot, and tributaries may rebel.'],['autoEra','Automatic eras','Cultures enter new eras without waiting for your approval.']];
+  ['revolts','Revolts','Miserable towns may rise up or riot, and tributaries may rebel.'],
+  ['revolutions','Revolutions','Governments may be overthrown: riots topple rulers, revolutions bring republics and disputed thrones spark civil wars.'],['autoEra','Automatic eras','Cultures enter new eras without waiting for your approval.']];
 function lawsModal(){
   showModal(`<h2>WORLD LAWS</h2><p class="hint">Laws govern what countries and towns do on their own. Your Nations tools still work as divine overrides.</p><div class="list">`+
     LAWS.map(([k,n,d])=>`<label class="item law"><input type="checkbox" data-law="${k}" ${WORLD_RULES[k]?'checked':''}><span class="grow"><b>${n}</b><br><span class="dim">${d}</span></span><span class="tag ${WORLD_RULES[k]?'ally':'war'}">${WORLD_RULES[k]?'ALLOWED':'FORBIDDEN'}</span></label>`).join('')+
@@ -10720,7 +10910,7 @@ function applyWorld(s){
   if(s.lang)GENERIC_LANG=s.lang;
   if(s.rules)Object.assign(WORLD_RULES,s.rules);
   WORLD_RULES.autoEra=!!(s.rules&&s.rules.autoEra);
-  for(const k of ['revolts','truces','alliances','independence','weather'])WORLD_RULES[k]=!(s.rules&&s.rules[k]===false);
+  for(const k of ['revolts','revolutions','truces','alliances','independence','weather'])WORLD_RULES[k]=!(s.rules&&s.rules[k]===false);
   WORLD_RULES.popCap=s.rules&&s.rules.popCap>0?s.rules.popCap:1500;HUMAN_CAP=WORLD_RULES.popCap;
   const bw=$('bWars');if(bw){bw.textContent=WORLD_RULES.wars?'Wars: On':'Wars: Off';bw.classList.toggle('on',WORLD_RULES.wars);}
   renderAllTiles();flushTerrain();
@@ -11244,7 +11434,7 @@ function warsView(P,k){
    ===================================================================== */
 const HERITAGE_COL={european:'#338ced',persian:'#e76624',jewish:'#9887ef',japanese:'#eb6263',korean:'#c04ad0',chinese:'#d28e05',
   indian:'#e24d8b',arab:'#00a888',african:'#0aac23',mesoamerican:'#a8703a',polynesian:'#5ac8e8'};
-const VIEW_TITLE={faith:'Main religion of each settlement',mood:'Happiness of each settlement',countries:'Countries',villages:'Settlements',heritage:'Heritage — the largest people in each settlement',cultures:'Cultures',none:''};
+const VIEW_TITLE={faith:'Main religion of each settlement',mood:'Happiness of each settlement',countries:'Countries',villages:'Settlements',heritage:'Heritage — the largest people in each settlement',cultures:'Cultures',wars:'Wars — who is fighting whom',none:''};
 function hslHex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
   return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');}
 function villageColor(v){return hslHex((v.id*137.508)%360,55,52);}
@@ -11265,6 +11455,7 @@ function regionStyle(v,mode){
       const col=['#c8322a','#e8875a','#b8b2a6','#6aaee0','#2a6fc0'][b],lab=['Miserable','Unhappy','Content','Happy','Joyful'][b];
       return {key:'m'+b,col,strong:true,lg:'m'+b,label:lab,ord:4-b};}
     case 'faith':{const f=townFaith(v),r=relOf(f.id);return r?{key:'r'+r.id,col:r.color,strong:true,lg:'r'+r.id,label:r.name,act:['religion',r.id]}:{key:'r0',col:'#9a9a9a',strong:false,lg:'r0',label:'No religion'};}
+    case 'wars':return warRegion(v);
     case 'cultures':{const c=G.cultures.get(v.culture);return c?{key:'c'+c.id,col:c.color,strong:true,lg:'c'+c.id,label:c.name,act:['culture',c.id]}:null;}
     default:{
       const k=v.country?G.countries.get(v.country):null;
@@ -11310,7 +11501,7 @@ const NATION_TOOLS={
   n_bless: {name:'Bless Nation',steps:['Click a country to give it ten years of good fortune'],pick:['k']},
   n_curse: {name:'Curse Nation',steps:['Click a country to give it ten years of misfortune'],pick:['k']},
 };
-const VIEW_TOOLS=[['v_countries','Countries'],['v_villages','Settlements'],['v_heritage','Heritage'],['v_cultures','Cultures'],['v_faith','Religions'],['v_mood','Happiness'],['v_none','Plain']];
+const VIEW_TOOLS=[['v_countries','Countries'],['v_villages','Settlements'],['v_heritage','Heritage'],['v_cultures','Cultures'],['v_faith','Religions'],['v_mood','Happiness'],['v_wars','Wars'],['v_none','Plain']];
 /* the two new toolbar tabs */
 TOOL_DEFS.nations=Object.keys(NATION_TOOLS).map(id=>[id,NATION_TOOLS[id].name]);
 TOOL_DEFS.map=[...VIEW_TOOLS,['b_draw','Draw Border'],['b_erase','Erase Border'],['f_family','Family Tree'],['f_favs','Favorites']];
@@ -11321,7 +11512,7 @@ TOOL_HINT.f_favs='Open your list of favorite people, animals and ships';
 TOOL_HINT.f_family='Click a person to see their family tree and find their relatives on the map';
 CAT_NAMES.nations='Nations';CAT_NAMES.map='Map';
 for(const id in NATION_TOOLS)TOOL_HINT[id]=NATION_TOOLS[id].steps.join(', then ').toLowerCase().replace(/^./,c=>c.toUpperCase());
-Object.assign(TOOL_HINT,{v_countries:'Colour the map by country',v_villages:'Colour each settlement\'s land',v_heritage:'Colour the map by the largest people in each settlement',v_cultures:'Colour the map by culture',v_faith:'Colour each settlement by its main religion',v_mood:'Colour each settlement by how happy its people are',v_none:'Hide borders'});
+Object.assign(TOOL_HINT,{v_countries:'Colour the map by country',v_villages:'Colour each settlement\'s land',v_heritage:'Colour the map by the largest people in each settlement',v_cultures:'Colour the map by culture',v_faith:'Colour each settlement by its main religion',v_mood:'Colour each settlement by how happy its people are',v_wars:'Colour countries by war and peace, with a line between every pair of enemies',v_none:'Hide borders'});
 function townAt(tx,ty){
   if(tx<0||ty<0||tx>=W||ty>=H)return null;
   const i=ty*W+tx,b=G.buildings.get(bldAt[i]);
@@ -11548,6 +11739,7 @@ function nationIcon(id){
       case 'n_faith':r(2,2,12,12,'#e8dcc0');r(7,4,2,8,'#b8322a');r(4,6,8,2,'#b8322a');r(2,2,12,1,'#b89a6a');r(2,13,12,1,'#b89a6a');break;
       case 'b_draw':r(0,0,16,16,'#5a8a3a');for(let k=0;k<14;k+=3)r(1+k,12,2,1,'#ffffff');r(1,2,1,10,'#ffffff');r(9,2,5,1,'#ffffff');r(13,3,1,6,'#ffffff');r(4,4,2,7,'#e8c060');r(4,3,2,1,'#f4a0a0');r(4,11,2,1,'#3a2614');break;
       case 'b_erase':r(0,0,16,16,'#5a8a3a');for(let k=0;k<14;k+=3)r(1+k,12,2,1,'#ffffff');r(1,2,1,10,'#ffffff');r(6,4,7,5,'#f08aa0');r(6,8,7,2,'#e8e8e8');r(6,4,7,1,'#f8b0c0');for(let k=0;k<4;k++)r(2+k*3,14,2,1,'#d0d0d0');break;
+      case 'v_wars':for(let k=0;k<12;k++){r(2+k,2+k,2,2,'#d8d8e0');r(12-k,2+k,2,2,'#d8d8e0');}r(1,11,4,4,'#8a5a30');r(11,11,4,4,'#8a5a30');r(6,6,4,4,'#d8402e');break;
       case 'v_none':r(0,0,16,16,'#3277b8');r(0,7,16,9,'#5a8a3a');r(4,4,8,4,'#8a8a8a');r(6,2,4,2,'#e8e8e8');r(0,13,16,3,'#3d8f35');break;
     }
     x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(.5,.5,15,15);
@@ -12669,6 +12861,9 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   • <b>전쟁</b>: 군대는 투석기, 대포, 야포로 성벽을 부수고, 바다 건너 침공하며, 본국에서 멀어지면 수레로 나르는 <b>보급</b>이 필요합니다(없으면 굶주립니다). 부유한 나라는 <b>용병</b>을 고용하지만, 급료가 끊기면 용병은 달아납니다.<br>
   • <b>돈과 사치품</b>: 돈이 떨어진 나라는 빚을 지고 이자를 냅니다. 빚이 너무 많으면 파산합니다. 어떤 도시는 <b>사치품</b>(비단, 향신료, 포도주, 염료, 모피, 향)을 만들어, 그것을 거래하는 모든 이를 기쁘게 하며 — 나라들은 이를 두고 전쟁도 벌입니다.<br>
   • <b>신의 은총</b>: <b>예언자</b> 권능은 사람이 새 종교를 세우게 합니다. 국가 도구의 <b>나라 축복</b>과 <b>나라 저주</b>는 10년 동안의 행운이나 불운을 내립니다. 위쪽 막대의 <b>관전</b>을 켜면 카메라가 가장 흥미로운 사건을 알아서 따라갑니다.<br>
+  • <b>마모와 수리</b>: 무기와 갑옷은 싸울수록 닳고(사람 패널에 상태가 나옵니다) 부서지기도 합니다. 싸움이 끝나면 대장간에서 고치거나 집에서 손봅니다.<br>
+  • <b>파괴</b>: 전쟁 중에는 수레, 자동차, 기차, 배, 비행기가 부서질 수 있습니다. 해안의 병사들은 적 군함과 여객선을 공격하고, 군함은 적 여객선을 쫓습니다.<br>
+  • 지도의 <b>전쟁</b> 보기는 나라를 전쟁과 평화로 칠하고 적국끼리 선으로 잇습니다. <b>혁명</b> 법은 폭동으로 통치자가 쫓겨나는 일, 혁명, 내전을 막습니다. 멸망한 나라의 패널에는 모든 통치자가 나옵니다.<br>
   <div class="sec">조작</div>
   <div class="kv"><span>지도 이동</span><span>오른쪽/가운데 드래그, 살펴보기로 드래그, 또는 <kbd>WASD</kbd></span><span>확대/축소</span><span>마우스 휠, 핀치, 또는 <kbd>+</kbd> <kbd>-</kbd></span><span>일시정지</span><span><kbd>Space</kbd> 또는 일시정지 버튼 — 멈춘 동안에도 모든 도구를 쓸 수 있습니다</span><span>속도</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½배, 1배, 3배, 10배, 30배, 100배, 250배. 1배속에서는 1초에 3일이 흐릅니다</span><span>패널 닫기</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">생명이 있으라</button></div>`;
@@ -13014,6 +13209,92 @@ KO_RX.unshift(
 );
 /* new log lines open with an emoji: translate what follows it */
 KO_RX.unshift([/^([⭐🎵🎉🗡⛓⚒📜💍🕵🏛⛵💰💸✨☠🐎]\uFE0F?\s+)(.+)$/u,m=>{const r=tr(m[2]);return r!==m[2]?m[1]+r:null;}]);
+
+/* =====================================================================
+   UI: the Wars map view, the rulers of fallen countries, and their Korean strings
+   ===================================================================== */
+const WAR_CAT={wa:['#d8402e','At war — attacking',0],wd:['#f08a2a','At war — defending',1],wt:['#6aaee0','Truce',2],wp:['#7a9a6a','At peace',3]};
+function warStatus(k){
+  if(k.wars.size){for(const w of k.wars.values())if(w.att===k.id)return 'wa';return 'wd';}
+  for(const y of k.truce.values())if(y>G.year)return 'wt';
+  return 'wp';
+}
+function warRegion(v){
+  const k=v.country?G.countries.get(v.country):null;
+  if(!k||!k.alive)return {key:'v'+v.id,col:'#9a9a9a',strong:false,dash:true,lg:'tribe',label:'Independent tribes',ord:4};
+  const s=warStatus(k),c=WAR_CAT[s];
+  return {key:'k'+k.id,col:c[0],strong:true,lg:s,label:c[1],ord:c[2]};
+}
+/* redraw the map colours when a war starts or ends while the Wars view is shown */
+let WAR_SIG='';
+function warViewCheck(){
+  if(typeof UI==='undefined'||UI.viewMode!=='wars')return;
+  let s='';for(const k of G.countries.values())if(k.alive)s+=k.id+warStatus(k);
+  if(s!==WAR_SIG){WAR_SIG=s;G.ovDirty=true;}
+}
+/* a dashed line between the capitals of every pair of enemies, labelled with the war */
+function drawWarLines(ctx,z,ox,oy){
+  const far=z<3*DPR,fs=Math.round((far?14:13)*DPR);
+  ctx.save();ctx.font=`${fs}px VT323, monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const k of G.countries.values()){
+    if(!k.alive||!k.wars.size)continue;
+    for(const [oid,w] of k.wars){
+      if(oid<k.id)continue;const o=G.countries.get(oid);if(!o||!o.alive)continue;
+      const a=G.villages.get(k.capital),b=G.villages.get(o.capital);if(!a||!b||!a.alive||!b.alive)continue;
+      const x1=(a.x+.5)*T*z+ox,y1=(a.y+.5)*T*z+oy,x2=(b.x+.5)*T*z+ox,y2=(b.y+.5)*T*z+oy;
+      if(Math.max(x1,x2)<-50||Math.min(x1,x2)>view.width+50||Math.max(y1,y2)<-50||Math.min(y1,y2)>view.height+50)continue;
+      ctx.setLineDash([6*DPR,4*DPR]);
+      ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=4*DPR;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+      ctx.strokeStyle='#ff5a40';ctx.lineWidth=2*DPR;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+      ctx.setLineDash([]);
+      const label=LANG==='ko'?`⚔ ${tr(w.name)} · 사망 ${w.cas}`:`⚔ ${w.name} · ${w.cas} dead`;
+      const mx=(x1+x2)/2,my=(y1+y2)/2,tw=ctx.measureText(label).width,pad=3*DPR;
+      ctx.fillStyle='rgba(20,12,10,.82)';ctx.fillRect(Math.round(mx-tw/2-pad),Math.round(my-fs/2-pad/2),Math.round(tw+pad*2),Math.round(fs+pad));
+      ctx.strokeStyle='#ff5a40';ctx.lineWidth=1;ctx.strokeRect(Math.round(mx-tw/2-pad)+.5,Math.round(my-fs/2-pad/2)+.5,Math.round(tw+pad*2)-1,Math.round(fs+pad)-1);
+      ctx.fillStyle='#ffe0d0';ctx.fillText(label,Math.round(mx),Math.round(my));
+    }
+  }
+  ctx.restore();
+}
+/* what is left of a fallen country: who ruled it and how it ended */
+function fallenRulersView(k){
+  const hist=k.rulerHist||[],last=hist[hist.length-1],by=G.countries.get(k.fellTo);
+  let h=`<div class="kv"><span>Fell to</span><span>${by?lnk('country',by.id,by.name):'Collapsed on its own'}</span>`;
+  h+=`<span>Lasted</span><span>${Math.max(0,k.fell-k.founded)} years (Y${k.founded}–Y${k.fell})</span>`;
+  h+=`<span>Rulers</span><span>${hist.length}</span>`;
+  if(last)h+=`<span>Last ruler</span><span>${lnk('person',last.id,reignLabel(k,last))}</span>`;
+  if(hist.length>1){
+    let best=hist[0];for(const e of hist)if((e.to??k.fell)-e.from>(best.to??k.fell)-best.from)best=e;
+    const yrs=(best.to??k.fell)-best.from;
+    h+=`<span>Longest reign</span><span>${lnk('person',best.id,reignLabel(k,best))} <span class="dim">(${yrs} year${yrs===1?'':'s'})</span></span>`;
+  }
+  h+=`</div>`;
+  return h+(hist.length?rulersList(k):'<p class="hint">No ruler of this country is on record.</p>');
+}
+
+/* ---------------- Korean ---------------- */
+Object.assign(KO_LAWS,{revolutions:'혁명'});
+Object.assign(KO,{
+  'Wars':'전쟁','Wars — who is fighting whom':'전쟁 — 누가 누구와 싸우는가','At war — attacking':'전쟁 중 — 공격','At war — defending':'전쟁 중 — 방어','At peace':'평화',
+  'Colour countries by war and peace, with a line between every pair of enemies':'나라를 전쟁과 평화로 칠하고, 적국끼리 선으로 잇습니다',
+  'Revolutions':'혁명','Governments may be overthrown: riots topple rulers, revolutions bring republics and disputed thrones spark civil wars.':'정부가 무너질 수 있습니다: 폭동이 통치자를 몰아내고, 혁명이 공화국을 세우며, 왕위 다툼이 내전을 일으킵니다.',
+  'Rulers':'통치자','Fell to':'멸망시킨 나라','Collapsed on its own':'스스로 무너짐','Lasted':'존속 기간','Last ruler':'마지막 통치자','Longest reign':'가장 긴 재위',
+  'No ruler of this country is on record.':'이 나라의 통치자 기록이 없습니다.',
+  'Repairing their gear at the smithy':'대장간에서 장비를 고치는 중','Mending their gear at home':'집에서 장비를 손보는 중',
+  'mended their gear':'장비를 고침','their armour fell apart':'갑옷이 부서짐','saw the riots crushed':'폭동이 진압되는 것을 봄',
+});
+KO_RX.unshift(
+  [/^· condition (\d+)%$/,m=>`· 상태 ${m[1]}%`],
+  [/^(\d+) years \(Y(\d+)–Y(\d+)\)$/,m=>`${m[1]}년 (${m[2]}–${m[3]}년)`],
+  [/^\((\d+) years?\)$/,m=>`(${m[1]}년)`],
+  [/^fallen Y(\d+)(?: · (\d+) rulers?)?$/,m=>`${m[1]}년 멸망${m[2]?` · 통치자 ${m[2]}명`:''}`],
+  [/^their (.+) broke$/,m=>`${iga(TT(m[1].replace(/\b\w/g,c=>c.toUpperCase())))} 부러짐`],
+  [/^Riots in (.+) were put down; by divine law the government of the (.+) stands$/,m=>`${m[1]}의 폭동이 진압되었습니다. 신의 법에 따라 ${NM(m[2])} 정부는 무너지지 않습니다`],
+  [/^(.+)'s (train|ship|steamship|plane) was destroyed(?: by the (.+))?$/,m=>`${m[1]}의 ${{train:'기차',ship:'배',steamship:'증기선',plane:'비행기'}[m[2]]}${m[3]?`가 ${NM(m[3])}에 의해`:'가'} 파괴되었습니다`],
+  [/^⚓ The (.+?) sank, struck by enemy fire(?: — (\d+) drowned)?(?:,? —? ?(\d+) reached the shore)?$/,m=>{const n=koShipName(m[1]);return `⚓ ${iga(n)} 적의 공격으로 침몰했습니다${m[2]||m[3]?' — ':''}${m[2]?m[2]+'명 익사':''}${m[2]&&m[3]?', ':''}${m[3]?m[3]+'명은 뭍에 닿음':''}`;}],
+  [/^⚓ The\s+(?:(.+)'s )?(warship|battleship) (.+?) was sunk by enemy soldiers!$/,m=>`⚓ ${m[1]?NM(m[1])+'의 ':''}${m[2]==='warship'?'군함':'전함'} ${iga(m[3])} 적 병사들에게 격침되었습니다!`],
+  [/^(died when their plane was shot down|drowned when their (boat|sloop|ship|steamship) was sunk)$/,m=>m[2]?`타고 있던 ${{boat:'배',sloop:'범선',ship:'배',steamship:'증기선'}[m[2]]}가 격침되어 익사함`:'타고 있던 비행기가 격추되어 사망함'],
+);
 
 /* =====================================================================
    MAIN: world setup & loop
