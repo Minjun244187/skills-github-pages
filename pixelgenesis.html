@@ -286,6 +286,7 @@ input[type=text],select{background:#0f0c18;border:2px solid #000;box-shadow:inse
     <button id="bLaws" title="World laws: allow or forbid wars, truces, alliances, independence and revolts">Laws</button>
     <button id="bSound" class="on" title="Turn sound effects on or off">Sound: On</button>
     <button id="bNames" class="on" title="Toggle place names">Names</button>
+    <button id="bSpectate" title="Spectator camera: the view follows battles, disasters and great events by itself">Spectate</button>
     <button id="bSaves" title="Save, load, export or import worlds">Saves</button>
     <button id="bNew" title="Create a new world">New World</button>
     <button id="bSettings" title="Language and graphics quality">⚙ Settings</button>
@@ -406,15 +407,17 @@ const SPECIES={
   deer:   {name:'Deer',   hp:14, speed:.072,adult:1.5,life:[10,16],decay:.3, diet:'grass',litter:[1,2],gest:110,mateCd:240,meat:7, herd:true,prey:true,skittish:true},
   rabbit: {name:'Rabbit', hp:5,  speed:.068,adult:.5, life:[4,8],  decay:.34,diet:'grass',litter:[2,4],gest:45, mateCd:130,meat:2, prey:true,skittish:true},
   chicken:{name:'Chicken',hp:4,  speed:.04, adult:.5, life:[5,8],  decay:.34,diet:'grass',litter:[1,3],gest:50, mateCd:140,meat:2, prey:true},
-  wolf:   {name:'Wolf',   hp:20, speed:.08, adult:1.5,life:[9,14], decay:.16, diet:'meat', litter:[1,2],gest:120,mateCd:360,meat:4, dmg:4, pack:true,eats:['sheep','deer','rabbit','chicken','cow']},
-  bear:   {name:'Bear',   hp:45, speed:.065,adult:3,  life:[20,30],decay:.12,diet:'meat', litter:[1,2],gest:160,mateCd:480,meat:12,dmg:8, eats:['deer','sheep','cow','rabbit']},
+  wolf:   {name:'Wolf',   hp:20, speed:.08, adult:1.5,life:[9,14], decay:.16, diet:'meat', litter:[1,2],gest:120,mateCd:360,meat:4, dmg:4, pack:true,eats:['sheep','deer','rabbit','chicken','cow','horse']},
+  bear:   {name:'Bear',   hp:45, speed:.065,adult:3,  life:[20,30],decay:.12,diet:'meat', litter:[1,2],gest:160,mateCd:480,meat:12,dmg:8, eats:['deer','sheep','cow','rabbit','horse']},
+  horse:  {name:'Horse',  hp:24, speed:.082,adult:2,  life:[18,26],decay:.3, diet:'grass',litter:[1,1],gest:150,mateCd:320,meat:9, herd:true,prey:true,skittish:true},
+  dog:    {name:'Dog',    hp:16, speed:.078,adult:1,  life:[10,15],decay:.2, diet:'meat', litter:[1,3],gest:90, mateCd:300,meat:3, dmg:3, pack:true,eats:['rabbit','chicken','deer']},
 };
 /* everything walks, sails and flies at twice its base pace */
 const MOVE_MULT=2;for(const k in SPECIES)SPECIES[k].speed*=MOVE_MULT;
-const ANIMALS=['sheep','cow','deer','rabbit','chicken','wolf','bear'];
+const ANIMALS=['sheep','cow','deer','rabbit','chicken','wolf','bear','horse','dog'];
 /* animals wait more than twice as long between litters as they first did */
 const BREED_SLOW=2.2;for(const k of ANIMALS)SPECIES[k].mateCd=Math.round(SPECIES[k].mateCd*BREED_SLOW);
-const ANIMAL_CAP=1000, SPECIES_CAP=200, PREDATOR_CAP={wolf:40,bear:16};
+const ANIMAL_CAP=1000, SPECIES_CAP=200, PREDATOR_CAP={wolf:40,bear:16,dog:60};
 /* the most people the world holds: a world law the player can change */
 let HUMAN_CAP=1500;
 
@@ -676,6 +679,12 @@ const BUILD={
   palace:  {name:'Palace',   cost:{wood:40,stone:120}, time:450,cap:14,tech:'monarchy'},
   plantation:{name:'Plantation',cost:{wood:10},        time:80, tech:'trade'},
   statue:  {name:'Statue',   cost:{stone:40,ore:10},   time:160,tech:'philosophy'},
+  jail:    {name:'Jail',     cost:{wood:15,stone:25},  time:150,tech:'codeLaws'},
+  greatlib:{name:'Great Library',cost:{wood:80,stone:200,ore:20},time:1400,tech:'philosophy',wonder:true},
+  colossus:{name:'Colossus', cost:{stone:150,ore:120}, time:1400,tech:'engineering',wonder:true},
+  gardens: {name:'Hanging Gardens',cost:{wood:60,stone:220},time:1400,tech:'construction',wonder:true},
+  grandtemple:{name:'Grand Temple',cost:{wood:60,stone:260},time:1500,tech:'theology',wonder:true},
+  observatory:{name:'Great Observatory',cost:{stone:180,ore:60},time:1300,tech:'astronomy',wonder:true},
   rubble:  {name:'Rubble',   cost:{},                 time:1},
 };
 /* homes, best first: towns build the best one their technology allows and can afford */
@@ -706,13 +715,13 @@ function roman(n){const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],
 function freshState(){
   return {tick:0,year:0,frame:0,units:[],byId:new Map(),people:new Map(),villages:new Map(),cultures:new Map(),
     countries:new Map(),buildings:new Map(),log:[],fx:[],hist:[],births:0,deaths:0,ids:{u:1,v:1,c:1,k:1,b:1,w:1,s:1,r:1,f:1},warLog:[],navy:[],ferries:[],favs:[],religions:new Map(),weather:[],armies:new Map(),
-    sc:{},alpha:1,rails:[],chron:[],wst:{},herLang:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0,roadVer:0};
+    sc:{},alpha:1,rails:[],chron:[],wst:{},herLang:{},humans:0,animals:0,rulers:new Set(),ovDirty:true,miniDirty:true,territoryDirty:true,selected:null,follow:0,roadVer:0,extVer:0};
 }
 const G=freshState();
 function resetState(){Object.assign(G,freshState());}
 resetState();
 
-const LOUD_KINDS=new Set(['faith','unrest','era','war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath','fort','disease']);
+const LOUD_KINDS=new Set(['treaty','royalwed','spy','wonder','colony','debt','luck','legend','flood','faith','unrest','era','war','peace','country','culture','fall','capture','alliance','tribute','economy','royal','royaldeath','fort','disease']);
 /* ---------------- calendar ----------------
    A year has 12 months of 30 days; each month lasts 20 simulation ticks. */
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -1656,6 +1665,25 @@ function animalSprite(sp,frame,dir,male){
       p.blob(13.6,3,1,1,'#5a3a20','#74492a','#432a16');p.blob(16.4,3,1,1,'#5a3a20','#74492a','#432a16');
       p.rect(17,6,2,2,'#a07850');p.px(18,6,'#1a1008');p.px(16,5,'#1a1008');
       break;}
+    case 'horse':{p=painter(21,16);
+      const B=male?'#6a4024':'#9a6638',Bl=male?'#8a5832':'#b88050',Bd=male?'#4e2e18':'#7a4e2a',M='#2a1a10';
+      leg(p,5,9,6,Bd,'#1a1008',1);leg(p,7,9,6,B,'#1a1008',-1);leg(p,13,9,6,Bd,'#1a1008',-1);leg(p,15,9,6,B,'#1a1008',1);
+      p.blob(10,7.4,6.6,3,B,Bl,Bd,sh(Bd,.85));
+      p.rect(1,6,2,1,M);p.rect(0,7,2,4,M);p.px(1,11,M);
+      p.rect(15,3,3,5,B);p.rect(17,4,1,4,Bd);
+      p.blob(18.4,3.2,2.2,1.6,B,Bl,Bd);p.rect(19,3,2,2,Bl);p.px(20,4,'#1a1008');p.px(18,2,'#1a1008');
+      p.px(16,0,Bd);p.px(17,0,Bd);
+      for(let y=1;y<8;y++)p.px(14+(y>5?0:0),y+0,M);p.rect(15,1,1,2,M);
+      if(!male)p.rect(18,3,1,1,'#f0e8d8');
+      break;}
+    case 'dog':{p=painter(14,10);
+      const C=male?'#a86e3a':'#c89058',Cl=male?'#c48850':'#e0b078',Cd=male?'#7a4e28':'#9a6a3c';
+      leg(p,3,6,4,Cd,'#2a1a10',1);leg(p,5,6,4,C,'#2a1a10',-1);leg(p,8,6,4,Cd,'#2a1a10',-1);leg(p,10,6,4,C,'#2a1a10',1);
+      p.blob(6.6,4.6,4.4,2.2,C,Cl,Cd,sh(Cd,.85));
+      p.px(1,2,C);p.px(1,3,C);p.px(2,4,C);p.px(0,1,Cl);
+      p.blob(11,3.2,1.9,1.7,C,Cl,Cd);p.rect(12,3,2,2,Cl);p.px(13,3,'#1a1a1a');p.px(11,2,'#1a1a1a');
+      p.rect(10,1,1,3,Cd);p.px(5,3,'#c03030');p.px(6,3,'#c03030');
+      break;}
   }
   c=p.c;if(dir<0)c=flipped(c);
   return animalCache[key]=c;
@@ -1773,6 +1801,42 @@ function styledBuilding(type,roof,flag,st){
         for(let x=1;x<16;x+=3){if(type==='plantY'){p.px(x,y+2,'#6cc04a');p.px(x+1,y+2,'#4aa03a');}
           else{p.rect(x,y,2,3,'#2f7a32');p.px(x,y,'#4aa84a');if(type==='plantR'){p.px(x+1,y,'#f4f0e4');p.px(x,y+1,'#f4f0e4');}}}}
       return p;}
+    case 'jail':{p=painter(16,17);
+      wallStone(p,1,6,14,11,'#8a8680');p.rect(1,4,14,2,'#5a5650');for(let x=1;x<15;x+=3)p.rect(x,3,2,1,'#5a5650');
+      for(const wx of [3,10]){p.rect(wx,9,3,3,'#1a1a1e');for(let k=0;k<3;k++)p.rect(wx+k,9,1,3,k===1?'#1a1a1e':'#9aa0a8');}
+      p.rect(7,12,2,5,'#3a3a40');p.px(8,14,'#c9a040');return p;}
+    case 'greatlib':{p=painter(36,26);
+      p.rect(0,23,36,3,'#c8c0ac');p.rect(2,21,32,2,'#ddd5c0');
+      wallPlain(p,4,9,28,12,'#e8e0cc');
+      for(let x=5;x<32;x+=4){p.rect(x,9,2,12,'#f4eedd');p.px(x+1,9,'#c8c0ac');p.rect(x,20,2,1,'#c8c0ac');}
+      for(let x=7;x<31;x+=4)p.rect(x,13,2,5,'#4a3a2a');
+      for(let y=0;y<7;y++){const half=Math.round((y+1)/7*16);p.rect(18-half,2+y,half*2,1,y===6?'#b8b09a':'#e0d8c4');}
+      p.rect(15,5,6,2,'#c8a040');p.rect(16,22,4,3,'#3a2a1a');return p;}
+    case 'colossus':{p=painter(22,40);
+      wallStone(p,4,32,14,8,'#a8a39a');p.rect(3,31,16,2,'#c8c3ba');
+      const bz='#c08a40',bl=sh(bz,1.25),bd=sh(bz,.7);
+      p.rect(7,20,3,11,bz);p.rect(12,20,3,11,bd);p.rect(7,12,8,9,bz);p.rect(13,12,2,9,bd);p.rect(7,12,1,9,bl);
+      p.rect(9,7,4,5,bz);p.px(9,7,bl);for(let k=0;k<5;k++)p.px(8+k,6-(k%2),'#e0b840');
+      p.rect(15,3,2,12,bz);p.rect(14,1,4,3,'#ffcf4a');p.px(15,0,'#fff27a');p.rect(5,13,2,8,bd);return p;}
+    case 'gardens':{p=painter(36,28);
+      for(let t=0;t<4;t++){const w=34-t*8,x=1+t*4,y=22-t*6;wallStone(p,x,y,w,6,'#c4a878');
+        for(let xx=x;xx<x+w;xx++){p.px(xx,y,hash2(xx,t,7)<.5?'#3d8f35':'#66b84e');if(hash2(xx,t,9)<.25)p.px(xx,y+1,'#2a6a28');if(hash2(xx,t,13)<.08)p.px(xx,y-1,'#e8507a');}
+        for(let xx=x+2;xx<x+w-1;xx+=5)p.rect(xx,y+2,2,3,'#4a3420');}
+      p.rect(17,1,2,4,'#2a6a28');p.blob(18,1.5,3,1.6,'#3d8f35','#66b84e','#2a6a28');
+      p.rect(30,10,1,12,'#6aa8e8');p.rect(31,12,1,10,'#9ac8f0');return p;}
+    case 'grandtemple':{p=painter(36,30);
+      p.rect(0,27,36,3,'#b8b0a0');p.rect(2,25,32,2,'#d0c8b8');
+      wallStone(p,5,13,26,12,'#d8d0c0');
+      for(let x=6;x<31;x+=5){p.rect(x,13,2,12,'#ece6d8');p.px(x,13,'#b8b0a0');}
+      dome(p,18,12,8,'#c8a040');p.rect(17,0,2,3,'#ffd23a');
+      p.rect(16,19,4,6,'#3a2a1a');p.rect(16,18,4,1,'#c8a040');
+      p.rect(1,8,3,17,'#d8d0c0');p.rect(1,6,3,2,'#c8a040');p.rect(32,8,3,17,'#d8d0c0');p.rect(32,6,3,2,'#c8a040');return p;}
+    case 'observatory':{p=painter(26,32);
+      wallStone(p,6,14,14,18,'#9a968c');p.rect(5,13,16,2,'#bab6ac');
+      for(const y of [17,22,27])p.rect(12,y,2,3,'#ffd86a');
+      dome(p,13,12,7,'#d0d4dc');p.rect(13,4,1,4,'#2a2a30');
+      p.rect(14,3,8,2,'#4a4a52');p.rect(21,2,2,4,'#2a2a30');p.px(22,3,'#9ad0ff');
+      p.rect(11,29,4,3,'#3a2a1a');return p;}
     case 'statue':{p=painter(14,24);
       wallStone(p,3,16,8,8,'#a8a39a');p.rect(2,15,10,2,'#c8c3ba');p.rect(5,21,4,1,'#e0b840');
       const bz='#b08040',bl=sh(bz,1.25),bd=sh(bz,.7);
@@ -2707,7 +2771,7 @@ function reserve(i,ticks){resv[i]=G.tick+(ticks||500);}
    Objects that share a layout let the engine read u.x or u.dead directly; units that grew fields in
    different orders came in dozens of layouts and made every hot loop take the slow lookup path.
    A field set to undefined reads exactly like a missing one, and saves skip undefined fields. */
-function blankUnit(){return {id:undefined,sp:undefined,x:undefined,y:undefined,sex:undefined,age:undefined,maxAge:undefined,food:undefined,hp:undefined,maxHp:undefined,mother:undefined,father:undefined,born:undefined,dead:undefined,path:undefined,pi:undefined,pgoal:undefined,ptries:undefined,pbest:undefined,task:undefined,mateCd:undefined,preg:undefined,pregBy:undefined,dir:undefined,moving:undefined,cd:undefined,kids:undefined,think:undefined,veh:undefined,boatAt:undefined,name:undefined,lastHit:undefined,cause:undefined,deathYear:undefined,bornT:undefined,culture:undefined,village:undefined,eth:undefined,ns:undefined,first:undefined,last:undefined,pat:undefined,skin:undefined,hair:undefined,job:undefined,carry:undefined,weapon:undefined,armor:undefined,spouse:undefined,spouses:undefined,friends:undefined,traits:undefined,rel:undefined,happy:undefined,moods:undefined,lonely:undefined,kills:undefined,childCd:undefined,spawnT:undefined,migr:undefined,joined:undefined,soldier:undefined,warTarget:undefined,badV:undefined,homeFail:undefined,birthPlace:undefined,bSpd:undefined,bDmg:undefined,bDef:undefined,bHeal:undefined,money:undefined,cur:undefined,estate:undefined,ox:undefined,oy:undefined,working:undefined,hidden:undefined,eatT:undefined,joyT:undefined,nameHist:undefined,happyBase:undefined,homeless:undefined,homelessT:undefined,trip:undefined,matingUntil:undefined,atkT:undefined,sadT:undefined,deathT:undefined,deathAge:undefined,compact:undefined,fam:undefined,avoid:undefined,avoidT:undefined,sick:undefined,dis:undefined,sickT:undefined,imm:undefined,reign:undefined,army:undefined,general:undefined,hitT:undefined,fort:undefined,fortSpot:undefined,mad:undefined,madTarget:undefined,madKills:undefined,ms:undefined,fame:undefined,own:undefined,wrote:undefined,autobio:undefined,alt:undefined,_box:undefined,immune:undefined,trait:undefined,mship:undefined,ferry:undefined,pwall:undefined,held:undefined,caf:undefined,armsCd:undefined};}
+function blankUnit(){return {id:undefined,sp:undefined,x:undefined,y:undefined,sex:undefined,age:undefined,maxAge:undefined,food:undefined,hp:undefined,maxHp:undefined,mother:undefined,father:undefined,born:undefined,dead:undefined,path:undefined,pi:undefined,pgoal:undefined,ptries:undefined,pbest:undefined,task:undefined,mateCd:undefined,preg:undefined,pregBy:undefined,dir:undefined,moving:undefined,cd:undefined,kids:undefined,think:undefined,veh:undefined,boatAt:undefined,name:undefined,lastHit:undefined,cause:undefined,deathYear:undefined,bornT:undefined,culture:undefined,village:undefined,eth:undefined,ns:undefined,first:undefined,last:undefined,pat:undefined,skin:undefined,hair:undefined,job:undefined,carry:undefined,weapon:undefined,armor:undefined,spouse:undefined,spouses:undefined,friends:undefined,traits:undefined,rel:undefined,happy:undefined,moods:undefined,lonely:undefined,kills:undefined,childCd:undefined,spawnT:undefined,migr:undefined,joined:undefined,soldier:undefined,warTarget:undefined,badV:undefined,homeFail:undefined,birthPlace:undefined,bSpd:undefined,bDmg:undefined,bDef:undefined,bHeal:undefined,money:undefined,cur:undefined,estate:undefined,ox:undefined,oy:undefined,working:undefined,hidden:undefined,eatT:undefined,joyT:undefined,nameHist:undefined,happyBase:undefined,homeless:undefined,homelessT:undefined,trip:undefined,matingUntil:undefined,atkT:undefined,sadT:undefined,deathT:undefined,deathAge:undefined,compact:undefined,fam:undefined,avoid:undefined,avoidT:undefined,sick:undefined,dis:undefined,sickT:undefined,imm:undefined,reign:undefined,army:undefined,general:undefined,hitT:undefined,fort:undefined,fortSpot:undefined,mad:undefined,madTarget:undefined,madKills:undefined,ms:undefined,fame:undefined,own:undefined,wrote:undefined,autobio:undefined,alt:undefined,_box:undefined,immune:undefined,trait:undefined,mship:undefined,ferry:undefined,pwall:undefined,held:undefined,caf:undefined,armsCd:undefined,tameV:undefined,owner:undefined,rider:undefined,mounted:undefined,mount:undefined,riding:undefined};}
 /* a saved unit is rebuilt on the same template when a world is loaded */
 function isSavedUnit(v){return v.pbest!==undefined&&v.maxAge!==undefined&&v.sp!==undefined;}
 function newUnit(sp,x,y,o){
@@ -2752,7 +2816,7 @@ function stepMove(u,boost){
   const dx=tx-u.x,dy=ty-u.y,d=Math.hypot(dx,dy);
   const cur=idxOf(u);
   let sp=(boost||1)*SPECIES[u.sp].speed*(u.veh?(VEH_SPEED[u.veh]||1):(road[cur]?1.35:1)*(ter[cur]===HILLS?.75:1));
-  if(u.sp==='human'){if(u.age<12)sp*=.8;sp*=u.bSpd||1;}
+  if(u.sp==='human'){if(u.age<12)sp*=.8;sp*=u.bSpd||1;if(u.riding)sp*=RIDE_SPEED;}
   if(d<=sp){u.x=tx;u.y=ty;u.pi++;if(u.sp==='human'&&!u.veh)addTraffic(ti);if(u.pi>=u.path.length){u.path=null;}}
   else{
     let nx=u.x+dx/d*sp,ny=u.y+dy/d*sp;
@@ -2844,6 +2908,8 @@ function killUnit(u,cause,killer){
   if(u.dead)return;
   u.dead=true;u.hp=0;u.path=null;u.task=null;u.cause=cause;u.deathYear=G.year;u.deathT=G.tick;u.deathAge=u.age;
   G.byId.delete(u.id);G.deaths++;
+  if(u.rider){const r=G.byId.get(u.rider);if(r&&r.mount===u.id){r.mount=0;r.riding=false;}u.rider=0;u.mounted=false;}
+  if(u.mount){const h=G.byId.get(u.mount);if(h&&h.rider===u.id){h.rider=0;h.mounted=false;}u.mount=0;u.riding=false;}
   if(u.sp==='human')onHumanDeath(u,killer);
   addFx('poof',u.x,u.y);
 }
@@ -2853,6 +2919,7 @@ function giveBirth(m){
   const n=m.sp==='human'?(chance(.03)?2:1):randi(S.litter[0],S.litter[1]);
   for(let k=0;k<n;k++){
     const o={age:0,mother:m.id,father:m.pregBy,food:100};
+    if(m.tameV)o.tameV=m.tameV;
     if(m.sp==='human'){
       const v=G.villages.get(m.village);
       o.culture=m.culture;o.village=m.village;o.last=dad?dad.last:m.last;o.dadFirst=dad?dad.first:'';
@@ -2881,11 +2948,14 @@ function attack(a,b){
   a.cd=a.sp==='human'?18:22;a.atkT=G.tick;
   let dmg=a.sp==='human'?2+WEAPONS[a.weapon].dmg+(a.bDmg||0):(SPECIES[a.sp].dmg||1);
   if(a.sp==='human'&&a.soldier){const v=G.villages.get(a.village);if(v&&v.hasBarracks)dmg*=1.2;if(a.army)dmg*=armyAtkMul(a,a);}
+  if(a.riding)dmg*=RIDE_DMG;
+  if(a.sp==='human')dmg*=heroMult(a)*luckMult(countryOf(a),'war')*skillMult(a,'soldier');
   if(b.sp==='human')dmg=Math.max(.6,dmg-ARMORS[b.armor].def-(b.bDef||0));
   if(b.sp==='human'&&b.army)dmg*=armyDefMul(b,a);
   if(b.sp==='human'&&onFort(b))dmg*=.45;
   dmg*=rand(.75,1.25);
   b.hp-=dmg;b.lastHit=a.id;b.hitT=G.tick;
+  if(b.outlaw&&tryArrest(a,b))return;
   const wk=a.sp==='human'?WEAPONS[a.weapon].kind:'';
   addFx('hit',b.x,b.y-.4,{melee:wk==='blade'});
   if(wk==='bow'||wk==='crossbow')addFx('arrow',a.x,a.y-.5,{tx:b.x,ty:b.y-.4,bolt:wk==='crossbow'});
@@ -2893,7 +2963,7 @@ function attack(a,b){
   if(b.hp<=0){
     if(a.sp==='human'&&b.sp==='human'&&(a.army||b.army))armyKill(a,b);
     killUnit(b,a.sp==='human'?'slain by '+a.name+(a.mad?' in a fit of madness':''):'killed by a '+(a.mad?'mad ':'')+SPECIES[a.sp].name.toLowerCase(),a);
-    if(a.sp==='human')a.kills++;
+    if(a.sp==='human'){a.kills++;if(b.sp==='human'){heroCheck(a);if(a.soldier)skillUp(a,'soldier',3);}}
     return;
   }
   if(b.sp==='human'){
@@ -2926,6 +2996,7 @@ function animalPopOk(sp){
 }
 function canMate(u,S){return u.age>=S.adult&&u.mateCd<=0&&u.preg===0&&u.food>55&&!u.dead;}
 function animalTick(u,S){
+  if(u.tameV&&tameTick(u,S))return;
   if(u.task){runAnimalTask(u,S);return;}
   if(--u.think>0)return;
   u.think=randi(8,20);
@@ -3200,7 +3271,7 @@ function cult(u){return u.culture?G.cultures.get(u.culture):null;}
 function has(c,t){return !!(c&&c.techs.has(t));}
 function villageOf(u){const v=u.village?G.villages.get(u.village):null;return v&&v.alive?v:null;}
 function countryOf(u){const v=u.village?G.villages.get(u.village):null;if(!v||!v.alive||!v.country)return 0;const k=G.countries.get(v.country);return k&&k.alive?k.id:0;}
-function isEnemyOf(k,o){if(o.dead||o.sp!=='human')return false;const oc=countryOf(o);return oc!==0&&k.wars.has(oc);}
+function isEnemyOf(k,o){if(o.dead||o.sp!=='human')return false;if(o.outlaw)return true;const oc=countryOf(o);return oc!==0&&k.wars.has(oc);}
 function hostile(a,b){const ka=countryOf(a);if(!ka)return false;const k=G.countries.get(ka);return isEnemyOf(k,b);}
 function toolMult(c){return 1+(has(c,'tools')?.25:0)+(has(c,'bronze')?.2:0)+(has(c,'iron')?.2:0)+(has(c,'steel')?.15:0);}
 function inVillage(u,v){return owner[idxOf(u)]===v.id||dist(u.x,u.y,v.x+.5,v.y+.5)<=v.radius+1;}
@@ -3254,6 +3325,7 @@ function humanThink(u){
     if(u.carry.t==='food'){u.food=Math.min(100,u.food+u.carry.n*8);u.eatT=G.tick+36;}
     u.carry=null;
   }
+  if(u.outlaw){outlawThink(u);return;}
   if(!u.culture){culturelessThink(u);return;}
   if(!v){homelessThink(u);return;}
   const k=v.country?G.countries.get(v.country):null;
@@ -3370,13 +3442,14 @@ function foodJob(u,v){
   }
   const farms=has(c,'agriculture')&&v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&(b.type==='farm'||b.type==='plantation');});
   if(chance(farms?.12:has(c,'hunting')?.5:.3)){
-    const p=nearest(u.x,u.y,20,o=>{const S=SPECIES[o.sp];return !!S.prey&&o.age>=S.adult*.5&&(G.sc[o.sp]||0)>25&&!avoided(u,o);});
+    const p=nearest(u.x,u.y,20,o=>{const S=SPECIES[o.sp];return !!S.prey&&!o.tameV&&o.age>=S.adult*.5&&(G.sc[o.sp]||0)>25&&!avoided(u,o);});
     if(p){u.task={type:'hunt',target:p.id,t:0};return true;}
   }
   return startForage(u,false);
 }
 function finishGather(u,t){
-  const c=cult(u),m=toolMult(c)*ownTools(u),v=villageOf(u);
+  const sk=t.res==='fish'?'food':t.res,c=cult(u),m=toolMult(c)*ownTools(u)*skillMult(u,sk),v=villageOf(u);
+  if(!t.eat)skillUp(u,sk);
   switch(t.res){
     case 'food':{
       const B=bonusOf(u.culture),amt=(tree[t.tile]?3:2)*m*(1+(B.food||0)+(B.forage||0));
@@ -3616,8 +3689,8 @@ function runHumanTask(u){
       if(!t.arrived){const r=goTo(u,b.y*W+b.x,0);if(r==='fail'){b.busy=0;endTask(u);return;}if(r==='moving')return;t.arrived=true;}
       u.working=true;if(--t.work>0)return;
       const c=cult(u),B=bonusOf(u.culture),plant=b.type==='plantation';
-      const dry=villageOf(u),dr=dry&&dry.drought>G.tick?.5:1; /* a drought halves the harvest */
-      u.carry={t:'food',n:(plant?9:6)*dr*toolMult(c)*(1+(B.farm||0)+(B.food||0))};b.busy=0;b.harvest=G.tick;
+      const dr=harvestMult(villageOf(u),b)*skillMult(u,'food'); /* drought, flood, silt, luck and skill */
+      u.carry={t:'food',n:(plant?9:6)*dr*toolMult(c)*(1+(B.farm||0)+(B.food||0))};b.busy=0;b.harvest=G.tick;skillUp(u,'food');
       if(plant)earn(u,villageOf(u),4); /* the cash crop is sold */
       endTask(u);return;
     }
@@ -3627,7 +3700,7 @@ function runHumanTask(u){
       u.working=true;if((G.tick+u.id)%30===0)sfx('chop',b.x+.5,b.y+.5,.6);
       if(--t.work>0)return;
       const i=b.y*W+b.x,type=dep[i]||b.dep,c=cult(u),res=DEP_RES[type],vv=villageOf(u);
-      const n=(type===1?3:type===2?2+(has(c,'iron')?1:0):type===3?1:1.5)*toolMult(c)*ownTools(u)*resMult(u,vv,type===1?'stone':'ore');
+      const n=(type===1?3:type===2?2+(has(c,'iron')?1:0):type===3?1:1.5)*toolMult(c)*ownTools(u)*resMult(u,vv,type===1?'stone':'ore')*skillMult(u,type===1?'stone':'ore');skillUp(u,type===1?'stone':'ore');
       u.carry={t:res,n};b.busy=0;
       depAmt[i]=Math.max(0,depAmt[i]-Math.ceil(n));
       if(!depAmt[i]){dep[i]=0;const ov=G.villages.get(b.v);log(`The ${DEP_NAMES[type].toLowerCase()} ${type===1?'quarry':'mine'} at ${ov?ov.name:'a town'} has run dry`,'build',b.x,b.y);endTask(u);destroyBuilding(b);return;}
@@ -3637,7 +3710,7 @@ function runHumanTask(u){
       const b=G.buildings.get(t.bid);if(!b||b.done){endTask(u);return;}
       if(!t.arrived){const r=goTo(u,b.y*W+b.x,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
       u.working=true;u.dir=b.x+.5>u.x?1:-1;
-      b.prog+=toolMult(cult(u))*(1+(bonusOf(u.culture).build||0));
+      b.prog+=toolMult(cult(u))*(1+(bonusOf(u.culture).build||0))*skillMult(u,'build');if(t.t%20===0)skillUp(u,'build');
       if((G.tick+u.id)%40===0)sfx('hammer',b.x+.5,b.y+.5,.7);
       if(b.prog>=b.need){completeBuilding(b);endTask(u);return;}
       if(++t.t>160)endTask(u);
@@ -3650,7 +3723,7 @@ function runHumanTask(u){
       if(!t.arrived){const r=goTo(u,b.y*W+b.x,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
       u.working=true;if(G.tick%20===0)addFx('spark',b.x+.5,b.y);
       if(--t.work>0)return;
-      craftItem(v);takeUpgrades(u,v);endTask(u);return;
+      craftItem(v);skillUp(u,'craft',2);if(u.skJob==='craft'&&u.skill>=.8&&chance(.35))craftItem(v);takeUpgrades(u,v);endTask(u);return;
     }
     case 'hunt':{
       const p=G.byId.get(t.target);
@@ -3751,6 +3824,13 @@ function runHumanTask(u){
     }
     case 'army':armyMember(u,t);return;
     case 'buyarms':buyArmsTask(u,t);return;
+    case 'tame':tameTask(u,t);return;
+    case 'celebrate':celebrateTask(u,t);return;
+    case 'rob':robTask(u,t);return;
+    case 'steal':stealTask(u,t);return;
+    case 'jailed':jailTask(u,t);return;
+    case 'spy':spyTask(u,t);return;
+    case 'supply':supplyTask(u,t);return;
     case 'march':case 'siege':{
       const v=villageOf(u),k=v&&v.country?G.countries.get(v.country):null,tv=G.villages.get(t.vid);
       if(!v||!k||!k.alive||!tv||!tv.alive||!k.wars.has(tv.country)){endTask(u);return;}
@@ -3835,7 +3915,7 @@ function travelTo(u,gi,near){
     }
     /* falls through */
     case 'land':{
-      u.veh=tv.car?'car':(u.job==='merchant'&&u.carry&&tv.wheel)?'cart':null;
+      u.veh=tv.car?'car':((u.job==='merchant'||u.task&&u.task.type==='supply')&&u.carry&&tv.wheel)?'cart':null;
       const r=goTo(u,gi,near);
       if(r==='arrived'){endTrip(u);return 'arrived';}
       if(r==='fail'){
@@ -4526,7 +4606,7 @@ function researchTick(c,ticks){
     rate+=v.adults*.012+(v.hasLibrary?.1:0)+(v.hasTemple?.04:0)+(v.hasMarket?.03:0)+(v.hasUniversity?.25:0)+(v.hasSpaceport?.5:0)+(v.hasStatue?.03:0);
   }
   rate*=c.sci*(1+(c.bonus.research||0));
-  c.rawRate=rate;rate=Math.min(rate,RESEARCH_CAP/TPY);c.capRate=rate;
+  c.rawRate=rate;rate=Math.min(rate,RESEARCH_CAP/TPY)*sciMult(c)*luckMult(cultureCountry(c),'sci');c.capRate=rate;
   /* war drains a culture: research slows by up to half, by the share of its adults whose country is at war */
   let all=0,war=0;
   for(const v of G.villages.values()){if(!v.alive||v.culture!==c.id)continue;all+=v.adults;const k=v.country?G.countries.get(v.country):null;if(k&&k.alive&&k.wars.size)war+=v.adults;}
@@ -4603,11 +4683,12 @@ function completeBuilding(b){
   const v=G.villages.get(b.v);if(!v)return;
   refreshVillageFlags(v);
   linkBuilding(b);
+  if(BUILD[b.type]&&BUILD[b.type].wonder)wonderDone(b,v);
   if(b.type==='castle'||b.type==='temple'||b.type==='library')log(`${v.name} completed a ${BUILD[b.type].name}`,'build',b.x,b.y);
   if(b.type==='statue'){
     /* the statue honours whoever leads at its unveiling */
     const k=v.country?G.countries.get(v.country):null,r=k&&k.ruler?G.people.get(k.ruler):G.people.get(v.leader);
-    b.label=r?'Statue of '+displayName(r):'Statue of the Founders';
+    b.label=v.honor?'Statue of '+v.honor.name:r?'Statue of '+displayName(r):'Statue of the Founders';v.honor=null;
     log(`${v.name} unveiled the ${b.label}`,'monument',b.x,b.y);
   }
   if(b.type==='palace'){const k=v.country?G.countries.get(v.country):null;log(`${k?'The '+k.name:v.name} completed a grand palace in ${v.name}`,'monument',b.x,b.y);}
@@ -4739,6 +4820,7 @@ function manageVillage(v){
   matchmake(v);
   countryChecks(v,c);
   captureCheck(v);
+  extrasVillage(v,c);
   fortsTick(v,c,v.country?G.countries.get(v.country):null);
   // towers defend
   if(v.country){const k=G.countries.get(v.country);if(k&&k.wars.size)for(const id of v.bids){const b=G.buildings.get(id);if(!b||!b.done||(b.type!=='tower'&&b.type!=='castle'))continue;
@@ -4779,11 +4861,13 @@ function planBuilding(v,c){
       ['bank',()=>v.level>=2&&!countB(v,'bank')],
       ['hospital',()=>v.level>=2&&!countB(v,'hospital')],
       ['plantation',()=>v.level>=1&&countB(v,'plantation')<Math.floor(v.pop/25)],
-      ['statue',()=>v.level>=2&&!countB(v,'statue')],
+      ['statue',()=>v.level>=2&&(!countB(v,'statue')||!!v.honor&&countB(v,'statue')<3)],
+      ['jail',()=>v.level>=1&&!countB(v,'jail')&&(v.crimeT||-1e9)>G.tick-TPY*3],
       ['manor',()=>v.level>=2&&!countB(v,'manor')],
       ['palace',()=>{if(v.level<2||countB(v,'palace'))return false;const k=G.countries.get(v.country);return !!(k&&k.capital===v.id);}],
       ['spaceport',()=>{if(v.level<3||countB(v,'spaceport'))return false;const k=G.countries.get(v.country);return !!(k&&k.capital===v.id);}],
       ['castle',()=>{if(v.level<2||countB(v,'castle'))return false;const k=G.countries.get(v.country);return !!(k&&k.capital===v.id);}],
+      ...wonderSpecials(v),
     ];
     for(const [t,cond] of specials){
       if(!has(c,BUILD[t].tech)||!cond())continue;
@@ -4874,7 +4958,8 @@ function largestRemainder(total,weights){
   return fl;
 }
 function assignJobs(v,c){
-  const workers=v.members.filter(m=>m.age>=16&&m.age<65&&!m.migr);
+  for(const m of v.members)if(m.merc&&!m.dead){m.job='soldier';m.soldier=true;}
+  const workers=v.members.filter(m=>m.age>=16&&m.age<65&&!m.migr&&!m.merc);
   const n=workers.length;if(!n)return;
   const k=v.country?G.countries.get(v.country):null;
   const atWar=!!(k&&k.wars.size);
@@ -4910,7 +4995,7 @@ function assignJobs(v,c){
   for(const w of workers){
     if(w.job)continue;
     let best='idle',bd=0;
-    for(const j of order){const d=quota[j]-(cnt[j]||0);if(d>bd){bd=d;best=j;}}
+    for(const j of order){const d=quota[j]-(cnt[j]||0),s=d>0&&j===w.skJob&&w.skill>.3?d+2:d;if(s>bd){bd=s;best=j;}}
     w.job=best;cnt[best]=(cnt[best]||0)+1;
   }
   const B=bonusOf(v.culture);
@@ -5036,13 +5121,13 @@ function countryName(L,gov,place){const p=place||placeName(L);return {name:chanc
 /* ---------------- rulers ---------------- */
 /* "King Aldo II", "Empress Mira", "President Tovak Rell" */
 function displayName(u){
-  const r=u&&u.reign;if(!r)return u?u.name:'';
+  const r=u&&u.reign,ep=u&&u.epithet?' '+u.epithet:'';if(!r)return u?u.name+ep:'';
   const k=G.countries.get(r.k);
-  if(r.elected)return G.rulers.has(u.id)&&k&&k.ruler===u.id?`${r.title} ${u.name}`:u.name;
+  if(r.elected)return (G.rulers.has(u.id)&&k&&k.ruler===u.id?`${r.title} ${u.name}`:u.name)+ep;
   const multi=k&&k.regnal&&(k.regnal[r.name]||0)>1;
-  return `${r.title} ${r.name}${multi?' '+roman(r.no):''}`;
+  return `${r.title} ${r.name}${multi?' '+roman(r.no):''}${ep}`;
 }
-function reignLabel(k,e){const multi=!e.elected&&k.regnal&&(k.regnal[e.name]||0)>1;return e.elected?`${e.title} ${e.full||e.name}`:`${e.title} ${e.name}${multi?' '+roman(e.no):''}`;}
+function reignLabel(k,e){const multi=!e.elected&&k.regnal&&(k.regnal[e.name]||0)>1,ep=e.epithet?' '+e.epithet:'';return e.elected?`${e.title} ${e.full||e.name}${ep}`:`${e.title} ${e.name}${multi?' '+roman(e.no):''}${ep}`;}
 function endReign(k,why){
   const h=k.rulerHist,last=h&&h[h.length-1];
   if(last&&last.to===undefined){last.to=G.year;last.toT=G.tick;last.end=why||'';}
@@ -5069,6 +5154,7 @@ function crown(k,p,how){
   k.ruler=p.id;G.rulers.add(p.id);mood(p,25,'came to power','glory');
   k.rulerHist.push({id:p.id,name,full:p.name,no:p.reign.no,title:p.reign.title,elected,from:G.year,fromT:G.tick,how,house:p.last||''});
   if(elected)k.termStart=G.year;
+  if(how!=='founded'&&G.tick>0)festival(G.villages.get(k.capital),'coronation');
 }
 function holdElection(k,why){
   const cands=G.units.filter(u=>!u.dead&&u.sp==='human'&&u.age>=30&&u.age<78&&countryOf(u)===k.id);
@@ -5203,7 +5289,8 @@ function succession(k,old,why){
   endReign(k,why||(old&&old.dead?'died':'lost the throne'));
   if(heir){crown(k,heir,how);
     const rel=how==='inherited'&&old?`, succeeding ${heir.sex?'his':'her'} ${old.sex?'father':'mother'}`:'';
-    log(`👑 ${displayName(heir)}${heir.reign.name!==heir.first?' (born '+heir.name+')':''} is the new ruler of the ${k.name}${rel}`,'royal',heir.x,heir.y);}
+    log(`👑 ${displayName(heir)}${heir.reign.name!==heir.first?' (born '+heir.name+')':''} is the new ruler of the ${k.name}${rel}`,'royal',heir.x,heir.y);
+    if(how!=='inherited')civilWarCheck(k,heir);}
   else log(`The throne of the ${k.name} stands empty`,'royaldeath');
 }
 /* grief spreads through a family */
@@ -5215,6 +5302,7 @@ function mourn(u){
   for(const id in u.friends)if(u.friends[id]>=50&&+id!==u.spouse)mood(G.people.get(+id),-8,'lost a close friend','family');
 }
 function onHumanDeath(u,killer){
+  heroDeath(u);
   mourn(u);
   const s=G.people.get(u.spouse);if(s&&!s.dead&&s.spouse===u.id)s.spouse=0;
   if(killer&&killer.sp==='human'){
@@ -5255,7 +5343,7 @@ function endWar(w,outcome,win){
   else{const sa=warScore(w,w.att),sd=warScore(w,w.def);w.win=sa>=3&&sa>=sd*1.5?w.att:sd>=3&&sd>=sa*1.5?w.def:0;}
   for(const id of [w.att,w.def]){const k=G.countries.get(id);if(!k||!k.alive)continue;
     if(!w.win)moodAll(citizens(k),6,'the war ended','war');
-    else if(w.win===id)moodAll(citizens(k),12,'won the war','glory');else moodAll(citizens(k),-10,'lost the war','glory');}
+    else if(w.win===id){moodAll(citizens(k),12,'won the war','glory');festival(G.villages.get(k.capital),'victory');}else moodAll(citizens(k),-10,'lost the war','glory');}
 }
 function warCause(att,def,rel,md){
   const why=[],cu=G.cultures.get(att.culture)||{aggr:.5};
@@ -5267,6 +5355,7 @@ function warCause(att,def,rel,md){
 }
 function declareWar(a,b,cause){
   if(a===b||!a.alive||!b.alive||a.wars.has(b.id))return;
+  const betray=betrayalKind(a,b);
   if(a.overlord===b.id)a.overlord=0;
   if(b.overlord===a.id)b.overlord=0;
   const war=newWar(a,b,cause);
@@ -5275,6 +5364,7 @@ function declareWar(a,b,cause){
   a.allies.delete(b.id);b.allies.delete(a.id);
   a.rel.set(b.id,Math.min(a.rel.get(b.id)||0,-60));b.rel.set(a.id,a.rel.get(b.id));
   log(`⚔ The ${a.name} declared war on the ${b.name}!`,'war');
+  if(betray)betrayal(a,b,betray);
   for(const id of b.allies){const x=G.countries.get(id);if(!x||!x.alive||x===a||x.wars.has(a.id)||x.allies.has(a.id)||(x.truce.get(a.id)||0)>G.year)continue;
     if(chance(.55)){const w2=newWar(x,a,`Came to the defence of its ally, the ${b.name}`);x.wars.set(a.id,w2);a.wars.set(x.id,w2);log(`The ${x.name} joined the war to defend its ally, the ${b.name}`,'war');}}
   /* tributary states fight alongside their overlords */
@@ -5329,6 +5419,7 @@ function diplomacy(a,b){
   }
   if(WORLD_RULES.alliances&&!a.allies.has(b.id)&&rel>60&&chance(.25)){a.allies.add(b.id);b.allies.add(a.id);log(`The ${a.name} and the ${b.name} formed an alliance`,'alliance');}
   else if(a.allies.has(b.id)&&rel<25){a.allies.delete(b.id);b.allies.delete(a.id);log(`The alliance between the ${a.name} and the ${b.name} has ended`,'alliance');}
+  diploExtras(a,b,rel,md);
 }
 function independenceChecks(){
   for(const k of [...G.countries.values()]){
@@ -5443,6 +5534,7 @@ function census(){
 }
 function yearly(){
   roadsYear();
+  extrasYear();
   // countries
   const list=[...G.countries.values()].filter(k=>k.alive);
   for(const k of list){
@@ -5714,7 +5806,7 @@ function economyYear(){
       const spend=u.money*.1;u.money-=spend;
       if(k){const g=spend*rateOf(u.cur);treasuryAdd(k,g*k.tax*1.5);k.gdpAcc+=g*.5;}
     }
-    if(k&&(u.soldier||u.job==='build'||u.job==='clergy')){const sal=u.soldier?5:2;treasuryAdd(k,-sal);payPerson(u,sal);}
+    if(k&&(u.soldier||u.job==='build'||u.job==='clergy')){const sal=u.soldier?(u.merc?12:5):2;treasuryAdd(k,-sal);payPerson(u,sal);}
   }
   /* governments spend part of the treasury on public works wages and upkeep */
   for(const k of ks){
@@ -5744,6 +5836,7 @@ function economyYear(){
     const gold=Math.max(0,treasuryGold(k))*.25+k.gdp*.04;
     treasuryAdd(k,-gold);treasuryAdd(o,gold);k.tribute=gold;
   }
+  for(const k of ks)debtYear(k);
   // exchange rates
   let wg=0,wp=0;for(const k of ks){wg+=k.gdp;wp+=k.pop;}
   const avg=wg/Math.max(1,wp)||1;
@@ -5818,9 +5911,9 @@ const CHRON_CAT={
   country:'nations',fall:'nations',found:'nations',join:'nations',abandon:'nations',grow:'nations',world:'nations',
   culture:'culture','culture-shift':'culture',tech:'culture',
   economy:'economy',trade:'economy',
-  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war',faith:'culture',book:'culture',army:'war',fort:'war',disease:'disasters',diseaseEnd:'disasters',family:'culture',resettle:'nations'
+  disaster:'disasters',monument:'culture',unrest:'nations',navy:'war',burn:'war',faith:'culture',book:'culture',army:'war',fort:'war',disease:'disasters',diseaseEnd:'disasters',family:'culture',resettle:'nations',legend:'culture',festival:'culture',crime:'nations',treaty:'nations',royalwed:'rulers',spy:'war',wonder:'culture',colony:'nations',siege:'war',merc:'war',debt:'economy',luck:'disasters',fortune:'disasters',lux:'economy',tame:'culture'
 };
-const CHRON_MINOR=new Set(['book','tech','wedding','grow','join','abandon','culture-shift','army']);
+const CHRON_MINOR=new Set(['festival','tame','crime','fortune','book','tech','wedding','grow','join','abandon','culture-shift','army']);
 const CHRON_CATS=[['all','All'],['war','Wars'],['rulers','Rulers'],['nations','Nations'],['culture','Culture & science'],['economy','Economy'],['disasters','Disasters']];
 const CHRON_MAX=6000,STAT_MAX=360;
 
@@ -6195,10 +6288,12 @@ function weatherTick(){
   for(let k=Wx.length-1;k>=0;k--){
     const w=Wx[k];
     if(G.tick>=w.end){
+      if(w.t==='flood')floodEnd(w);
       if(w.t==='drought'&&w.logged){const v=nearestVillage(w.x,w.y,w.r+10);log(`The drought${v?' around '+v.name:''} has broken`,'disaster',w.x,w.y);}
       Wx.splice(k,1);continue;
     }
     if(G.tick<w.start)continue;
+    if(w.t==='flood'){floodStep(w);continue;}
     /* only droughts that reach a town make the chronicle */
     if(!w.logged&&w.t==='drought'){const v=nearestVillage(w.x,w.y,w.r);if(v){w.logged=true;log(`A drought has struck the land around ${v.name}`,'disaster',w.x,w.y);}}
     for(const v of G.villages.values())if(v.alive&&dist(v.x,v.y,w.x,w.y)<=w.r){if(w.t==='drought')v.drought=G.tick+40;else{v.rainT=G.tick+40;for(const id of v.bids){const b=G.buildings.get(id);if(b&&b.fire)b.fire=0;}}}
@@ -6213,8 +6308,9 @@ function weatherTick(){
 }
 function drawWeather(ctx){
   const Wx=G.weather;if(!Wx||!Wx.length)return;
+  drawFloods(ctx);
   for(const w of Wx){
-    if(G.tick<w.start)continue;
+    if(G.tick<w.start||w.t==='flood')continue;
     const cx=(w.x+.5)*T,cy=(w.y+.5)*T,r=w.r*T;
     if(cx+r<cam.x||cy+r<cam.y||cx-r>cam.x+viewW()||cy-r>cam.y+viewH())continue;
     ctx.fillStyle=w.t==='rain'?'rgba(40,60,100,.16)':'rgba(210,150,60,.14)';
@@ -6586,7 +6682,7 @@ function ordinal(n){const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]
 function armyOf(u){return u&&u.army&&G.armies?G.armies.get(u.army)||null:null;}
 function hasGenerals(k){const c=G.cultures.get(k.culture);return has(c,'warfare');}
 function armyTech(k){const c=G.cultures.get(k.culture);return {gen:has(c,'warfare'),tac:has(c,'tactics')};}
-function armyPower(u){return 1+WEAPONS[u.weapon].dmg*.075+u.armor*.2;}
+function armyPower(u){return (1+WEAPONS[u.weapon].dmg*.075+u.armor*.2)*(u.riding?1.25:1)*(u.hero?1.3:1);}
 
 /* ---------------- organisation (every 60 ticks) ---------------- */
 function musterPoint(v){
@@ -6905,6 +7001,7 @@ function moveNear(u,x,y){
 function armyAtkMul(a,u){
   const A=armyOf(u);if(!A||A.state==='home')return 1;
   let m=STANCES[A.stance].dmg;
+  if((A.sup??100)<20)m*=.8;
   if(A.gen){const g=G.people.get(A.gen);if(g&&!g.dead&&dist(g.x,g.y,u.x,u.y)<14)m*=1.08;}
   if(A.form==='wedge'&&(A.move==='charge'||A.move==='flank'))m*=1.15;
   if(A.move==='volley'&&isRanged(u))m*=1.15;
@@ -7602,6 +7699,1048 @@ function buyArmsTask(u,t){
 }
 
 /* =====================================================================
+   CLIMATE: river and coastal floods, harsher droughts, harvest modifiers
+   ===================================================================== */
+const FLOOD_MAX=420;
+function isWater(i){return ter[i]===SHALLOW||ter[i]===DEEP;}
+/* low land within a few steps of water, around (x,y) */
+function floodTiles(x,y,r){
+  const out=[],seen=new Set(),q=[];
+  for(let yy=Math.max(0,y-r);yy<=Math.min(H-1,y+r);yy++)for(let xx=Math.max(0,x-r);xx<=Math.min(W-1,x+r);xx++){
+    const i=yy*W+xx;if(!isWater(i)||dist(xx,yy,x,y)>r)continue;
+    if(isWater(i-1)&&isWater(i+1)&&isWater(i-W)&&isWater(i+W))continue;
+    q.push([i,0]);seen.add(i);
+  }
+  for(let h=0;h<q.length&&out.length<FLOOD_MAX;h++){
+    const [i,d]=q[h];const ix=i%W,iy=(i/W)|0;
+    for(const n of [i-1,i+1,i-W,i+W]){
+      if(n<0||n>=N||seen.has(n))continue;const nx=n%W,ny=(n/W)|0;
+      if(Math.abs(nx-ix)>1||dist(nx,ny,x,y)>r)continue;
+      seen.add(n);
+      if(ter[n]!==SAND&&ter[n]!==GRASS)continue;
+      if(d+1>4)continue;
+      out.push(n);q.push([n,d+1]);
+    }
+  }
+  return out;
+}
+/* towns beside rivers or the sea can flood after heavy rain */
+function floodYear(){
+  if(WORLD_RULES.weather===false)return;
+  if(!chance(.3))return;
+  const cand=[];
+  for(const v of G.villages.values()){
+    if(!v.alive||v.flood>G.tick||v.pop<15)continue;
+    let wet=0;for(let k=0;k<24;k++){const a=k/24*Math.PI*2,x=Math.round(v.x+Math.cos(a)*(v.radius+2)),y=Math.round(v.y+Math.sin(a)*(v.radius+2));if(x>=0&&y>=0&&x<W&&y<H&&isWater(y*W+x))wet++;}
+    if(wet)cand.push(v);
+  }
+  if(!cand.length)return;
+  const v=pick(cand),st=G.tick+randi(10,TPY-60);
+  makeFlood(v.x,v.y,v.radius+4,st,false);
+}
+function makeFlood(x,y,r,start,god){
+  const tiles=floodTiles(x,y,r);
+  if(tiles.length<(god?1:12))return null;
+  const w={t:'flood',x,y,r,start,end:start+randi(40,80),tiles,hit:false,god:!!god};
+  G.weather.push(w);
+  G.weather.push({t:'rain',x,y,r:r+3,start:Math.max(G.tick,start-20),end:start+30});
+  return w;
+}
+const FLOOD_SETS=new WeakMap();
+function floodSet(w){let s=FLOOD_SETS.get(w);if(!s){s=new Set(w.tiles);FLOOD_SETS.set(w,s);}return s;}
+function floodStep(w){
+  const set=floodSet(w),towns=[];
+  for(const v of G.villages.values())if(v.alive&&dist(v.x,v.y,w.x,w.y)<=w.r+v.radius*.5){
+    let n=0;for(const id of v.bids){const b=G.buildings.get(id);if(b&&set.has(b.y*W+b.x))n++;}
+    if(n||dist(v.x,v.y,w.x,w.y)<=w.r*.6)towns.push(v);
+  }
+  for(const v of towns){v.flood=w.end+2;if(v.fire)v.fire=0;}
+  if(!w.hit){
+    w.hit=true;let wrecked=0,drowned=0;
+    for(const i of w.tiles){
+      const id=bldAt[i];if(!id)continue;const b=G.buildings.get(id);if(!b||b.type==='rubble')continue;
+      if(b.type==='farm'||b.type==='plantation'){b.floodT=w.end+TPY*.25;continue;}
+      if(b.type==='wall'||b.type==='gate')continue;
+      const had=G.buildings.has(b.id);damageBuilding(b,rand(.1,.4),true);if(had&&!G.buildings.has(b.id))wrecked++;
+    }
+    for(const u of G.units){
+      if(u.dead||u.veh||u.held)continue;const i=idxOf(u);if(!set.has(i))continue;
+      if(u.sp==='human'?(u.age<6||u.age>70)&&chance(.05)||chance(.004):chance(.1)){killUnit(u,'drowned in a flood');drowned++;}
+    }
+    for(const v of towns){
+      v.stock.food=Math.max(0,v.stock.food*.85|0);
+      moodAll(v.members,-6,'suffered a flood','disaster');
+    }
+    const v=towns[0]||nearestVillage(w.x,w.y,w.r+12);
+    const extra=[wrecked?`${wrecked} building${wrecked>1?'s':''} lost`:'',drowned?`${drowned} drowned`:''].filter(Boolean).join(', ');
+    if(v||w.god)log(`${v?`Floodwaters swept through ${v.name}`:'A flood swept the lowlands'}${extra?` (${extra})`:''}`,'disaster',w.x,w.y);
+    for(let k=0;k<6;k++){const i=pick(w.tiles);addFx('splash',i%W+.5,((i/W)|0)+.5);}
+  }
+  /* grass drowns under the water */
+  for(let n=0;n<30;n++){const i=pick(w.tiles);grass[i]=Math.max(0,grass[i]-.2);}
+}
+function floodEnd(w){
+  const towns=[];
+  for(const v of G.villages.values())if(v.alive&&v.flood>=w.end&&dist(v.x,v.y,w.x,w.y)<=w.r+v.radius){v.silt=G.tick+TPY;towns.push(v);}
+  for(const i of w.tiles){grass[i]=1;}
+  if(w.hit&&towns.length)log(`The floodwaters around ${towns[0].name} have receded, leaving rich silt on the fields`,'disaster',w.x,w.y);
+}
+/* everything that changes a harvest: drought, flood, silt, the gods' favour */
+function harvestMult(v,b){
+  if(!v)return 1;
+  let m=1;
+  if(v.drought>G.tick){
+    const c=G.cultures.get(v.culture);
+    m*=has(c,'irrigation')?(v.hasAqueduct?.8:.7):(v.hasAqueduct?.6:.5);
+    if(!v.famineT||v.famineT<G.tick-TPY*2){if(v.stock.food<v.pop){v.famineT=G.tick;log(`Famine grips ${v.name} as the drought withers the crops`,'disaster',v.x,v.y);moodAll(v.members,-8,'famine','disaster');}}
+  }
+  if(b&&b.floodT>G.tick)m*=.15;
+  else if(v.silt>G.tick)m*=1.3;
+  m*=luckMult(v.country,'farm');
+  return m;
+}
+/* the gods send a flood or a drought */
+function godFlood(tx,ty,r){
+  const w=makeFlood(tx,ty,Math.max(5,r+4),G.tick,true);
+  if(!w){toast({msg:'A flood needs a river, lake or coast nearby.'});return false;}
+  addFx('rain',tx+.5,ty+.5,{r:r+3});return true;
+}
+function godDrought(tx,ty,r){
+  G.weather.push({t:'drought',x:tx,y:ty,r:Math.max(10,r*3+8),start:G.tick,end:G.tick+randi(TPY,TPY*2),logged:false});
+  return true;
+}
+function drawFloods(ctx){
+  const Wx=G.weather;if(!Wx||!Wx.length)return;
+  const x0=Math.floor(cam.x/T)-1,y0=Math.floor(cam.y/T)-1,x1=x0+Math.ceil(viewW()/T)+2,y1=y0+Math.ceil(viewH()/T)+2;
+  for(const w of Wx){
+    if(w.t!=='flood'||G.tick<w.start)continue;
+    if(w.x+w.r<x0||w.x-w.r>x1||w.y+w.r<y0||w.y-w.r>y1)continue;
+    const fade=Math.min(1,(G.tick-w.start)/10,(w.end-G.tick)/12);
+    ctx.fillStyle=`rgba(60,110,170,${(.5*fade).toFixed(3)})`;
+    for(const i of w.tiles){const x=i%W,y=(i/W)|0;if(x<x0||x>x1||y<y0||y>y1)continue;ctx.fillRect(x*T,y*T,T,T);}
+    const sh=(G.frame>>3)&3;ctx.fillStyle=`rgba(200,230,255,${(.35*fade).toFixed(3)})`;
+    for(const i of w.tiles){const x=i%W,y=(i/W)|0;if(x<x0||x>x1||y<y0||y>y1||((x+y+sh)&3))continue;ctx.fillRect(x*T+4+sh,y*T+6,5,1);}
+  }
+}
+
+/* =====================================================================
+   TAMING: villagers tame wolves into dogs and wild horses into mounts.
+   Mounted soldiers fight as cavalry; mounted merchants travel faster.
+   ===================================================================== */
+/* everyday chores a person can drop for a special errand */
+const PEACE_TASKS=new Set(['gather','idle','walk','chat','chatp','rest','wood','stone','food','farm','fish','ore','gold','read','shop','pray','clear','prospect']);
+const RIDE_SPEED=1.6,RIDE_DMG=1.3;
+let TAME_T=-1,TAME_CNT=new Map();
+function tameCounts(vid){
+  if(TAME_T!==G.tick){TAME_T=G.tick;TAME_CNT.clear();
+    for(const u of G.units){if(u.dead||!u.tameV)continue;let c=TAME_CNT.get(u.tameV);if(!c)TAME_CNT.set(u.tameV,c={dog:0,horse:0,free:[]});
+      if(u.sp==='dog')c.dog++;else if(u.sp==='horse'){c.horse++;if(!u.rider&&u.age>=SPECIES.horse.adult)c.free.push(u);}}}
+  return TAME_CNT.get(vid)||{dog:0,horse:0,free:[]};
+}
+function spawnHerds(sp,groups){
+  const scale=N/(192*128),n=Math.max(1,Math.round(groups*scale));
+  for(let g=0;g<n;g++){
+    const c=randomLand(i=>ter[i]===GRASS&&!owner[i]);if(c<0)continue;
+    const size=randi(3,6);
+    for(let k=0;k<size;k++){const i=findTile(c%W+randi(-2,2),((c/W)|0)+randi(-2,2),3,walkable);if(i>=0)spawnAnimal(sp,i%W,(i/W)|0,{sex:k%2,age:rand(1,8)});}
+  }
+}
+function dismount(h,r){
+  if(h){h.rider=0;h.mounted=false;}
+  if(r){r.mount=0;r.riding=false;}
+}
+/* tamed animals: returns true when it took care of this tick */
+function tameTick(u,S){
+  if(u.sp==='horse'){
+    if(u.rider){
+      const r=G.byId.get(u.rider);
+      if(!r||r.dead||r.mount!==u.id||r.veh||r.trip){dismount(u,r&&r.mount===u.id?r:null);u.task=null;u.path=null;return false;}
+      if(u.mounted){u.x=r.x;u.y=r.y;u.dir=r.dir;u.moving=r.moving;if(u.food<60)u.food+=.05;return true;}
+      const d=dist(u.x,u.y,r.x,r.y);
+      if(d<1){u.mounted=true;r.riding=true;u.task=null;u.path=null;return true;}
+      if(d>45||!chase(u,r,1.3)){dismount(u,r);return false;}
+      return true;
+    }
+    const v=G.villages.get(u.tameV);
+    if(!v||!v.alive){u.tameV=0;return false;}
+    if(!u.task&&dist(u.x,u.y,v.x,v.y)>v.radius+5&&(G.tick+u.id)%20===0){
+      const gi=findTile(v.x+rand(-3,3),v.y+rand(-3,3),4,i=>walkable(i)&&!bldAt[i]);if(gi>=0){u.task={type:'go',gi,t:400};return false;}
+    }
+    return false;
+  }
+  if(u.sp==='dog'){
+    const v=G.villages.get(u.tameV);
+    if(!v||!v.alive){u.tameV=0;u.owner=0;return false;}
+    u.food=Math.max(u.food,90);
+    let o=G.byId.get(u.owner);
+    if(!o||o.dead||o.village!==v.id){
+      const pool=v.members.filter(m=>!m.dead&&m.age>=10);
+      if(!pool.length){u.tameV=0;u.owner=0;return false;}
+      o=pick(pool);u.owner=o.id;
+    }
+    if(u.task&&u.task.type==='hunt')return false;
+    /* guard the owner and the town */
+    if((G.tick+u.id)%10===0){
+      const k=v.country?G.countries.get(v.country):null;
+      const thr=nearest(u.x,u.y,6,x=>x!==u&&!x.dead&&(x.sp==='wolf'||x.sp==='bear'||x.mad||x.outlaw&&x.village!==v.id||x.sp==='human'&&k&&x.age>=14&&isEnemyOf(k,x)&&!x.veh));
+      if(thr){u.task={type:'hunt',target:thr.id,t:0};u.path=null;return false;}
+    }
+    if(o.veh||o.hidden)return !!u.task?false:true;
+    const d=dist(u.x,u.y,o.x,o.y);
+    if(d>3.5){if(d>60){u.x=o.x;u.y=o.y;u.path=null;return true;}if(u.task&&u.task.type!=='go'&&u.task.type!=='flee')u.task=null;if(!chase(u,o,1.15))u.task=null;return true;}
+    return false;
+  }
+  return false;
+}
+/* the village decides whom to send taming and who rides */
+function tameVillage(v,c){
+  if(!has(c,'husbandry'))return;
+  const cnt=tameCounts(v.id);
+  /* riders: soldiers first, then merchants */
+  for(const m of v.members){
+    if(!m.mount)continue;const h=G.byId.get(m.mount);
+    if(!h||h.dead||h.rider!==m.id){m.mount=0;m.riding=false;continue;}
+    if(!(m.soldier||m.job==='merchant')){dismount(h,m);h.task=null;}
+  }
+  if(has(c,'horseback')&&cnt.free.length){
+    const want=v.members.filter(m=>!m.dead&&!m.mount&&m.age>=16&&!m.veh&&(m.soldier||m.job==='merchant')).sort((a,b)=>(b.soldier?1:0)-(a.soldier?1:0));
+    for(const m of want){const h=cnt.free.pop();if(!h)break;h.rider=m.id;h.mounted=false;h.task=null;h.path=null;m.mount=h.id;}
+  }
+  /* one tamer at a time */
+  const cur=G.byId.get(v.tamer);
+  if(cur&&!cur.dead&&cur.task&&cur.task.type==='tame')return;
+  v.tamer=0;
+  const riders=v.members.filter(m=>m.soldier||m.job==='merchant').length;
+  const wantDogs=Math.min(3,Math.floor(v.pop/8)),wantHorses=has(c,'horseback')?Math.min(10,riders+1):0;
+  let sp='';
+  if(cnt.horse<wantHorses&&chance(.6))sp='horse';else if(cnt.dog<wantDogs&&chance(.5))sp='wolf';
+  if(!sp)return;
+  const R=v.radius+18,tgt=nearest(v.x,v.y,R,o=>o.sp===sp&&!o.tameV&&!o.dead&&!o.held&&o.age>=SPECIES[sp].adult*.5);
+  if(!tgt)return;
+  let best=null,bd=1e9;
+  for(const m of v.members){
+    if(m.dead||m.age<16||m.age>55||m.soldier||m.army||m.veh||m.id===v.leader||G.rulers.has(m.id))continue;
+    if(m.task&&!PEACE_TASKS.has(m.task.type))continue;
+    const d=dist(m.x,m.y,tgt.x,tgt.y);if(d<bd){bd=d;best=m;}
+  }
+  if(!best)return;
+  endTask(best);best.task={type:'tame',target:tgt.id,t:0,work:0};v.tamer=best.id;
+}
+function tameTask(u,t){
+  const p=G.byId.get(t.target),v=villageOf(u);
+  if(!p||p.dead||p.tameV||!v||++t.t>600){endTask(u);return;}
+  const d=dist(u.x,u.y,p.x,p.y);
+  if(d>1.1){if(!chase(u,p,1.05)){endTask(u);}return;}
+  u.working=true;u.dir=p.x>=u.x?1:-1;
+  p.task={type:'wait',t:12,target:u.id};p.path=null;
+  if(t.work%16===0)addFx(p.sp==='wolf'?'food':'heart',p.x,p.y-.8);
+  if(++t.work<54)return;
+  const ok=chance(p.sp==='horse'?.6:.45);
+  if(!ok){
+    if(p.sp==='wolf'){p.task={type:'hunt',target:u.id,t:0};}else fleeFrom(p,u);
+    endTask(u);return;
+  }
+  p.tameV=v.id;p.task=null;p.path=null;
+  if(p.sp==='wolf'){p.sp='dog';p.owner=u.id;p.maxHp=SPECIES.dog.hp;p.hp=Math.min(p.hp,p.maxHp);p.food=90;}
+  addFx('heart',p.x,p.y-1);mood(u,6,p.sp==='dog'?'tamed a dog':'tamed a horse','');
+  const key=p.sp==='dog'?'tamedDog':'tamedHorse';
+  if(!v[key]){v[key]=G.year;log(`${u.name} of ${v.name} tamed ${p.sp==='dog'?'a wolf — the town has its first dog':'a wild horse — the town has its first mount'}`,'tame',p.x,p.y);}
+  endTask(u);
+}
+function drawMount(ctx,u,ux,uy,z){
+  const h=G.byId.get(u.mount);if(!h||!h.mounted)return 0;
+  const snap=v=>Math.round(v*z)/z,spr=animalSprite('horse',unitFrame(u),u.dir,h.sex===1);
+  ctx.drawImage(spr,snap(ux*T-spr.width/2),snap(uy*T-spr.height+3));
+  return 7;
+}
+
+/* =====================================================================
+   PEOPLE: heroes and legends, festivals, outlaws and jails, trades and skill
+   ===================================================================== */
+
+/* ---------------- heroes & legends ---------------- */
+const WAR_EPITHETS=['the Bold','the Brave','the Lionhearted','the Unbroken','the Red','the Fearless','the Iron','Giant-slayer','the Valiant','the Wolf'];
+const SAGE_EPITHETS=['the Wise','the Learned','the Sage','the Scholar'];
+function heroMult(u){return u.hero?1.25:1;}
+function addLegend(u,deed){
+  const L=G.legends||(G.legends=[]);
+  const v=villageOf(u),k=G.countries.get(countryOf(u));
+  L.push({id:u.id,name:u.name,ep:u.epithet,deed,year:G.year,place:v?v.name:'',k:k?k.name:''});
+  if(L.length>200)L.shift();
+}
+function giveEpithet(u,ep,deed){
+  if(!u||u.dead&&!deed||u.epithet)return false;
+  u.epithet=ep;addLegend(u,deed);return true;
+}
+/* a soldier's tally of foes makes a hero */
+function heroCheck(u){
+  if(u.hero||u.dead||u.sp!=='human'||u.kills<6)return;
+  u.hero=true;
+  if(!u.epithet)giveEpithet(u,pick(WAR_EPITHETS),`slew ${u.kills} foes in battle`);
+  u.maxHp+=8;u.hp=Math.min(u.maxHp,u.hp+8);
+  mood(u,15,'became a hero','glory');
+  const v=villageOf(u);if(v)moodAll(v.members,3,'a hero rose among them','glory');
+  log(`⭐ ${u.name} of ${v?v.name:'the wilds'} is hailed as ${u.name} ${u.epithet} after slaying ${u.kills} foes`,'legend',u.x,u.y);
+}
+/* when a famous person dies, the bards remember them and the town raises a statue */
+function heroDeath(u){
+  if(u.sp!=='human')return;
+  const v=G.villages.get(u.village);
+  if(G.rulers.has(u.id)&&!u.epithet){
+    const k=u.reign?G.countries.get(u.reign.k):null,e=k&&k.rulerHist?k.rulerHist.filter(x=>x.id===u.id).pop():null;
+    const yrs=e?G.year-e.from:0;
+    let ep='';
+    if(yrs>=35)ep='the Great';else if(e&&yrs<=1)ep='the Brief';else if(u.kills>=6)ep='the Conqueror';else if(u.age>=85)ep='the Old';else if(yrs>=20&&chance(.5))ep=pick(['the Just','the Good','the Wise','the Builder']);else if(u.mad)ep='the Mad';
+    if(ep){u.epithet=ep;if(e)e.epithet=ep;addLegend(u,`reigned ${yrs} year${yrs===1?'':'s'}`);}
+  }else if(u.reign&&u.epithet){const k=G.countries.get(u.reign.k),e=k&&k.rulerHist?k.rulerHist.filter(x=>x.id===u.id).pop():null;if(e)e.epithet=u.epithet;}
+  if(!u.epithet&&(u.wrote||0)>=3)giveEpithet(u,pick(SAGE_EPITHETS),`wrote ${u.wrote} books`);
+  if(!u.epithet&&u.age>=95)giveEpithet(u,'the Ancient',`lived to ${Math.floor(u.age)}`);
+  if(u.hero&&v&&v.alive){
+    v.honor={id:u.id,name:`${u.name} ${u.epithet}`};
+    log(`🎵 Songs are sung in ${v.name} of the fallen hero ${u.name} ${u.epithet}`,'legend',u.x,u.y);
+  }
+}
+
+/* ---------------- festivals ---------------- */
+const FEST_NAMES={harvest:'harvest festival',coronation:'coronation festival',victory:'victory celebration',wonder:'great celebration'};
+function festival(v,kind){
+  if(!v||!v.alive||!v.pop||v.fest&&v.fest.until>G.tick)return;
+  v.fest={kind,until:G.tick+Math.round(TPY*.12),start:G.tick};
+  moodAll(v.members,6,'enjoyed a '+FEST_NAMES[kind],'festival');
+  log(`🎉 ${v.name} held a ${FEST_NAMES[kind]}`,'festival',v.x,v.y);
+}
+function festivalYear(){
+  for(const v of G.villages.values()){
+    if(!v.alive||v.pop<10||v.level<1)continue;
+    const k=v.country?G.countries.get(v.country):null;if(k&&k.wars.size)continue;
+    if(v.stock.food>v.pop*3&&v.drought<=G.tick&&chance(.3))festival(v,'harvest');
+  }
+}
+function festTick(v){
+  const f=v.fest;if(!f)return;
+  if(f.until<=G.tick){v.fest=null;return;}
+  const c=G.cultures.get(v.culture),fire=has(c,'gunpowder');
+  for(const m of v.members){
+    if(m.dead||m.age<4||m.soldier&&m.army||m.task&&!PEACE_TASKS.has(m.task.type)||m.veh)continue;
+    if(chance(.5)){if(m.task)endTask(m);const gi=findTile(v.x+rand(-3,3),v.y+rand(-3,3),3,i=>walkable(i)&&!bldAt[i]);if(gi>=0)m.task={type:'celebrate',gi,t:0};}
+  }
+  addFx('star',v.x+rand(-3,3),v.y-rand(1,3));
+  if(fire)for(let k=0;k<3;k++)addFx('spark',v.x+rand(-4,4),v.y-rand(2,5));
+}
+function celebrateTask(u,t){
+  const v=villageOf(u);if(!v||!v.fest||v.fest.until<=G.tick||++t.t>120){endTask(u);return;}
+  if(!t.arrived){const r=goTo(u,t.gi,1);if(r==='fail'){endTask(u);return;}if(r==='moving')return;t.arrived=true;}
+  u.joyT=G.tick+20;if((G.tick+u.id)%14===0){u.dir=-u.dir;if(chance(.3))addFx('heart',u.x,u.y-1.1);}
+}
+
+/* ---------------- outlaws, robbery, jails ---------------- */
+function outlawCount(){let n=0;for(const u of G.units)if(!u.dead&&u.outlaw)n++;return n;}
+function makeOutlaw(u,why){
+  if(!u||u.dead||u.outlaw||u.sp!=='human')return false;
+  const v=villageOf(u);
+  if(u.task)endTask(u);
+  if(u.mount){const h=G.byId.get(u.mount);dismount(h,u);}
+  leaveVillage(u);u.outlaw=true;u.merc=false;u.hide=-1;u.outlawY=G.year;u.badV.length=0;
+  if(v){v.crimeT=G.tick;
+    if((v.crimeLogY||-99)<G.year-2){v.crimeLogY=G.year;log(`🗡 ${u.name} of ${v.name} ${why||'turned outlaw'} and took to the wilds`,'crime',u.x,u.y);}}
+  return true;
+}
+function outlawYear(){
+  /* some outlaws give up the life and settle down */
+  for(const u of G.units){
+    if(u.dead||!u.outlaw||G.year-(u.outlawY||0)<4||!chance(.12))continue;
+    const v=nearestVillage(u.x,u.y,60,o=>o.culture===u.culture&&o.pop>0);
+    if(v){u.outlaw=false;u.hide=-1;joinVillage(u,v);mood(u,10,'settled down','home');}
+  }
+}
+/* misery breeds crime */
+function crimeVillage(v){
+  if(v.level<1||v.pop<12)return;
+  if(outlawCount()>Math.max(6,G.humans*.03))return;
+  for(const m of v.members){
+    if(m.dead||m.age<18||m.age>55||m.soldier||m.merc||m.id===v.leader||isRuler(m)||m.migr)continue;
+    if((m.happy??60)<14&&chance(.03)){makeOutlaw(m,'grew desperate');break;}
+    if(m.homeless&&chance(.008)){makeOutlaw(m,'was left homeless');break;}
+  }
+  /* guards go after outlaws who come near the town */
+  const R=v.radius+10;
+  const o=nearest(v.x,v.y,R,x=>x.outlaw&&!x.dead);
+  if(o){
+    v.crimeT=G.tick;
+    let sent=0;
+    for(const m of v.members){if(sent>=2)break;if(m.dead||!m.soldier||m.army&&armyOf(m)&&armyOf(m).state!=='home'||m.task&&m.task.type==='fight')continue;
+      if(m.task)endTask(m);m.task={type:'fight',target:o.id,t:0};sent++;}
+  }
+}
+function hideoutFor(u){
+  if(u.hide>=0&&walkable(u.hide))return u.hide;
+  const pal=nearest(u.x,u.y,30,o=>o!==u&&o.outlaw&&!o.dead&&o.hide>=0);
+  if(pal){u.hide=pal.hide;return u.hide;}
+  for(let k=0;k<30;k++){
+    const a=rand(0,Math.PI*2),r=rand(12,30),x=Math.round(u.x+Math.cos(a)*r),y=Math.round(u.y+Math.sin(a)*r);
+    if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;
+    if(!walkable(i)||owner[i]||bldAt[i])continue;
+    if(!tree[i]&&k<20)continue;
+    u.hide=i;return i;
+  }
+  u.hide=idxOf(u);return u.hide;
+}
+function outlawThink(u){
+  const hide=hideoutFor(u);
+  if(chance(.3)){
+    const t=nearest(u.x,u.y,14,o=>o.sp==='human'&&!o.dead&&!o.outlaw&&o.age>=16&&!o.soldier&&!o.veh&&(o.job==='merchant'||o.money>12||o.carry));
+    if(t){u.task={type:'rob',target:t.id,t:0};return;}
+  }
+  if(chance(.08)){
+    const v=nearestVillage(u.x,u.y,40,o=>o.pop>0&&o.stock.food>10);
+    if(v){u.task={type:'steal',vid:v.id,t:0};return;}
+  }
+  const hx=hide%W,hy=(hide/W)|0;
+  if(dist(u.x,u.y,hx,hy)>3){u.task={type:'walk',gi:hide,t:300};return;}
+  idleWanderAt(u,hide);
+}
+function idleWanderAt(u,c){const gi=findTile(c%W+rand(-3,3),((c/W)|0)+rand(-3,3),2,walkable);if(gi>=0)u.task={type:'walk',gi,t:200};else u.task={type:'idle',t:40};}
+function robTask(u,t){
+  const p=G.byId.get(t.target);
+  if(!p||p.dead||p.outlaw||p.veh||++t.t>300){endTask(u);return;}
+  if(dist(u.x,u.y,p.x,p.y)>1){if(!chase(u,p,1.1))endTask(u);return;}
+  syncMoney(p);syncMoney(u);
+  const take=p.money*.5;p.money-=take;u.money+=take*rateOf(p.cur)/Math.max(.0001,rateOf(u.cur));
+  if(p.carry&&p.carry.t==='food'){u.food=Math.min(100,u.food+p.carry.n*6);p.carry=null;}
+  else if(p.carry&&chance(.5))p.carry=null;
+  mood(p,-12,'was robbed by outlaws','crime');fleeFrom(p,u);addFx('coin',u.x,u.y-1);
+  const v=G.villages.get(p.village);if(v){v.crimeT=G.tick;if((v.robLogY||-99)<G.year-2){v.robLogY=G.year;log(`🗡 Outlaws robbed ${p.name} of ${v.name} on the road`,'crime',p.x,p.y);}}
+  endTask(u);
+}
+function stealTask(u,t){
+  const v=G.villages.get(t.vid);
+  if(!v||!v.alive||++t.t>500){endTask(u);return;}
+  const r=goTo(u,v.c,1);
+  if(r==='fail'){endTask(u);return;}if(r==='moving')return;
+  const n=Math.min(12,Math.floor(v.stock.food*.2));v.stock.food-=n;u.food=Math.min(100,u.food+n*6);
+  const k=v.country?G.countries.get(v.country):null;if(k&&treasuryGold(k)>20){treasuryAdd(k,-8);syncMoney(u);u.money+=8/Math.max(.0001,rateOf(u.cur));}
+  v.crimeT=G.tick;moodAll(v.members,-2,'outlaws raided the stores','crime');
+  if((v.robLogY||-99)<G.year-2){v.robLogY=G.year;log(`🗡 Outlaws raided the stores of ${v.name}`,'crime',v.x,v.y);}
+  addFx('coin',u.x,u.y-1);
+  u.task={type:'walk',gi:hideoutFor(u),t:400};
+}
+/* a beaten outlaw is taken alive to the town jail */
+function tryArrest(a,b){
+  if(!b.outlaw||b.dead||a.sp!=='human'||!a.soldier||b.hp>b.maxHp*.35)return false;
+  const v=villageOf(a);if(!v)return false;
+  const jail=v.bids.map(id=>G.buildings.get(id)).find(x=>x&&x.done&&x.type==='jail');
+  if(!jail||!chance(.7))return false;
+  b.outlaw=false;b.hide=-1;b.hp=Math.max(b.hp,6);if(b.task)endTask(b);
+  joinVillage(b,v);b.jailed=G.tick+TPY;b.task={type:'jailed',bid:jail.id};
+  if(a.task&&a.task.type==='fight')endTask(a);
+  log(`⛓ ${a.name} captured the outlaw ${b.name} and threw them in the jail of ${v.name}`,'crime',b.x,b.y);
+  return true;
+}
+function jailTask(u,t){
+  const b=G.buildings.get(t.bid);
+  if(!b||!(u.jailed>G.tick)){u.jailed=0;u.hidden=false;endTask(u);mood(u,4,'was set free','home');return;}
+  if(t.inside){u.hidden=true;return;}
+  const r=goTo(u,b.y*W+b.x,0);if(r==='moving')return;
+  t.inside=true;u.hidden=true;u.path=null;
+}
+
+/* ---------------- trades, skill and apprentices ---------------- */
+const TRADE_NAMES={food:'Farmer',wood:'Woodcutter',stone:'Mason',ore:'Miner',craft:'Smith',build:'Builder',soldier:'Warrior',merchant:'Merchant',writer:'Scribe',clergy:'Priest',gold:'Prospector'};
+function skillMult(u,job){return u.skJob===job?1+.3*(u.skill||0):1;}
+function skillUp(u,job,amt){
+  if(!u||u.sp!=='human')return;
+  if(u.skJob!==job){u.skJob=job;u.skill=(u.skill||0)*.4;}
+  const v=villageOf(u),learn=(v&&v.hasUniversity?1.3:1)*(v&&v.hasLibrary?1.1:1);
+  const was=u.skill||0;u.skill=Math.min(1,was+.02*(amt||1)*(1-was)*learn);
+  if(was<.8&&u.skill>=.8&&TRADE_NAMES[job]){mood(u,8,'became a master '+TRADE_NAMES[job].toLowerCase(),'learn');if(job==='craft'&&v&&(v.masterLogY||-99)<G.year-6){v.masterLogY=G.year;log(`⚒ ${u.name} became a master smith in ${v.name}`,'legend',u.x,u.y);}}
+}
+/* children follow a parent's trade; schools teach them faster */
+function apprenticeVillage(v){
+  for(const m of v.members){
+    if(m.dead||m.age<12||m.age>=16||m.skJob)continue;
+    const pa=[G.people.get(m.sex?m.father:m.mother),G.people.get(m.sex?m.mother:m.father)].find(p=>p&&p.skJob&&TRADE_NAMES[p.skJob]);
+    if(!pa)continue;
+    m.skJob=pa.skJob;m.skill=Math.min(.45,.08+.3*(pa.skill||0)*(v.hasLibrary?1.15:1)*(v.hasUniversity?1.3:1));m.master=pa.id;
+  }
+}
+function tradeTitle(u){
+  if(!u.skJob||!TRADE_NAMES[u.skJob])return '';
+  const n=TRADE_NAMES[u.skJob];
+  if(u.age<16)return 'Apprentice '+n.toLowerCase();
+  return (u.skill>=.8?'Master ':u.skill>=.5?'Skilled ':'')+n.toLowerCase();
+}
+
+/* =====================================================================
+   STATECRAFT: trade pacts, royal marriages, voluntary tribute, betrayal,
+   spies and assassins, civil wars, wonders of the world, overseas colonies
+   ===================================================================== */
+function setOf(k,f){return k[f]||(k[f]=new Set());}
+/* ---------------- treaties ---------------- */
+function diploExtras(a,b,rel,md){
+  const pa=setOf(a,'pacts'),pb=setOf(b,'pacts');
+  if(!pa.has(b.id)){
+    if(rel>30&&md<90&&(a.cur||hasAnyMarket(a))&&(b.cur||hasAnyMarket(b))&&chance(.15)){pa.add(b.id);pb.add(a.id);log(`📜 The ${a.name} and the ${b.name} signed a trade pact`,'treaty');}
+  }else if(rel<0){pa.delete(b.id);pb.delete(a.id);log(`📜 The trade pact between the ${a.name} and the ${b.name} has lapsed`,'treaty');}
+  if(rel>15&&md<120&&!ELECTED.has(a.gov)&&!ELECTED.has(b.gov)&&!setOf(a,'ties').has(b.id)&&chance(.1))royalMarriage(a,b);
+  /* a small neighbour may ask a strong one for protection */
+  if(WORLD_RULES.wars&&!a.overlord&&!b.overlord&&md<20){
+    const [w,s]=a.pop<b.pop?[a,b]:[b,a];
+    if(w.pop<s.pop*.3&&(w.vcount||1)<=2&&s.stance!=='peaceful'&&rel>-40&&rel<40&&!w.wars.size&&chance(.04))makeTributary(w,s,'sought protection and became');
+  }
+}
+function royalMatch(k){
+  const r=G.people.get(k.ruler);if(!r||r.dead)return [];
+  return [r,...r.kids.map(id=>G.people.get(id))].filter(p=>p&&!p.dead&&p.age>=16&&p.age<=45&&countryOf(p)===k.id&&!(p.spouse&&G.people.get(p.spouse)&&!G.people.get(p.spouse).dead));
+}
+function royalMarriage(a,b){
+  const A=royalMatch(a),B=royalMatch(b);
+  for(const x of A)for(const y of B){
+    if(x.sex===y.sex)continue;
+    const vx=x.village,vy=y.village;
+    marry(x,y);
+    if(isRuler(x)&&isRuler(y)){x.village=vx;y.village=vy;}
+    else if(isRuler(x)){x.village=vx;y.village=vx;}
+    else if(isRuler(y)){y.village=vy;x.village=vy;}
+    else{const bride=x.sex===0?x:y,groom=bride===x?y:x;bride.village=groom.village;}
+    setOf(a,'ties').add(b.id);setOf(b,'ties').add(a.id);
+    const r=clamp((a.rel.get(b.id)||0)+25,-100,100);a.rel.set(b.id,r);b.rel.set(a.id,r);
+    log(`💍 Royal marriage: ${displayName(x)} of the ${a.name} wed ${displayName(y)} of the ${b.name}`,'royalwed',x.x,x.y);
+    return true;
+  }
+  return false;
+}
+function betrayalKind(a,b){return a.allies.has(b.id)?'ally':a.pacts&&a.pacts.has(b.id)?'trade partner':a.ties&&a.ties.has(b.id)?'kin by royal marriage':'';}
+function betrayal(a,b,what){
+  log(`🗡 Betrayal! The ${a.name} turned on its ${what}, the ${b.name}`,'war');
+  for(const x of G.countries.values()){if(!x.alive||x===a||x===b)continue;const r=clamp((x.rel.get(a.id)||0)-15,-100,100);x.rel.set(a.id,r);a.rel.set(x.id,r);
+    if(x.allies.has(a.id)&&x.allies.has(b.id)){x.allies.delete(a.id);a.allies.delete(x.id);}}
+  (b.grudge||(b.grudge={}))[a.id]=G.year;
+  if(a.pacts){a.pacts.delete(b.id);}if(b.pacts)b.pacts.delete(a.id);
+  if(a.ties)a.ties.delete(b.id);if(b.ties)b.ties.delete(a.id);
+  moodAll(citizens(b),-6,'were betrayed','war');
+}
+function treatyYear(){
+  const seen=new Set();
+  for(const k of G.countries.values()){
+    if(!k.alive||!k.pacts)continue;
+    for(const id of [...k.pacts]){const o=G.countries.get(id);if(!o||!o.alive){k.pacts.delete(id);continue;}
+      const key=Math.min(k.id,id)+':'+Math.max(k.id,id);if(seen.has(key))continue;seen.add(key);
+      const g=8+Math.min(k.gdp||0,o.gdp||0)*.02;treasuryAdd(k,g);treasuryAdd(o,g);
+      const r=clamp((k.rel.get(id)||0)+3,-100,100);k.rel.set(id,r);o.rel.set(k.id,r);}
+    if(k.ties)for(const id of [...k.ties]){const o=G.countries.get(id);if(!o||!o.alive)k.ties.delete(id);}
+  }
+}
+
+/* ---------------- spies & assassins ---------------- */
+function stealableTech(from,to){
+  if(!from||!to||from===to)return null;
+  const opts=[...from.techs].filter(id=>!to.techs.has(id)&&TECH[id]&&TECH[id].req.every(r=>to.techs.has(r)));
+  return opts.length?pick(opts):null;
+}
+function spiesYear(){
+  for(const k of G.countries.values()){
+    if(!k.alive)continue;
+    const c=G.cultures.get(k.culture);if(!has(c,'writing'))continue;
+    const cap=G.villages.get(k.capital);if(!cap||!cap.alive)continue;
+    if(cap.members.some(m=>!m.dead&&m.spy&&m.task&&m.task.type==='spy'))continue;
+    const rivals=[...G.countries.values()].filter(o=>o.alive&&o!==k&&(k.wars.has(o.id)||(k.rel.get(o.id)||0)<-30&&countryContact(k,o)<90));
+    if(!rivals.length)continue;
+    const o=pick(rivals),war=k.wars.has(o.id);
+    if(!chance(war?.3:.12))continue;
+    const oc=G.cultures.get(o.culture),tech=stealableTech(oc,c);
+    const towns=[...G.villages.values()].filter(v=>v.alive&&v.country===o.id&&v.pop>0);if(!towns.length)continue;
+    const ruler=G.people.get(o.ruler);
+    let mission=tech?'tech':'revolt';
+    if(war&&towns.length>1&&chance(.4))mission='revolt';
+    if(war&&ruler&&!ruler.dead&&villageOf(ruler)&&chance(.2))mission='kill';
+    if(mission==='revolt'&&towns.length<2)mission=tech?'tech':'';
+    if(!mission)continue;
+    const tv=mission==='kill'?villageOf(ruler):mission==='revolt'?pick(towns.filter(v=>v.id!==o.capital)):(G.villages.get(o.capital)||pick(towns));
+    if(!tv)continue;
+    const spy=cap.members.filter(m=>!m.dead&&m.age>=18&&m.age<=50&&!m.soldier&&!m.merc&&!isRuler(m)&&m.id!==cap.leader&&!m.veh&&!m.migr&&(!m.task||PEACE_TASKS.has(m.task.type)))[0];
+    if(!spy)continue;
+    if(spy.task)endTask(spy);
+    spy.spy=k.id;spy.task={type:'spy',k:o.id,vid:tv.id,mission,tech,stage:'out',t:0,w:0};
+  }
+}
+function spyTask(u,t){
+  const home=villageOf(u),k=G.countries.get(u.spy),o=G.countries.get(t.k),tv=G.villages.get(t.vid);
+  if(++t.t>TPY*2||!home||!k||!k.alive){u.spy=0;endTask(u);return;}
+  if(t.stage==='back'){const r=travelTo(u,home.c,2);if(r!=='moving'){u.spy=0;endTask(u);}return;}
+  if(!o||!o.alive||!tv||!tv.alive||tv.country!==o.id){t.stage='back';return;}
+  if(t.stage==='out'){const r=travelTo(u,tv.c,2);if(r==='fail'){t.stage='back';return;}if(r==='moving')return;t.stage='work';}
+  u.working=true;if(++t.w<80)return;
+  spyResolve(u,t,k,o,tv);
+  if(!u.dead)t.stage='back';
+}
+function spyResolve(u,t,k,o,tv){
+  const jail=tv.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='jail';});
+  const caught=chance((t.mission==='tech'?.22:.32)+(jail?.15:0));
+  if(caught){
+    log(`🕵 A spy of the ${k.name} was caught in ${tv.name} and executed`,'spy',tv.x,tv.y);
+    const r=clamp((o.rel.get(k.id)||0)-30,-100,100);o.rel.set(k.id,r);k.rel.set(o.id,r);
+    killUnit(u,'executed as a spy of the '+k.name);
+    if(WORLD_RULES.wars&&!o.wars.has(k.id)&&r<-40&&(o.truce.get(k.id)||0)<=G.year&&o.stance!=='peaceful'&&chance(.5))declareWar(o,k,`A spy of the ${k.name} was caught in ${tv.name}`);
+    return;
+  }
+  if(!chance(.55))return;
+  const c=G.cultures.get(k.culture),oc=G.cultures.get(o.culture);
+  if(t.mission==='tech'){
+    const id=t.tech&&!c.techs.has(t.tech)&&TECH[t.tech].req.every(r=>c.techs.has(r))?t.tech:stealableTech(oc,c);
+    if(!id)return;
+    c.techs.add(id);recomputeBonus(c);if(c.research===id){c.research=null;c.progress=0;chooseResearch(c);}
+    log(`🕵 Spies of the ${k.name} stole the secret of ${TECH[id].name} from the ${o.name}`,'spy',tv.x,tv.y);
+  }else if(t.mission==='revolt'){
+    moodAll(tv.members,-25,'was stirred up by foreign agents','unrest');
+    log(`🕵 Agents of the ${k.name} stirred up unrest in ${tv.name}`,'spy',tv.x,tv.y);
+    if(canSecede(tv)&&chance(.35))secede(tv,true);
+  }else if(t.mission==='kill'){
+    const r=G.people.get(o.ruler);
+    if(!r||r.dead||villageOf(r)!==tv)return;
+    log(`🗡 ${displayName(r)} of the ${o.name} was assassinated!`,'spy',r.x,r.y);
+    killUnit(r,'assassinated by a spy of the '+k.name);
+    if(chance(.4)){
+      log(`🕵 The assassin was traced to the ${k.name}`,'spy',tv.x,tv.y);
+      const rr=clamp((o.rel.get(k.id)||0)-50,-100,100);o.rel.set(k.id,rr);k.rel.set(o.id,rr);
+      if(WORLD_RULES.wars&&!o.wars.has(k.id))declareWar(o,k,`Their ruler was murdered by a spy of the ${k.name}`);
+    }
+  }
+}
+
+/* ---------------- civil wars ---------------- */
+function civilWarCheck(k,heir){
+  if(!WORLD_RULES.wars||(k.vcount||0)<4||!chance(.45))return;
+  const cap=G.villages.get(k.capital);if(!cap)return;
+  const towns=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id&&v.id!==k.capital&&v.pop>=10).sort((a,b)=>b.pop-a.pop);
+  const v=towns[0];if(!v)return;
+  rebelLeader(v);const L=G.people.get(v.leader);if(!L||L.dead||L===heir)return;
+  for(const m of v.members){m.soldier=false;m.fort=0;m.job='idle';m.warTarget=0;if(m.task&&(m.task.type==='march'||m.task.type==='siege'||m.task.type==='fight'||m.task.type==='join'))endTask(m);}
+  v.captureT=0;v.occ=0;v.occBy=0;v.unreach={};
+  const nk=createCountry(v,true);
+  const joined=[];
+  for(const o of G.villages.values()){
+    if(!o.alive||o.country!==k.id||o.id===k.capital)continue;
+    if(dist(o.x,o.y,v.x,v.y)<dist(o.x,o.y,cap.x,cap.y)&&chance(.75)){o.country=nk.id;joined.push(o.name);}
+  }
+  nk.civilOf=k.id;nk.stance='aggressive';
+  log(`⚔ Civil war! ${L.name} of ${v.name} claims the throne of the ${k.name} and raises the ${nk.name}${joined.length?' — '+joined.join(', ')+' side'+(joined.length>1?'':'s')+' with the claimant':''}`,'war',v.x,v.y);
+  k.truce.delete(nk.id);nk.truce.delete(k.id);
+  declareWar(nk,k,`Civil war: a rival claim to the throne of the ${k.name}`);
+  const w=nk.wars.get(k.id);nk.civilWar=w?w.id:0;
+  G.ovDirty=true;G.territoryDirty=true;
+}
+function civilWarYear(){
+  for(const nk of [...G.countries.values()]){
+    if(!nk.alive||!nk.civilOf)continue;
+    const k=G.countries.get(nk.civilOf);
+    if(!k||!k.alive){nk.civilOf=0;continue;}
+    const w=(G.warLog||[]).find(x=>x.id===nk.civilWar);
+    if(!w){nk.civilOf=0;continue;}
+    if(w.end===null||w.end===undefined)continue;
+    nk.civilOf=0;
+    if(w.win===nk.id){log(`👑 The claimant's side won the civil war and reunited the realm`,'war');annexCountry(k,nk,'reclaimed');}
+    else if(w.win===k.id){log(`👑 The crown won the civil war; the rebel towns return to the ${k.name}`,'war');annexCountry(nk,k,'reclaimed');}
+  }
+}
+
+/* ---------------- wonders of the world ---------------- */
+const WONDERS=['greatlib','colossus','gardens','grandtemple','observatory'];
+let WONDER_T=-1,WONDER_AT=new Map();
+function wonderSites(){
+  if(WONDER_T!==G.tick){WONDER_T=G.tick;WONDER_AT.clear();
+    for(const b of G.buildings.values())if(BUILD[b.type]&&BUILD[b.type].wonder){const cur=WONDER_AT.get(b.type);if(!cur||b.done&&!cur.done)WONDER_AT.set(b.type,b);}}
+  return WONDER_AT;
+}
+function wonderTaken(t){return wonderSites().has(t);}
+function wonderOwner(t){const b=wonderSites().get(t);if(!b||!b.done)return null;const v=G.villages.get(b.v);return v&&v.alive?v:null;}
+function wonderSpecials(v){
+  return WONDERS.map(t=>[t,()=>{
+    if(v.level<2||v.pop<35||wonderTaken(t))return false;
+    const k=G.countries.get(v.country);if(!k||k.capital!==v.id||k.wars.size)return false;
+    if(t==='colossus'&&!countB(v,'port'))return false;
+    return true;}]);
+}
+function wonderDone(b,v){
+  const k=v.country?G.countries.get(v.country):null;
+  log(`🏛 ${k?'The '+k.name:v.name} completed the ${BUILD[b.type].name} in ${v.name} — a wonder of the world!`,'wonder',b.x,b.y);
+  (G.wonderLog||(G.wonderLog=[])).push({t:b.type,v:v.name,k:k?k.name:'',year:G.year});
+  festival(v,'wonder');
+}
+function sciMult(c){
+  let m=1;
+  for(const [t,f] of [['greatlib',1.2],['observatory',1.15]]){const v=wonderOwner(t);if(v&&v.culture===c.id)m*=f;}
+  return m;
+}
+function wonderYear(){
+  for(const t of WONDERS){
+    const v=wonderOwner(t);if(!v||!v.country)continue;const k=G.countries.get(v.country);if(!k||!k.alive)continue;
+    if(t==='colossus')treasuryAdd(k,40+(k.gdp||0)*.08);
+    if(t==='gardens')moodAll(citizens(k),6,'took pride in the Hanging Gardens','glory');
+    if(t==='grandtemple')moodAll(citizens(k),4,'worshipped at the Grand Temple','faith');
+  }
+}
+function countryWonders(k){const out=[];for(const t of WONDERS){const v=wonderOwner(t);if(v&&v.country===k.id)out.push(BUILD[t].name+' ('+v.name+')');}return out;}
+
+/* ---------------- overseas colonies ---------------- */
+function overseasYear(){
+  let alive=0;for(const o of G.villages.values())if(o.alive)alive++;
+  if(alive>=110||G.humans>=HUMAN_CAP*.85)return;
+  for(const k of G.countries.values()){
+    if(!k.alive||k.wars.size||!chance(.2))continue;
+    const c=G.cultures.get(k.culture);if(!has(c,'sailing'))continue;
+    const ports=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id&&v.pop>=30&&countB(v,'port'));
+    if(!ports.length)continue;
+    const v=pick(ports);
+    let site=-1,bs=-1e9;
+    for(let n=0;n<60;n++){
+      const i=(rnd()*N)|0;if(!validCenter(i))continue;
+      const x=i%W,y=(i/W)|0;
+      if(sameLand(i,v.c))continue;
+      let md=1e9;for(const o of G.villages.values())if(o.alive)md=Math.min(md,dist(x,y,o.x,o.y));
+      if(md<25)continue;
+      const d=dist(x,y,v.x,v.y);if(d>140)continue;
+      const s=siteScore(x,y)-d*.1;if(s>bs){bs=s;site=i;}
+    }
+    if(site<0||bs<5)continue;
+    const cands=shuffle(v.members.filter(m=>m.age>=17&&m.age<=40&&m.id!==v.leader&&!m.migr&&!isRuler(m)&&!m.soldier&&!m.merc&&!m.spy));
+    const group=new Set();
+    for(const m of cands){
+      if(group.size>=6)break;group.add(m);
+      const s=G.people.get(m.spouse);if(s&&!s.dead&&s.village===v.id&&!isRuler(s)&&s.id!==v.leader)group.add(s);
+    }
+    if(group.size<4)continue;
+    const col={gi:site,culture:v.culture,country:k.id,newCulture:false,vid:0,from:v.id,overseas:true};
+    for(const m of group){m.migr=col;m.village=0;m.job='idle';m.soldier=false;if(m.task)endTask(m);m.carry=null;}
+    log(`⛵ The ${k.name} sent ${group.size} settlers from ${v.name} across the sea to found a colony`,'colony',v.x,v.y);
+  }
+}
+
+/* =====================================================================
+   WARFARE: siege engines, naval invasions, supply lines, mercenaries
+   ===================================================================== */
+const ENGINE={
+  catapult:{name:'catapult',dmg:.05,cd:60,cost:{wood:30,stone:10},range:9},
+  cannon:{name:'cannon',dmg:.08,cd:50,cost:{wood:15,ore:25},range:10},
+  artillery:{name:'artillery gun',dmg:.12,cd:45,cost:{ore:40},range:12},
+};
+function engineType(c){return has(c,'ballistics')?'artillery':has(c,'gunpowder')?'cannon':has(c,'math')?'catapult':null;}
+function engineStep(a){
+  const k=G.countries.get(a.k),v=G.villages.get(a.v);if(!k||!v)return;
+  const tv=a.tv?G.villages.get(a.tv):null;
+  if(!a.eng){
+    if(!k.wars.size||!tv||!tv.alive||a.sea||a.mem.length<4||a.state==='battle')return;
+    if(!standingForts(tv).length)return;
+    const type=engineType(G.cultures.get(k.culture));if(!type||!afford(v.stock,ENGINE[type].cost))return;
+    pay(v.stock,ENGINE[type].cost);
+    a.eng={type,x:a.ax,y:a.ay,hp:40,cd:0,dir:1};
+    log(`The ${a.name} of the ${k.name} built a ${ENGINE[type].name} to besiege ${tv.name}`,'siege',a.ax,a.ay);
+    return;
+  }
+  const e=a.eng,D=ENGINE[e.type];
+  if(a.sea)return;
+  /* the crew drags it along behind the division */
+  const gx=a.ax-(a.hx||1)*2.5,gy=a.ay-(a.hy||0)*2.5,d=dist(e.x,e.y,gx,gy);
+  if(d>30){e.x=gx;e.y=gy;}
+  else if(d>.6){const st=Math.min(d,.05*5),nx=e.x+(gx-e.x)/d*st,ny=e.y+(gy-e.y)/d*st,ni=(ny|0)*W+(nx|0);
+    if(nx>=0&&ny>=0&&nx<W&&ny<H&&walkable(ni)){e.x=nx;e.y=ny;}else{e.x=gx;e.y=gy;}
+    if(Math.abs(gx-e.x)>.05)e.dir=gx>e.x?1:-1;}
+  /* foes who reach it hack it apart */
+  let foes=0;forNear(e.x,e.y,1.6,o=>{if(o.sp==='human'&&o.age>=14&&isEnemyOf(k,o))foes++;});
+  if(foes){e.hp-=3*foes;if(e.hp<=0){addFx('poof',e.x,e.y);log(`The ${D.name} of the ${a.name} was destroyed`,'siege',e.x,e.y);a.eng=null;return;}}
+  if((e.cd-=5)>0)return;
+  if(!tv||!tv.alive||!k.wars.has(tv.country)||(a.state!=='siege'&&a.state!=='battle'))return;
+  const fb=nearestFort(tv,e.x,e.y);
+  if(fb&&dist(e.x,e.y,fb.x+.5,fb.y+.5)<=D.range){
+    e.cd=D.cd;e.dir=fb.x+.5>e.x?1:-1;
+    addFx(e.type==='catapult'?'arrow':'shot',e.x,e.y-.5,{tx:fb.x+.5,ty:fb.y,col:'#ffe14a',k:'musket'});
+    addFx('hit',fb.x+.5,fb.y);
+    damageBuilding(fb,D.dmg);
+    if(!fortStands(fb)&&(tv.breachLogY||-99)<G.year){tv.breachLogY=G.year;log(`The ${D.name} of the ${a.name} breached the walls of ${tv.name}!`,'siege',fb.x,fb.y);}
+    return;
+  }
+  const u=nearest(e.x,e.y,D.range*.8,o=>o.sp==='human'&&!o.dead&&o.age>=14&&isEnemyOf(k,o));
+  if(u){e.cd=D.cd;addFx(e.type==='catapult'?'arrow':'shot',e.x,e.y-.5,{tx:u.x,ty:u.y-.4,col:'#ffe14a',k:'musket'});u.hp-=12;u.hitT=G.tick;if(u.hp<=0)killUnit(u,`killed by a ${D.name} of the ${k.name}`);}
+}
+const engCache=new Map();
+function engineSprite(type,dir){
+  const key=type+dir;let c=engCache.get(key);if(c)return c;
+  const p=painter(18,14);
+  const wheel=(x)=>{p.rect(x,10,4,4,'#3a2614');p.rect(x+1,11,2,2,'#8a5a30');};
+  if(type==='catapult'){
+    p.rect(2,8,14,2,'#8a5a30');p.rect(3,4,2,5,'#6b4423');p.rect(13,4,2,5,'#6b4423');p.rect(3,4,12,1,'#6b4423');
+    for(let k=0;k<8;k++)p.px(5+k,7-k*.6,'#a07040');p.rect(12,1,3,2,'#5a5650');wheel(2);wheel(12);
+  }else{
+    const bc=type==='cannon'?'#2a2a2e':'#5a6068',hl=type==='cannon'?'#5a5a62':'#9aa2ac',len=type==='cannon'?11:14;
+    p.rect(3,8,10,2,'#6b4423');p.rect(4,5,len,3,bc);p.rect(4,5,len,1,hl);p.rect(3+len,4,2,5,bc);wheel(4);
+  }
+  c=p.c;if(dir<0)c=flipped(c);engCache.set(key,c);return c;
+}
+function drawEngines(ctx,z){
+  if(!G.armies)return;
+  for(const a of G.armies.values()){
+    const e=a.eng;if(!e)continue;
+    const px=e.x*T,py=e.y*T;if(px<cam.x-40||py<cam.y-40||px>cam.x+viewW()+40||py>cam.y+viewH()+40)continue;
+    const s=engineSprite(e.type,e.dir||1);
+    ctx.drawImage(s,Math.round((px-s.width/2)*z)/z,Math.round((py-s.height+3)*z)/z);
+  }
+}
+
+/* ---------------- naval invasions ---------------- */
+function navalStep(a){
+  if(!a.sea||a.state!=='march'||!a.tv){return;}
+  const k=G.countries.get(a.k),tv=G.villages.get(a.tv);if(!k||!tv)return;
+  if(a.invTv!==a.tv){
+    a.invTv=a.tv;
+    if(a.mem.length>=3)log(`⚓ The ${k.name} launched a naval invasion of ${tv.name} with the ${a.name}`,'war',tv.x,tv.y);
+  }
+  /* the fleet sails ahead to cover the landing */
+  for(const s of shipsOf(k))if(!s.tgtV||!G.villages.get(s.tgtV))s.tgtV=tv.id;
+}
+
+/* ---------------- supply lines ---------------- */
+function supplyStep(a){
+  if(a.sup===undefined)a.sup=100;
+  if(a.state==='home'){a.sup=100;a.starveLog=0;return;}
+  let d=1e9;for(const v of G.villages.values())if(v.alive&&v.country===a.k)d=Math.min(d,dist(v.x,v.y,a.ax,a.ay)-v.radius);
+  if(d<20){a.sup=Math.min(100,a.sup+15);return;}
+  a.sup=Math.max(0,a.sup-5);
+  const home=G.villages.get(a.v),k=G.countries.get(a.k);
+  const w=G.byId.get(a.wagon);
+  if(a.sup<55&&home&&home.alive&&!(w&&!w.dead&&w.task&&w.task.type==='supply')&&home.stock.food>=15&&!a.sea){
+    const m=home.members.find(x=>!x.dead&&x.age>=16&&x.age<60&&!x.soldier&&!x.merc&&!x.veh&&!x.migr&&x.id!==home.leader&&!isRuler(x)&&(!x.task||PEACE_TASKS.has(x.task.type)));
+    if(m){if(m.task)endTask(m);const n=Math.min(25,Math.floor(home.stock.food*.3));home.stock.food-=n;m.carry={t:'food',n};m.task={type:'supply',aid:a.id,t:0};a.wagon=m.id;}
+  }
+  if(a.sup<=0){
+    if(!a.starveLog&&k){a.starveLog=1;log(`The ${a.name} of the ${k.name} is starving — its supply lines are cut`,'war',a.ax,a.ay);}
+    for(const id of a.mem){const u=G.people.get(id);if(!u||u.dead||dist(u.x,u.y,a.ax,a.ay)>25)continue;u.hp-=1.5;if(u.hp<=0)killUnit(u,'starved on campaign');}
+  }
+}
+function supplyTask(u,t){
+  const a=G.armies&&G.armies.get(t.aid);
+  if(!a||a.state==='home'||++t.t>TPY){endTask(u);return;}
+  if(!t.gi||(G.tick+u.id)%60===0){const gi=findTile(a.ax,a.ay,4,walkable);if(gi<0){endTask(u);return;}t.gi=gi;}
+  const r=travelTo(u,t.gi,2);
+  if(r==='fail'){endTask(u);return;}
+  if(r==='moving')return;
+  a.sup=100;a.starveLog=0;u.carry=null;addFx('food',u.x,u.y-1);endTask(u);
+}
+
+/* ---------------- mercenaries ---------------- */
+function mercsOf(k){const out=[];for(const v of G.villages.values())if(v.alive&&v.country===k.id)for(const m of v.members)if(!m.dead&&m.merc)out.push(m);return out;}
+function mercYear(){
+  for(const k of G.countries.values()){
+    if(!k.alive)continue;
+    const ms=mercsOf(k);
+    if(k.wars.size)k.peaceY=0;else if(!k.peaceY)k.peaceY=G.year;
+    if(ms.length){
+      const broke=treasuryGold(k)<ms.length*12&&(k.debt||0)>0||k.bankruptY===G.year;
+      if(broke){for(const m of ms)makeOutlaw(m,'deserted, unpaid,');log(`Unpaid mercenaries deserted the ${k.name}`,'merc');continue;}
+      if(k.peaceY&&k.peaceY<=G.year-2){for(const m of ms){m.merc=false;if(m.task)endTask(m);leaveVillage(m);}log(`The ${k.name} paid off its mercenaries, who went their way`,'merc');continue;}
+    }
+    if(!k.wars.size||ms.length>=6||treasuryGold(k)<300||!chance(.4))continue;
+    const cap=G.villages.get(k.capital);if(!cap||!cap.alive)continue;
+    const c=G.cultures.get(k.culture),pool=HERITAGE_IDS.filter(h=>h!==(c&&c.eth)),eth=pool.length?pick(pool):pick(HERITAGE_IDS);
+    let n=0;
+    for(let i=0;i<4;i++){
+      const gi=findTile(cap.x+rand(-cap.radius,cap.radius),cap.y+rand(-cap.radius,cap.radius),4,j=>walkable(j)&&!bldAt[j]);if(gi<0)continue;
+      const u=spawnHuman(gi%W,(gi/W)|0,{sex:chance(.8)?1:0,age:randi(20,34),eth});if(!u)break;
+      u.culture=cap.culture;joinVillage(u,cap);u.merc=true;u.soldier=true;u.job='soldier';u.mercK=k.id;
+      u.weapon=Math.max(u.weapon||0,bestWeapon(cap,c));u.armor=Math.max(u.armor||0,bestArmor(cap,c));u.happy=55;n++;
+    }
+    if(n){treasuryAdd(k,-n*20);log(`⚔ The ${k.name} hired ${n} ${HERITAGE[eth].name} mercenaries`,'merc',cap.x,cap.y);}
+  }
+}
+
+/* =====================================================================
+   FORTUNE: banking and debt, luxury goods, prophets, blessed and cursed
+   nations, and the spectator camera
+   ===================================================================== */
+
+/* ---------------- banking & debt ---------------- */
+function debtYear(k){
+  if(k.debt>0){
+    const L=G.countries.get(k.lender),live=L&&L.alive&&L!==k;
+    const intr=k.debt*.08;treasuryAdd(k,-intr);if(live)treasuryAdd(L,intr);
+    const tg=treasuryGold(k);
+    if(tg>0){const rep=Math.min(k.debt,tg*.3);treasuryAdd(k,-rep);k.debt-=rep;if(live)treasuryAdd(L,rep);
+      if(k.debt<1){k.debt=0;k.lender=0;log(`💰 The ${k.name} paid off its debts`,'economy');}}
+  }
+  const tg=treasuryGold(k);
+  if(tg<0){
+    const need=-tg;
+    let L=G.countries.get(k.lender);
+    if(!L||!L.alive||L===k||L.wars.has(k.id)||treasuryGold(L)<need*2){
+      L=null;let best=0;
+      for(const o of G.countries.values()){if(!o.alive||o===k||o.wars.has(k.id)||(o.rel.get(k.id)||0)<-20)continue;const g=treasuryGold(o);if(g>need*2&&g>best){best=g;L=o;}}
+    }
+    if(L)treasuryAdd(L,-need);
+    treasuryAdd(k,need);
+    const first=!(k.debt>0);
+    k.debt=(k.debt||0)+need;k.lender=L?L.id:0;
+    if(first||(k.borrowLogY||-99)<G.year-5){k.borrowLogY=G.year;log(`💰 The ${k.name} borrowed ${Math.round(need)} gold from ${L?'the '+L.name:'its bankers'}`,'economy');}
+  }
+  if(k.debt>Math.max(250,(k.gdp||0)*3)){
+    const L=G.countries.get(k.lender);
+    log(`💸 The ${k.name} went bankrupt and defaulted on ${Math.round(k.debt)} gold of debt${L&&L.alive?' owed to the '+L.name:''}!`,'debt');
+    if(L&&L.alive){const r=clamp((L.rel.get(k.id)||0)-40,-100,100);L.rel.set(k.id,r);k.rel.set(L.id,r);}
+    moodAll(citizens(k),-15,'the state went bankrupt','unrest');
+    if(k.cur)k.cur.rate=Math.max(.005,k.cur.rate*.6);
+    k.debt=0;k.lender=0;k.bankruptY=G.year;
+  }
+}
+
+/* ---------------- luxury goods ---------------- */
+const LUX={silk:'Silk',spice:'Spice',wine:'Wine',dye:'Dyes',furs:'Furs',incense:'Incense'};
+function luxOf(v){
+  if(v.lux!==undefined)return v.lux;
+  if(hash2(v.x,v.y,91)>.5){v.lux='';return '';}
+  let sand=0,hill=0,cold=0,wet=0,grassN=0;
+  for(let dy=-8;dy<=8;dy+=2)for(let dx=-8;dx<=8;dx+=2){
+    const x=v.x+dx,y=v.y+dy;if(x<0||y<0||x>=W||y>=H)continue;const t=ter[y*W+x];
+    if(t===SAND)sand++;else if(t===HILLS)hill++;else if(t===MOUNT||t===SNOW)cold++;else if(t===SHALLOW||t===DEEP)wet++;else if(t===GRASS)grassN++;
+  }
+  const opts=[];
+  if(cold>=4)opts.push('furs');if(hill>=8)opts.push('wine');if(sand>=8)opts.push(wet>=4?'spice':'incense');if(wet>=10)opts.push('dye');if(grassN>=30&&v.y>H*.45)opts.push('silk');
+  if(!opts.length)opts.push(['silk','wine','dye'][Math.floor(hash2(v.x,v.y,92)*3)]);
+  v.lux=opts[Math.floor(hash2(v.y,v.x,93)*opts.length)];
+  return v.lux;
+}
+function luxHave(k){
+  const s=new Set();
+  for(const v of G.villages.values())if(v.alive&&v.country===k.id&&luxOf(v))s.add(v.lux);
+  const ties=new Set([...(k.pacts||[])]);
+  if(k.partners)for(const [id,p] of k.partners)if(p.exp||p.imp)ties.add(id);
+  for(const id of ties){const o=G.countries.get(id);if(!o||!o.alive||k.wars.has(id))continue;for(const v of G.villages.values())if(v.alive&&v.country===id&&luxOf(v))s.add(v.lux);}
+  return s;
+}
+function luxYear(){
+  for(const k of G.countries.values()){
+    if(!k.alive)continue;
+    const have=luxHave(k);k.luxHave=[...have];
+    if(have.size)moodAll(citizens(k),Math.min(8,have.size*2),'enjoyed fine '+[...have].map(x=>LUX[x].toLowerCase()).join(' and '),'trade');
+    let own=0;for(const v of G.villages.values())if(v.alive&&v.country===k.id&&luxOf(v))own++;
+    if(own)treasuryAdd(k,own*15);
+    /* wars over the luxury trade */
+    if(!WORLD_RULES.wars||k.stance==='peaceful'||k.overlord||k.wars.size||!chance(.06))continue;
+    for(const v of G.villages.values()){
+      if(!v.alive||!v.country||v.country===k.id||!luxOf(v)||have.has(v.lux))continue;
+      const o=G.countries.get(v.country);if(!o||!o.alive||o.overlord===k.id||(k.truce.get(o.id)||0)>G.year)continue;
+      if((k.rel.get(o.id)||0)>-10||k.pop<o.pop*1.2||countryContact(k,o)>15)continue;
+      declareWar(k,o,`Control of the ${LUX[v.lux].toLowerCase()} trade of ${v.name}`);break;
+    }
+  }
+}
+
+/* ---------------- prophets ---------------- */
+function makeProphet(u){
+  const v=villageOf(u);
+  if(!v){toast({msg:`${u.name} has no town to preach in.`});return false;}
+  const r=foundReligion(v,u,true);if(!r)return false;
+  mood(u,20,'became a prophet','faith');
+  if(!u.epithet){u.epithet='the Prophet';addLegend(u,'founded the faith of '+r.name);}
+  addFx('star',u.x,u.y-1.2);
+  return true;
+}
+
+/* ---------------- blessed and cursed nations ---------------- */
+function luckOf(k){return k&&k.luck&&k.luck.until>=G.year?k.luck.v:0;}
+function luckMult(kid,kind){
+  const k=kid?G.countries.get(kid):null,s=luckOf(k);if(!s)return 1;
+  return 1+s*(kind==='farm'?.3:kind==='war'?.15:kind==='sci'?.15:.1);
+}
+function cultureCountry(c){const v=cultureSeat(c);return v?v.country:0;}
+function setLuck(k,v){
+  k.luck={v,until:G.year+10,from:G.year};
+  log(v>0?`✨ The gods blessed the ${k.name} with ten years of good fortune`:`☠ The gods cursed the ${k.name} with ten years of misfortune`,'luck');
+  moodAll(citizens(k),v>0?10:-10,v>0?'felt the favour of the gods':'felt the wrath of the gods','faith');
+  G.ovDirty=true;
+}
+function luckYear(){
+  for(const k of G.countries.values()){
+    if(!k.alive||!k.luck)continue;
+    if(k.luck.until<G.year){log(k.luck.v>0?`The blessing on the ${k.name} has faded`:`The curse on the ${k.name} has lifted`,'luck');k.luck=null;continue;}
+    const s=k.luck.v;
+    moodAll(citizens(k),s*4,s>0?'enjoyed the favour of the gods':'suffered under the curse','faith');
+    if(!chance(.3))continue;
+    const towns=[...G.villages.values()].filter(v=>v.alive&&v.country===k.id&&v.pop>0);if(!towns.length)continue;
+    const v=pick(towns);
+    if(s>0){v.stock.food=Math.min(v.foodCap||9999,v.stock.food+40);log(`A bountiful year in ${v.name}, blessed by the gods`,'fortune',v.x,v.y);}
+    else{
+      const r=rnd();
+      if(r<.35){const bs=v.bids.map(id=>G.buildings.get(id)).filter(b=>b&&b.done&&!isWallB(b)&&b.type!=='farm');if(bs.length){const b=pick(bs);damageBuilding(b,.6);addFx('fire',b.x+.5,b.y+.3);log(`Fire broke out in cursed ${v.name}`,'fortune',b.x,b.y);}}
+      else if(r<.65){const m=v.members.filter(x=>!x.dead);if(m.length){const d=DISEASES.plague?'plague':Object.keys(DISEASES)[0];infect(pick(m),1,d,'god');log(`Sickness came to cursed ${v.name}`,'fortune',v.x,v.y);}}
+      else{godDrought(v.x,v.y,2);log(`The rains failed in cursed ${v.name}`,'fortune',v.x,v.y);}
+    }
+  }
+}
+
+/* ---------------- spectator camera ---------------- */
+const SPEC={on:false,t:0,x:0,y:0,label:'',last:''};
+function setSpectate(on){
+  SPEC.on=on;SPEC.t=0;
+  const b=document.getElementById('bSpectate');if(b){b.classList.toggle('on',on);b.textContent=tr(on?'Spectate: On':'Spectate');}
+  if(on)G.follow=0;
+}
+function spectatePick(){
+  let best=null,bs=-1;
+  const cand=(x,y,s,key,label)=>{if(x===undefined||y===undefined)return;s+=rnd()*8;if(key===SPEC.last)s-=12;if(s>bs){bs=s;best={x,y,key,label};}};
+  if(G.armies)for(const a of G.armies.values()){
+    if(a.state==='battle')cand(a.ax,a.ay,50+Math.min(30,(a.foeN||0)*2),'a'+a.id,'battle');
+    else if(a.state==='siege')cand(a.ax,a.ay,30,'s'+a.id,'siege');
+  }
+  for(let i=G.log.length-1;i>=0&&i>=G.log.length-40;i--){
+    const e=G.log[i];if(G.tick-e.t>TPY*.5)break;if(e.x===undefined)continue;
+    const w={war:45,capture:48,wonder:55,disaster:42,legend:40,spy:40,siege:38,royaldeath:36,crime:25,festival:22,colony:30,luck:30,royalwed:30}[e.kind]||(LOUD_KINDS.has(e.kind)?24:0);
+    if(w)cand(e.x,e.y,w-(G.tick-e.t)/20,'l'+e.t+e.kind,e.kind);
+  }
+  if(G.weather)for(const w of G.weather)if(w.t==='flood'&&G.tick>=w.start)cand(w.x,w.y,35,'f'+w.start,'flood');
+  for(const v of G.villages.values())if(v.alive&&v.fest&&v.fest.until>G.tick)cand(v.x,v.y,18,'v'+v.id,'festival');
+  return best;
+}
+function spectateFrame(now){
+  if(!SPEC.on)return;
+  if(!SPEC.t||now-SPEC.t>7000){
+    const f=spectatePick();SPEC.t=now;
+    if(f){SPEC.x=f.x;SPEC.y=f.y;SPEC.last=f.key;SPEC.label=f.label;}
+  }
+  if(!SPEC.last)return;
+  cam.anchor=null;
+  cam.x+=(SPEC.x*T-viewW()/2-cam.x)*.06;cam.y+=(SPEC.y*T-viewH()/2-cam.y)*.06;clampCam();
+}
+
+/* =====================================================================
+   EXTRAS: the yearly, per-village and per-tick hooks of the newer systems
+   ===================================================================== */
+const EXT_VER=1;
+function extrasYear(){
+  if(!G.weather)G.weather=[];
+  floodYear();
+  festivalYear();
+  outlawYear();
+  treatyYear();
+  spiesYear();
+  civilWarYear();
+  wonderYear();
+  overseasYear();
+  mercYear();
+  luxYear();
+  luckYear();
+}
+function extrasVillage(v,c){
+  tameVillage(v,c);
+  crimeVillage(v);
+  apprenticeVillage(v);
+}
+function extrasTick(){
+  if(G.tick%20===0)for(const v of G.villages.values())if(v.alive&&v.fest)festTick(v);
+  if(G.armies){
+    if(G.tick%5===0)for(const a of G.armies.values())engineStep(a);
+    if(G.tick%30===0)for(const a of G.armies.values())supplyStep(a);
+    if(G.tick%60===0)for(const a of G.armies.values())navalStep(a);
+  }
+}
+
+/* =====================================================================
    RENDERING
    ===================================================================== */
 const view=document.getElementById('view');
@@ -7927,7 +9066,8 @@ function drawUnit(ctx,u,z){
   const love=u.matingUntil>=G.tick;
   const bob=(u.working&&!po&&animStep(1.5,u.id)&1?1:0)+(love&&(animStep(1.5,u.sex?1:0)&1)?2:0)+(po==='happy'&&!frame?2:0);
   /* in the god's hand: lifted off the ground, its shadow below */
-  const lift=u.held?8:u.task&&u.task.type==='garrison'&&u.task.on?u.task.lift||6:0;
+  let lift=u.held?8:u.task&&u.task.type==='garrison'&&u.task.on?u.task.lift||6:0;
+  if(u.riding&&u.mount&&!u.held)lift+=drawMount(ctx,u,ux,uy,z);
   if(u.held){ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(ux*T,uy*T+2,4,1.6,0,0,Math.PI*2);ctx.fill();}
   const px=snap(spr.ax!==undefined?ux*T-5.5-spr.ax:ux*T-w/2),py=snap(uy*T-h+3)-bob-lift;
   ctx.drawImage(spr,px,py,w,h);
@@ -7936,6 +9076,8 @@ function drawUnit(ctx,u,z){
   if(u.caf>G.tick){const f=((G.frame>>1)+u.id)&3;ctx.fillStyle='#e8a030';ctx.fillRect(px+Math.round(w/2)-3+f,py-4-(f&1),1,1);ctx.fillStyle='#fff2c0';ctx.fillRect(px+Math.round(w/2)+2-f,py-3+(f&1),1,1);}
   if(u.mad){const f=((G.frame>>2)+u.id)&3;ctx.fillStyle='#ff3a2a';ctx.fillRect(px+Math.round(w/2)-2+(f&1),py-5,1,3);ctx.fillRect(px+Math.round(w/2)+1-(f>>1),py-5,1,3);ctx.fillStyle='#ffd23a';ctx.fillRect(px+Math.round(w/2)-1,py-6+(f&1),2,1);}
   u._box=[px,py,w,h];
+  if(u.outlaw){const cx=Math.round(px+w/2);ctx.fillStyle='#1a1a1a';ctx.fillRect(cx-3,py-4,6,2);ctx.fillStyle='#e8e8e8';ctx.fillRect(cx-2,py-4,1,1);ctx.fillRect(cx+1,py-4,1,1);}
+  else if(u.hero&&z>=1){const f=((G.frame>>3)+u.id)&1;ctx.fillStyle='#ffe14a';ctx.fillRect(Math.round(px+w/2)-1+f,py-4,1,1);}
   if(u.fav)drawFavStar(ctx,Math.round(px+w/2)-1,py-5);
   if(u.general)drawGeneralFlag(ctx,u,px,py,w);
   if(u.carry&&u.sp==='human'){ctx.fillStyle='#000';ctx.fillRect(px+(u.dir>0?7:0),py+9,4,4);ctx.fillStyle=CARRY_COL[u.carry.t]||'#fff';ctx.fillRect(px+(u.dir>0?7:0)+1,py+10,2,2);}
@@ -7955,6 +9097,7 @@ function render(){
   G.frame++;
   const now=performance.now();
   updateCam();
+  spectateFrame(now);
   if(G.follow){const u=G.byId.get(G.follow);if(u){cam.anchor=null;cam.x+=(unitX(u)*T-viewW()/2-cam.x)*.15;cam.y+=(unitY(u)*T-viewH()/2-cam.y)*.15;clampCam();}else G.follow=0;}
   flushTerrain();
   if(G.ovDirty&&now-lastOv>300){renderOverlay();lastOv=now;lastMini=now;}
@@ -7985,12 +9128,13 @@ function render(){
   for(const u of G.units){
     /* a merchant's boat waiting at a far shore */
     if(u.mship&&!u.dead){const w=u.mship.W,mx=(w%W+.5)*T,my=(((w/W)|0)+.5)*T;if(mx>=vx0&&mx<=vx1&&my>=vy0&&my<=vy1)ent(((w/W)|0)+.5,null,{moor:u});}
-    if(u.dead||(u.hidden&&!(G.selected&&G.selected.id===u.id)))continue;const px=u.x*T,py=u.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;if(u.veh==='plane')air.push(u);else ent(u.task&&u.task.on&&u.task.type==='garrison'?u.task.depth||u.y:u.y,null,u);}
+    if(u.dead||u.mounted||(u.hidden&&!(G.selected&&G.selected.id===u.id)))continue;const px=u.x*T,py=u.y*T;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;if(u.veh==='plane')air.push(u);else ent(u.task&&u.task.on&&u.task.type==='garrison'?u.task.depth||u.y:u.y,null,u);}
   if(G.navy)for(const s of G.navy){const px=s.x*T,py=s.y*T;if(px<vx0-32||px>vx1+32||py<vy0||py>vy1+32)continue;ent(s.y,null,s);}
   if(G.ferries)for(const f of G.ferries){const px=f.x*T,py=f.y*T;if(px<vx0-32||px>vx1+32||py<vy0||py>vy1+32)continue;ent(f.y,null,f);}
   list.length=n;
   list.sort(byDepth);
   for(let k=0;k<n;k++){const e=list[k];if(e.b)drawBuilding(ctx,e.b);else if(e.u.fy)drawFerry(ctx,e.u,z);else if(e.u.moor)drawMoored(ctx,e.u.moor,z);else if(e.u.k!==undefined&&e.u.type)drawShip(ctx,e.u,z);else drawUnit(ctx,e.u,z);e.b=null;e.u=null;}
+  drawEngines(ctx,z);
   for(const u of air)drawUnit(ctx,u,z);
   air.length=0;
   // selection
@@ -8232,11 +9376,11 @@ const BRUSHES=[[0,'S'],[2,'M'],[4,'L'],[7,'XL']];
 const METEOR_SIZES=[[2,'Pebble'],[4,'Small'],[6,'Medium'],[9,'Large'],[14,'Huge'],[22,'Cataclysm']];
 const TOOL_DEFS={
   terrain:[['raise','Raise'],['lower','Lower'],['t0','Ocean'],['t1','Water'],['t2','Sand'],['t3','Grass'],['forest','Forest'],['t4','Hills'],['t5','Mountain'],['t6','Snow'],['axe','Cut Trees'],['dep1','Stone'],['dep2','Iron'],['dep3','Gold'],['dep4','Silver']],
-  life:[...HERITAGE_IDS.map(h=>['h_'+h,HERITAGE[h].name]),['sheep','Sheep'],['cow','Cow'],['deer','Deer'],['rabbit','Rabbit'],['chicken','Chicken'],['wolf','Wolf'],['bear','Bear']],
-  powers:[['inspect','Inspect'],['grab','Grab'],['breed','Reproduce'],['lightning','Lightning'],['meteor','Meteor'],['bless','Bless'],['rain','Rain'],['fire','Fire'],['plague','Plague'],['d_cholera','Cholera'],['d_smallpox','Smallpox'],['d_flu','Influenza'],['d_leprosy','Leprosy'],['madden','Madness'],['caffeine','Caffeine']],
+  life:[...HERITAGE_IDS.map(h=>['h_'+h,HERITAGE[h].name]),['sheep','Sheep'],['cow','Cow'],['deer','Deer'],['rabbit','Rabbit'],['chicken','Chicken'],['wolf','Wolf'],['bear','Bear'],['horse','Horse'],['dog','Dog']],
+  powers:[['inspect','Inspect'],['grab','Grab'],['breed','Reproduce'],['lightning','Lightning'],['meteor','Meteor'],['bless','Bless'],['rain','Rain'],['fire','Fire'],['plague','Plague'],['d_cholera','Cholera'],['d_smallpox','Smallpox'],['d_flu','Influenza'],['d_leprosy','Leprosy'],['madden','Madness'],['caffeine','Caffeine'],['flood','Flood'],['drought','Drought'],['prophet','Prophet']],
 };
 const CAT_NAMES={terrain:'Terrain',life:'Life',powers:'Powers'};
-const BRUSH_TOOLS=new Set(['caffeine','breed','raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','d_cholera','d_smallpox','d_flu','d_leprosy','madden','meteor','dep1','dep2','dep3','dep4']);
+const BRUSH_TOOLS=new Set(['flood','drought','caffeine','breed','raise','lower','t0','t1','t2','t3','t4','t5','t6','forest','axe','bless','rain','fire','plague','d_cholera','d_smallpox','d_flu','d_leprosy','madden','meteor','dep1','dep2','dep3','dep4']);
 const TOOL_HINT={
   inspect:'Click anyone or any village to inspect it. Drag to pan.',grab:'Pick up a person, an animal or a ship and drag it somewhere else. Drag empty ground to pan.',caffeine:'Creatures under the brush move and work ten times faster for five years',raise:'Hold to raise land',lower:'Hold to lower land',forest:'Plant trees',axe:'Remove trees',
 lightning:'Strike the land',meteor:'Blast a crater',bless:'Heal, feed and bless creatures',
@@ -8255,6 +9399,7 @@ function buildToolbar(){
   for(const k of ['raise','lower','forest','axe','inspect','grab','lightning','meteor','bless','rain','fire','plague'])toolIcons[k]=rowIcon(k);
   for(const t in DISEASE_TOOLS)if(t!=='plague')toolIcons[t]=diseaseIcon(DISEASE_TOOLS[t]);
   toolIcons.madden=madnessIcon();toolIcons.caffeine=rowIcon('caffeine');
+  toolIcons.flood=extraIcon('flood');toolIcons.drought=extraIcon('drought');toolIcons.prophet=extraIcon('prophet');
   for(const a of ANIMALS)toolIcons[a]=animalIcon(a);
   for(const id of [...Object.keys(NATION_TOOLS),...VIEW_TOOLS.map(v=>v[0]),'f_family','f_favs','breed','b_draw','b_erase'])toolIcons[id]=nationIcon(id);
   for(const h of HERITAGE_IDS){toolIcons['h_'+h]=humanIcon(h);TOOL_HINT['h_'+h]=`${HERITAGE[h].name} people — ${HERITAGE[h].perkText}. They join a culture or found their own.`;TOOL_SOUND['h_'+h]='pop';}
@@ -8348,7 +9493,7 @@ function applyTool(tx,ty,isDown){
     }
     case 'forest':brushTiles(tx,ty,r,i=>{if(treeOk(i)&&chance(.55))tree[i]=1;});rerenderArea(tx,ty,r);return;
     case 'axe':brushTiles(tx,ty,r,i=>{tree[i]=0;});rerenderArea(tx,ty,r);return;
-    case 'sheep':case 'cow':case 'deer':case 'rabbit':case 'chicken':case 'wolf':case 'bear':case 'human':{
+    case 'sheep':case 'cow':case 'deer':case 'rabbit':case 'chicken':case 'wolf':case 'bear':case 'horse':case 'dog':case 'human':{
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<90)return;UI.lastSpawn=now;
       const i=ty*W+tx;if(!walkable(i)){addFx('bang',tx+.5,ty+.5);return;}
       if(tool==='human'){
@@ -8426,6 +9571,12 @@ function applyTool(tx,ty,isDown){
       else if(isDown)toast({msg:'No creature here to give caffeine to.'});
       return;
     }
+    case 'flood':{if(!isDown)return;if(godFlood(tx,ty,r))godDeed('flood',tx,ty,nm=>nm?`The gods sent a flood upon ${nm}`:'The gods sent a flood upon the lowlands');return;}
+    case 'drought':{if(!isDown)return;godDrought(tx,ty,r);godDeed('drought',tx,ty,nm=>nm?`The gods withheld the rain from ${nm}`:'The gods withheld the rain from the wilds');return;}
+    case 'prophet':{if(!isDown)return;
+      let best=null,bd=2.2;forNear(tx+.5,ty+.5,2,u=>{if(u.sp!=='human'||u.dead||u.age<14)return;const d=dist(u.x,u.y,tx+.5,ty+.5);if(d<bd){bd=d;best=u;}});
+      if(!best){toast({msg:'Click on a person to make them a prophet.'});return;}
+      makeProphet(best);return;}
     case 'madden':{
       const now=performance.now();if(!isDown&&now-UI.lastSpawn<150)return;UI.lastSpawn=now;
       let n=0;forNear(tx+.5,ty+.5,r+.6,u=>{if(!u.mad&&madden(u))n++;});
@@ -8439,7 +9590,7 @@ function inspectAt(fx,fy){
   if(G.navy)for(const s of G.navy)if(Math.abs(fx-s.x)<1.3&&fy>s.y-1.4&&fy<s.y+.5){openPanel('ship',s.id);return;}
   if(G.ferries)for(const f of G.ferries)if(Math.abs(fx-f.x)<1.1&&fy>f.y-1.3&&fy<f.y+.5){openPanel('ferry',f.id);return;}
   let best=null,bd=.95*.95;
-  for(const u of G.units){if(u.dead||u.hidden)continue;const dx=u.x-fx,dy=(u.y-.35)-fy,d=dx*dx+dy*dy;if(d<bd){bd=d;best=u;}}
+  for(const u of G.units){if(u.dead||u.hidden||u.mounted)continue;const dx=u.x-fx,dy=(u.y-.35)-fy,d=dx*dx+dy*dy;if(d<bd){bd=d;best=u;}}
   if(best){selectUnit(best);return;}
   const tx=Math.floor(fx),ty=Math.floor(fy);if(tx<0||ty<0||tx>=W||ty>=H){closePanel();return;}
   const i=ty*W+tx;
@@ -8568,12 +9719,18 @@ function titleOf(u){
   const v=villageOf(u);
   if(v&&v.leader===u.id)return (v.level>=2?'Mayor':'Chief')+' of '+v.name;
   if(u.age<14)return 'Child';
+  if(u.outlaw)return 'Outlaw';
   if(!u.culture)return 'Wanderer';
   if(!v)return u.migr?'Settler':'Homeless';
+  if(u.jailed>G.tick)return 'Prisoner';
+  if(u.merc)return 'Mercenary';
   if(u.age>=65)return 'Elder';
   {const R=royalClanOf(u);if(R&&R.rank==='heir')return (u.sex?'Prince':'Princess')+' of the '+R.k.name;if(R&&R.rank==='consort')return 'Royal Consort of the '+R.k.name;}
   if(u.job==='clergy')return clergyTitle(u);
   if(u.general){const a=armyOf(u);if(a)return 'General of the '+a.name;}
+  if(u.spy&&u.task&&u.task.type==='spy')return 'Spy';
+  if(u.skJob===u.job&&u.skill>=.5&&TRADE_NAMES[u.job])return cap1(tradeTitle(u));
+  if(u.riding&&u.soldier)return 'Cavalry';
   return ({writer:'Writer',merchant:'Merchant',soldier:'Soldier',food:'Gatherer',wood:'Woodcutter',stone:'Quarryman',ore:'Miner',build:'Builder',craft:'Smith',idle:'Villager'})[u.job]||'Villager';
 }
 const VEH_TEXT={car:' by car',cart:' with a cart',train:' by train',boat:' by boat',ship:' by ship',steamship:' by steamship',plane:' by plane'};
@@ -8594,6 +9751,13 @@ function activityOf(u){
     case 'deliver':return u.carry?`Hauling ${u.carry.t} home`:'Heading home';
     case 'army':{const a=armyOf(u);return a?`${a.state==='home'?'Drilling with':'Serving in'} the ${a.name} — ${armyStatus(a)}`:'Serving in the army';}
     case 'gohome':return 'Going home to eat';case 'equip':return 'Collecting equipment';
+    case 'supply':{const a=G.armies&&G.armies.get(t.aid);return 'Hauling supplies to the '+(a?a.name:'army')+vehText(u);}
+    case 'spy':return (t.stage==='out'?'Travelling in secret to '+vn(t.vid):t.stage==='work'?'Spying in '+vn(t.vid):'Slipping home')+vehText(u);
+    case 'celebrate':return 'Celebrating the festival';
+    case 'rob':return 'Lying in wait to rob '+nm(t.target);
+    case 'steal':return 'Raiding the stores of '+vn(t.vid);
+    case 'jailed':return 'Locked in jail';
+    case 'tame':{const p=G.byId.get(t.target);return p?(p.sp==='wolf'?'Taming a wolf':'Taming a wild horse'):'Taming an animal';}
     case 'buyarms':return (t.stage==='out'?'Going to buy arms in '+vn(t.vid):t.got?'Bringing new arms home':'Returning home')+vehText(u);
     case 'write':return (t.arrived?'Writing ':'Going to write ')+(u.ms?`"${u.ms.title}" (${Math.round(u.ms.prog*100)}%)`:'');
     case 'preach':return (t.arrived?'Preaching at the temple':'Going to the temple to preach')+(u.ms?` · writing "${u.ms.title}" (${Math.round(u.ms.prog*100)}%)`:'');
@@ -8688,6 +9852,7 @@ function humanPanel(u,P){
     {const ns=styleOf(u),gi=`<input type="text" id="pFirst" value="${esc(u.first||'')}" maxlength="16" placeholder="Given name" aria-label="Given name" title="Given name">`,fi=`<input type="text" id="pLast" value="${esc(u.last||'')}" maxlength="16" placeholder="Family name" aria-label="Family name" title="Family name">`;
       h+=`<div class="kv"><span>Name</span><span><span class="nmin">${familyFirst(ns)?fi+gi:gi+fi}</span><span class="dim">${esc(NAME_STYLES[ns].label)}${u.pat?' · '+esc(u.pat):''}</span></span>`;}
     h+=pastNames(u);
+    h+=extrasPersonRows(u);
     {const ff=familyFounder(u);
       h+=`<span>Family</span><span>${u.last?`The ${esc(u.last)} family`:'—'}${ff?(ff===u?` · <b>founder</b> <span class="dim">(Y${u.fam.year}${u.fam.from?', formerly '+esc(u.fam.from):''}${u.fam.why?', '+esc(u.fam.why):''})</span>`:` · <span class="dim">line founded Y${ff.fam.year} by</span> ${personLink(ff.id)}`):''}${ff===u?` <span class="dim">· ${familyLineSize(u)} living</span>`:''}${!u.dead&&u.age>=14?` <button data-act="newfam" data-id="${u.id}" title="Give them a new family name and start a new family line — their young children follow">🌳 Found new family</button>`:''}</span>`;}
     if(u.reign){const rk=G.countries.get(u.reign.k);const e=rk&&rk.rulerHist?rk.rulerHist.filter(x=>x.id===u.id).pop():null;
@@ -8816,6 +9981,7 @@ function villagePanel(v){
   h+=`<span>Country</span><span>${k&&k.alive?`<i class="sw" style="background:${k.color}"></i>`+lnk('country',k.id,k.name):'Independent tribe'}</span>`;
   h+=`<span>Leader</span><span>${v.leader?personLink(v.leader):'—'}</span>`;
   h+=`<span>Population</span><span>${v.pop} / ${v.cap} housing${(n=>n?` · <span style="color:#ff7a6a">${n} homeless</span>`:'')(v.members.filter(m=>!m.dead&&m.homeless).length)}</span><span>Land</span><span>${v.land||0} tiles${(v.land||0)>=landCap(v)?' (full for its size)':` · room for ${landCap(v)}`}</span><span>Economy</span><span>${Math.round(v.gdp||0)} gold/yr</span><span>Founded</span><span>${gameDate(v.founded,v.foundedT)}</span>`;
+  h+=extrasVillageRows(v);
   if(v.happy!==undefined){h+=`<span>Happiness</span><span class="barrow">${bar(v.happy,moodCol(v.happy))}<span class="dim">${Math.round(v.happy)} · ${moodLabel(v.happy)}</span></span>`;
     h+=`<span>Unrest</span><span class="barrow">${bar(v.unrest||0,'#e0524a')}<span class="dim"${(v.unrestT||0)>=TPY*.6?' style="color:#ff6a5a"':''}>${unrestLabel(v)}</span></span>`;}
   {const ob=outbreakSummary(v);if(ob)h+=`<span>Sickness</span><span style="color:#b8e890">${ob}</span>`;}
@@ -8892,6 +10058,7 @@ function countryPanel(k,P){
     h+=`<span>Culture</span><span>${c?`<i class="sw" style="background:${c.color}"></i>`+lnk('culture',c.id,c.name):'—'}</span>`;
     if(k.happy!==undefined)h+=`<span>Happiness</span><span class="barrow">${bar(k.happy,moodCol(k.happy))}<span class="dim">${Math.round(k.happy)} · ${moodLabel(k.happy)}</span></span>`;
     h+=`<span>Population</span><span>${k.pop}</span><span>Founded</span><span>${gameDate(k.founded,k.foundedT)}</span>`;
+    h+=extrasCountryRows(k);
     if(ov)h+=`<span>Status</span><span><span class="tag truce">TRIBUTARY</span> of ${lnk('country',ov.id,ov.name)}</span>`;
     if(vassals.length)h+=`<span>Tributaries</span><span>${vassals.map(o=>lnk('country',o.id,o.name)).join(', ')}</span>`;
     h+=`<span>War policy</span><span><select data-act="stance" aria-label="War policy">${[['auto','Let them decide'],['peaceful','Peaceful — never start wars'],['aggressive','Aggressive — eager for war']].map(([v,l])=>`<option value="${v}"${k.stance===v?' selected':''}>${l}</option>`).join('')}</select></span></div>`;
@@ -8912,7 +10079,7 @@ function countryPanel(k,P){
       const st=war?`<span class="tag war">AT WAR</span>`:o.overlord===k.id?`<span class="tag truce">OUR TRIBUTARY</span>`:k.overlord===o.id?`<span class="tag truce">OVERLORD</span>`:tr?`<span class="tag truce">TRUCE ${k.truce.get(o.id)-G.year}y</span>`:al?`<span class="tag ally">ALLIED</span>`:`<span class="tag">${relLabel(rel)}</span>`;
       const col=rel>=20?'#6cc04a':rel>-20?'#c8c070':'#e0524a';
       const p=k.partners&&k.partners.get(o.id);
-      h+=`<div class="item" style="cursor:default;flex-wrap:wrap"><i class="sw" style="background:${o.color}"></i><span class="grow">${lnk('country',o.id,o.name)}</span>${st}<span class="dim" style="min-width:34px;text-align:right;color:${col}">${rel>0?'+':''}${rel}</span>`+
+      h+=`<div class="item" style="cursor:default;flex-wrap:wrap"><i class="sw" style="background:${o.color}"></i><span class="grow">${lnk('country',o.id,o.name)}</span>${st}${diploTags(k,o)}<span class="dim" style="min-width:34px;text-align:right;color:${col}">${rel>0?'+':''}${rel}</span>`+
 
         (p&&(p.exp||p.imp)?`<span class="dim" style="flex-basis:100%;font-size:15px;padding-left:20px">trade: exports ${Math.round(p.exp)} · imports ${Math.round(p.imp)} gold/yr</span>`:'')+`</div>`;
     }
@@ -9100,6 +10267,17 @@ function helpModal(){
   • <b>Arming</b>: a soldier's first duty is his gear. He takes the best weapon and armour in his town's armoury (the state pays), and the smiths work for the soldiers before anyone else. If home has nothing better, he travels to a friendly town — another nation's or his own country's — and buys arms there with the state's money. A division called to war waits in camp, <i>arming for war</i>, until its soldiers are armed or most of a year has passed.<br>
   • <b>Roads</b> are laid on purpose, not worn in by feet: each finished building gets a lane to its town, and every town paves a highway to one or two neighbours. Everything else is left to grass and forest.<br>
   • <b>Harbours</b>: coastal towns build a <b>Dock</b> (Fishing) and, once they are large and know Sailing, a <b>Port</b> on the open sea. Nobody puts to sea alone: travellers bound for another shore walk to a dock or port and wait for its ship. The ship takes everyone headed the same way, sails across, sets them down and comes home — docks run small ferry boats (sloops after Sailing), ports run big sailing ships and later steamships. The number on a ship at its berth is how many are aboard; click it to see who. <b>Merchants</b> sail their own small trading sloops (steam coasters later) from their town's dock or port; the boat waits at the far shore for the trip home.<br>• Every ruler is recorded (King Aldo II, President Mira Tovak…), and people, towns, countries, cultures and currencies keep their past names.<br>• Stone, iron, gold and silver come only from <b>mines and quarries</b> built on deposits — paint new deposits with the Terrain tools.<br>• <b>Diseases</b>: <b>Plague</b> (deadly; survivors immune for life), <b>Cholera</b> (foul water; fierce but short — aqueducts and Sanitation check it), <b>Smallpox</b> (very catching; Vaccination ends it), <b>Influenza</b> (the most catching and mildest; immunity wears off) and <b>Leprosy</b> (slow, lingering, rarely cured). The sick lose health and pass it to their own kind nearby. Crowded towns now and then fall sick on their own; the chronicle announces each outbreak, each town it spreads to and its end. Hospitals, medicine and Sanitation help; <b>Bless</b> cures. Each disease has its own Powers tool.<br>• <b>Madness</b> (Powers) drives creatures under the brush mad for a year and a half: they attack anything alive they see, and those they attack fight back or flee.<br>• <b>Caffeine</b> (Powers) makes the people and animals under the brush move and work ten times faster for five years — they walk, build, farm, gather and hunt at ten times the pace, but they do not age or grow hungry any faster.<br>• <b>Grab</b> (Powers) picks up a person, an animal or a ship: drag it and let go to set it down somewhere else. People and animals land on the nearest dry ground; ships on the nearest water, and sail on from there.<br>• <b>Lightning</b>, <b>meteors</b> and <b>fire</b> strike ships too: warships and passenger ships lose hull and sink when it is gone, and their passengers swim for a nearby shore or drown. Raising land under a ship wrecks it; <b>Bless</b> mends hulls.<br>• <b>Technology powers</b>: a culture's Technology tab can <b>pause</b> its research, <b>unlock</b> any technology at once (with what it needs) or <b>remove</b> one (with what rests on it).<br>• <b>Homeless</b>: when a town has more people than homes, its newest arrivals are homeless and unhappy until new homes go up. A person's panel shows their <b>inventory</b> — weapon, armor, purse, load, tools, clothes, jewelry, home goods, gadget, books and any manuscript — and every book has its own cover.<br>• <b>Names</b>: each culture names people its own way — given name first (Aldo Rell), <b>family name first</b> like Koreans, Chinese and Japanese (Kim Minjun), or by the father's name like Arabs (Omar ibn Yusuf Haddad); some invented tongues use only the father's name (Tovak Aldoson). Korean, Chinese and Arab wives keep their own family name. A person's panel has separate fields for the given and family name.<br>• <b>Family lines</b>: war heroes, famous authors, the newly rich, town founders and others sometimes take a new family name and found a family line of their own — their young children follow and later children inherit it. Use <b>🌳 Found new family</b> in a person's panel to do it yourself; the family tree marks founders with 🌳.<br>• <b>Resettlement</b>: when a town of a country has too few people left, its capital sends families to repopulate it (about once every five years per town).<br>• <b>Meteor size</b>: with the Meteor selected, pick Pebble, Small, Medium, Large, Huge or Cataclysm in place of the brush.<br>• Inspect a town to <b>grant it independence</b>, <b>start a revolt</b>, or turn a tribe into a country. New rulers, elections and royal deaths are announced.<br>• <b>World</b> in the top bar: the <b>Chronicle</b> of everything that has happened (filter by wars, rulers, nations, culture, economy or disasters, and search it), <b>Wars</b> (every current and past war with its cause, casualties, captured towns and result), <b>Rankings</b> of countries, cultures and people, and <b>Stats</b> graphs — hover any graph to read a year. Each country also has its own Wars, Stats and History tabs.<br>• <b>Saves</b> in the top bar: 6 save slots plus an autosave every 3 minutes, and export/import of world files.</p>
+  • <b>Floods and droughts</b>: big riverside and coastal towns are sometimes flooded — buildings are damaged and people drown, but the water leaves rich silt (+30% harvest for a year). Droughts halve harvests unless a town has irrigation. Both are also <b>Powers</b>.<br>
+  • <b>Taming</b>: towns that know Animal Husbandry tame wolves into <b>dogs</b> that follow and guard their owners; with Horseback Riding they tame wild <b>horses</b> for soldiers and merchants, who ride faster and hit harder.<br>
+  • <b>Heroes and legends</b>: a warrior who slays six foes becomes a hero with an epithet; rulers, writers and the very old earn epithets too, and fallen heroes get songs and statues.<br>
+  • <b>Festivals</b>: good harvests, coronations, victories and wonders bring festivals that lift the town's mood.<br>
+  • <b>Outlaws</b>: the miserable and the homeless may turn outlaw, rob travellers and raid stores. Soldiers hunt them, and a town with a <b>Jail</b> locks them up.<br>
+  • <b>Skills</b>: people get better at their trade with practice (master smiths craft more), and children take up a parent's trade as apprentices.<br>
+  • <b>Statecraft</b>: friendly nations sign trade pacts, monarchs arrange royal marriages, and anyone who attacks an ally or partner is remembered as a betrayer. Literate nations send <b>spies</b> to steal techs, stir up revolt or assassinate rulers. A disputed succession can start a <b>civil war</b>.<br>
+  • <b>Wonders</b>: great capitals build one of five wonders (Great Library, Colossus, Hanging Gardens, Grand Temple, Great Observatory), each with its own lasting gift. Seafaring nations found <b>colonies</b> overseas.<br>
+  • <b>Warfare</b>: armies build catapults, cannons or artillery to batter walls, invade across the sea, need <b>supplies</b> carried by wagon when far from home (they starve without them), and rich nations hire <b>mercenaries</b>, who desert when unpaid.<br>
+  • <b>Money and goods</b>: nations borrow when broke and pay interest; too much debt means bankruptcy. Towns may produce a <b>luxury</b> (silk, spice, wine, dyes, furs, incense) that makes everyone who trades for it happier — and nations go to war over them.<br>
+  • <b>Divine favour</b>: the <b>Prophet</b> power makes a person found a religion; <b>Bless Nation</b> and <b>Curse Nation</b> (Nations tools) bring ten years of fortune or misfortune. <b>Spectate</b> (top bar) lets the camera follow the most exciting events by itself.<br>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½x, 1x, 3x, 10x, 30x, 100x, 250x. At 1x three days pass every second (a year takes two minutes)</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -9192,6 +10370,7 @@ function bindUI(){
   viewOpts.borders=UI.viewMode!=='none';updateHint();
   $('legend').addEventListener('click',e=>{const r=e.target.closest('[data-lg]');if(!r)return;openPanel(r.dataset.lg,+r.dataset.id);});
   $('bNames').onclick=e=>{viewOpts.names=!viewOpts.names;e.currentTarget.classList.toggle('on',viewOpts.names);};
+  $('bSpectate').onclick=()=>setSpectate(!SPEC.on);
   $('bLaws').onclick=lawsModal;
   $('bSound').onclick=()=>setSound(!AUDIO.on);setSound(AUDIO.on);
   $('bEras').onclick=erasModal;
@@ -9348,7 +10527,7 @@ function bindUI(){
       if(pan.soft){downInfo=null;if(!pan.moved){finishZoom();pan.cx=cam.x;pan.cy=cam.y;pan.x=e.clientX;pan.y=e.clientY;}}
       pan.moved=true;
       const now=performance.now(),dt=Math.max(1,now-pan.lt);pan.vx=pan.vx*.5+(e.clientX-pan.lx)/dt*.5;pan.vy=pan.vy*.5+(e.clientY-pan.ly)/dt*.5;pan.lx=e.clientX;pan.ly=e.clientY;pan.lt=now;
-      cam.x=pan.cx-(e.clientX-pan.x)*DPR/cam.z;cam.y=pan.cy-(e.clientY-pan.y)*DPR/cam.z;clampCam();G.follow=0;return;
+      cam.x=pan.cx-(e.clientX-pan.x)*DPR/cam.z;cam.y=pan.cy-(e.clientY-pan.y)*DPR/cam.z;clampCam();G.follow=0;if(SPEC.on)setSpectate(false);return;
     }
     if(UI.painting){const i=t.y*W+t.x;if(i!==UI.lastTile||UI.tool.startsWith('h_')||ANIMALS.includes(UI.tool)){UI.lastTile=i;if(UI.tool!=='raise'&&UI.tool!=='lower')applyTool(t.x,t.y,false);}}
   });
@@ -9513,6 +10692,8 @@ function migrateSave(ver){
   for(const f of G.ferries)if(f.held)f.held=false;
   /* worlds from before planned roads */
   if(!(G.roadVer>=2)){replanRoads();G.roadVer=2;}
+  if(!(G.extVer>=1)){spawnHerds('horse',3);}
+  G.extVer=EXT_VER;
   /* people from before naming styles are named the way their culture names people */
   migrateNames();
   /* armouries always hold one count per weapon and armour type */
@@ -10126,6 +11307,8 @@ const NATION_TOOLS={
   n_navy:  {name:'Warship',steps:['Click a coastal town to launch a ship from it'],pick:['v']},
   n_faith: {name:'Found Religion',steps:['Click a town where a new religion will be born'],pick:['v']},
   n_capital:{name:'Capital',steps:['Click a town to make it its country\'s capital'],pick:['v']},
+  n_bless: {name:'Bless Nation',steps:['Click a country to give it ten years of good fortune'],pick:['k']},
+  n_curse: {name:'Curse Nation',steps:['Click a country to give it ten years of misfortune'],pick:['k']},
 };
 const VIEW_TOOLS=[['v_countries','Countries'],['v_villages','Settlements'],['v_heritage','Heritage'],['v_cultures','Cultures'],['v_faith','Religions'],['v_mood','Happiness'],['v_none','Plain']];
 /* the two new toolbar tabs */
@@ -10284,6 +11467,7 @@ function doNationAction(t,a,b){
       const s=launchShip(k,b,type,true);
       if(!s)return nationNote(`${b.name} has no shore to launch a ship from.`),false;
       return true;}
+    case 'n_bless':case 'n_curse':setLuck(b,t==='n_bless'?1:-1);return true;
     case 'n_capital':
       if(!b.country)return nationNote(`${b.name} belongs to no country.`),false;
       if(G.countries.get(b.country).capital===b.id)return nationNote(`${b.name} is already the capital.`),false;
@@ -10349,6 +11533,8 @@ function nationIcon(id){
       case 'n_revolt':r(7,6,2,9,'#6a4220');r(6,3,4,4,'#ff7a1a');r(7,1,2,3,'#ffb02a');r(7,4,2,2,'#ffe86a');break;
       case 'n_found':flag(5,2,'#9b4fd9');r(7,3,2,2,'#ffe14a');r(3,12,10,1,'#7a5a3a');break;
       case 'n_capital':{const pts=[[7,1],[8,1],[7,2],[8,2],[6,3],[9,3],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5],[9,5],[10,5],[11,5],[12,5],[13,5],[14,5]];r(6,3,4,9,'#ffd23a');r(3,6,10,3,'#ffd23a');r(4,9,3,3,'#ffd23a');r(9,9,3,3,'#ffd23a');for(const [a,b] of pts)r(a,b,1,1,'#ffd23a');r(7,6,2,2,'#fff27a');break;}
+      case 'n_bless':r(7,1,2,14,'#ffe14a');r(1,7,14,2,'#ffe14a');r(4,4,8,8,'#fff27a');r(6,6,4,4,'#ffffff');break;
+      case 'n_curse':r(4,2,8,7,'#d8d0c0');r(5,5,2,2,'#111');r(9,5,2,2,'#111');r(5,9,6,3,'#d8d0c0');r(6,10,1,2,'#111');r(9,10,1,2,'#111');r(2,13,12,1,'#7a2a6a');r(1,1,2,2,'#9a3aaa');r(13,1,2,2,'#9a3aaa');break;
       case 'v_countries':r(1,1,7,7,'#3277b8');r(8,1,7,7,'#d94848');r(1,8,7,7,'#e8b430');r(8,8,7,7,'#4ab04a');r(7,1,1,14,'#111');r(1,7,14,1,'#111');break;
       case 'v_villages':r(0,0,16,16,'#5a8a3a');for(const [a,b,c] of [[2,3,'#c8a070'],[9,2,'#a8482c'],[5,9,'#a8482c']]){r(a,b+2,5,4,'#e4d8bc');r(a,b,5,2,c);r(a+2,b+4,1,2,'#3a2614');}break;
       case 'v_heritage':for(const [a,c,s] of [[1,'#3277b8','#f6d2ad'],[6,'#d94848','#c98d5e'],[11,'#4ab04a','#6c4429']]){r(a,3,4,4,s);r(a,1,4,2,'#2a1d14');r(a,8,4,6,c);}break;
@@ -10808,6 +11994,7 @@ function trName(s){
   if(LANG!=='ko'||!s)return s;
   let m;s=String(s);
   if(KO[s])return KO[s];
+  if((m=/^(.+?) (the [A-Z][a-z]+|Giant-slayer)$/.exec(s))&&/^(?:[A-Z\u00C0-\u024F]\S*|ibn|bin|bint|van|von|de|al|el|da|di|du|la|le)(?: (?:[A-Z\u00C0-\u024F]\S*|ibn|bin|bint|van|von|de|al|el|da|di|du|la|le)){0,5}$/.test(m[1])&&typeof KO_EPI!=='undefined'&&KO_EPI[m[2]])return KO_EPI[m[2]]+' '+trName(m[1]);
   if((m=GOV_RX.exec(s)))return m[2]+' '+KO_GOV[m[1]];
   if((m=GOV_RX2.exec(s))&&!/ /.test(m[1].replace(/^the /i,'')))return m[1].replace(/^the /i,'')+' '+KO_GOV[m[2]];
   if((m=TITLE_RX.exec(s)))return m[2]+(m[3]?' '+unRoman(m[3])+'세':'')+' '+KO_TITLE[m[1]];
@@ -11357,7 +12544,7 @@ function trCore(s){
   if(KO[s]!==undefined)return KO[s];
   const t=s.trim();if(t!==s){const r=tr(t);return r===t?s:s.replace(t,r);}
   /* "Label: value" pairs, bullets and decorations around a phrase */
-  let m=/^([•·★☆♛⚔🕊🗳👑⚡🔥⚓🛡⚙▶❚\-—(]+\s*)(.+?)(\s*[)…:.!]*)$/u.exec(s);
+  let m=/^([•·★☆♛⚔🕊🗳👑⚡🔥⚓🛡⚙▶❚⭐🎵🎉🗡⛓⚒📜💍🕵🏛⛵💰💸✨☠🐎\uFE0F\-—(]+\s*)(.+?)(\s*[)…:.!]*)$/u.exec(s);
   if(/[:.!…]$/.test(s)&&KO[s.slice(0,-1)]!==undefined)return KO[s.slice(0,-1)]+s.slice(-1);
   if(KO[cap1(s)]!==undefined&&/^[a-z]/.test(s))return KO[cap1(s)];
   if(/^[A-Z][a-z]/.test(s)){const lo=s[0].toLowerCase()+s.slice(1);if(KO[lo]!==undefined)return cap1(KO[lo]);}
@@ -11471,6 +12658,17 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   • 위쪽 막대의 <b>세계</b>에서 연대기, 전쟁, 순위, 통계를 볼 수 있고, <b>저장</b>에서 6개의 저장 칸과 3분마다 자동 저장을 씁니다.<br>
   • <b>⚙ 설정</b>에서 언어(English / 한국어)와 그래픽 품질(낮음, 중간, 높음 — 셰이더)을 바꿀 수 있습니다.<br>
   • 위쪽 막대는 옆으로 밀어서(또는 마우스 휠로) 모든 버튼을 볼 수 있습니다.</p>
+  • <b>홍수와 가뭄</b>: 강가나 바닷가의 큰 도시는 가끔 홍수를 겪습니다 — 건물이 상하고 사람이 빠져 죽지만, 물이 빠지면 기름진 흙이 남아 1년 동안 수확이 30% 늘어납니다. 가뭄은 관개가 없는 도시의 수확을 반으로 줄입니다. 둘 다 <b>권능</b>으로도 쓸 수 있습니다.<br>
+  • <b>길들이기</b>: 목축을 아는 도시는 늑대를 길들여 주인을 따르고 지키는 <b>개</b>로 만들고, 승마를 알면 야생 <b>말</b>을 길들여 병사와 상인을 태웁니다. 말을 탄 사람은 더 빠르고 더 세게 칩니다.<br>
+  • <b>영웅과 전설</b>: 적 여섯을 쓰러뜨린 전사는 별호를 얻어 영웅이 됩니다. 통치자, 작가, 아주 오래 산 사람도 별호를 얻으며, 쓰러진 영웅은 노래와 동상으로 기억됩니다.<br>
+  • <b>축제</b>: 풍년, 즉위, 승전, 불가사의 완성 때 축제가 열려 도시의 기분이 좋아집니다.<br>
+  • <b>무법자</b>: 불행한 사람이나 노숙자는 무법자가 되어 나그네를 털고 창고를 습격합니다. 병사들이 이들을 쫓고, <b>감옥</b>이 있는 도시는 이들을 가둡니다.<br>
+  • <b>숙련</b>: 사람은 일할수록 솜씨가 늘고(장인 대장장이는 더 많이 만듭니다), 아이들은 부모의 일을 견습생으로 배웁니다.<br>
+  • <b>외교와 책략</b>: 사이좋은 나라들은 무역 협정을 맺고, 군주들은 왕실 혼인을 하며, 동맹이나 협정 상대를 공격한 나라는 배신자로 기억됩니다. 글을 아는 나라는 <b>첩자</b>를 보내 기술을 훔치고 반란을 부추기거나 통치자를 암살합니다. 계승 다툼은 <b>내전</b>으로 번질 수 있습니다.<br>
+  • <b>불가사의</b>: 큰 수도는 다섯 불가사의(대도서관, 거상, 공중정원, 대신전, 대천문대) 가운데 하나를 지어 오래가는 혜택을 얻습니다. 바다를 아는 나라는 바다 건너 <b>식민지</b>를 세웁니다.<br>
+  • <b>전쟁</b>: 군대는 투석기, 대포, 야포로 성벽을 부수고, 바다 건너 침공하며, 본국에서 멀어지면 수레로 나르는 <b>보급</b>이 필요합니다(없으면 굶주립니다). 부유한 나라는 <b>용병</b>을 고용하지만, 급료가 끊기면 용병은 달아납니다.<br>
+  • <b>돈과 사치품</b>: 돈이 떨어진 나라는 빚을 지고 이자를 냅니다. 빚이 너무 많으면 파산합니다. 어떤 도시는 <b>사치품</b>(비단, 향신료, 포도주, 염료, 모피, 향)을 만들어, 그것을 거래하는 모든 이를 기쁘게 하며 — 나라들은 이를 두고 전쟁도 벌입니다.<br>
+  • <b>신의 은총</b>: <b>예언자</b> 권능은 사람이 새 종교를 세우게 합니다. 국가 도구의 <b>나라 축복</b>과 <b>나라 저주</b>는 10년 동안의 행운이나 불운을 내립니다. 위쪽 막대의 <b>관전</b>을 켜면 카메라가 가장 흥미로운 사건을 알아서 따라갑니다.<br>
   <div class="sec">조작</div>
   <div class="kv"><span>지도 이동</span><span>오른쪽/가운데 드래그, 살펴보기로 드래그, 또는 <kbd>WASD</kbd></span><span>확대/축소</span><span>마우스 휠, 핀치, 또는 <kbd>+</kbd> <kbd>-</kbd></span><span>일시정지</span><span><kbd>Space</kbd> 또는 일시정지 버튼 — 멈춘 동안에도 모든 도구를 쓸 수 있습니다</span><span>속도</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½배, 1배, 3배, 10배, 30배, 100배, 250배. 1배속에서는 1초에 3일이 흐릅니다</span><span>패널 닫기</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">생명이 있으라</button></div>`;
@@ -11593,6 +12791,231 @@ function dropFerry(f){
 }
 
 /* =====================================================================
+   UI for the newer systems: panel rows, diplomacy tags, tool icons and hints
+   ===================================================================== */
+Object.assign(TOOL_HINT,{
+  flood:'Send a flood over the low land beside a river, lake or coast',
+  drought:'Withhold the rain: a drought withers grass and halves harvests',
+  prophet:'Click a person to make them a prophet who founds a new religion',
+  horse:'Wild horses — towns with Horseback Riding tame them as mounts',
+  dog:'Dogs follow and guard their owners',
+});
+function extraIcon(id){
+  return iconCanvas(x=>{
+    const r=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(a,b,w,h);};
+    switch(id){
+      case 'flood':r(0,0,16,16,'#5a8a3a');r(0,7,16,9,'#3c6eaa');for(let k=0;k<16;k+=4){r(k,8,3,1,'#9ac8f0');r(k+2,11,3,1,'#9ac8f0');r(k,14,3,1,'#9ac8f0');}r(4,3,5,4,'#c8a070');r(5,1,3,2,'#a8482c');r(9,5,1,2,'#3a2614');break;
+      case 'drought':r(0,0,16,16,'#e8c878');r(0,10,16,6,'#b08848');for(const [a,b] of [[2,12],[6,11],[10,13],[13,11]])r(a,b,2,1,'#6a4a28');r(6,2,5,5,'#ffb02a');r(7,1,3,7,'#ffb02a');r(5,3,7,3,'#ffb02a');r(7,3,3,3,'#fff27a');r(3,9,1,1,'#6a4a28');break;
+      case 'prophet':r(5,0,6,2,'#ffe14a');r(4,1,1,1,'#ffe14a');r(11,1,1,1,'#ffe14a');r(6,3,4,4,'#f2c49a');r(6,3,4,1,'#5a3a20');r(4,7,8,8,'#e8e8e8');r(4,7,8,1,'#c8c8c8');r(7,8,2,6,'#b8322a');r(2,8,2,4,'#e8e8e8');r(12,6,1,9,'#8a5a30');break;
+    }
+    x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(.5,.5,15,15);
+  });
+}
+const pct=v=>Math.round((v||0)*100)+'%';
+function extrasPersonRows(u){
+  let h='';
+  if(u.epithet)h+=`<span>Legend</span><span>⭐ ${esc(u.name+' '+u.epithet)}${u.hero?' <span class="dim">(hero · '+u.kills+' foes slain)</span>':''}</span>`;
+  if(u.skJob&&TRADE_NAMES[u.skJob])h+=`<span>Occupation</span><span>${esc(cap1(tradeTitle(u)))} <span class="dim">· skill ${pct(u.skill)}${u.master&&u.age<20?' · taught by '+personLink(u.master):''}</span></span>`;
+  if(u.outlaw)h+=`<span>Outlaw</span><span style="color:#ff7a6a">Lives by robbery in the wilds since Y${u.outlawY||G.year}</span>`;
+  if(u.jailed>G.tick)h+=`<span>Prison</span><span>In jail for ${Math.max(1,Math.round((u.jailed-G.tick)/TPY*12))} more months</span>`;
+  if(u.merc){const k=G.countries.get(u.mercK);h+=`<span>Mercenary</span><span>Fights for pay${k?' for the '+lnk('country',k.id,k.name):''}</span>`;}
+  if(u.mount){const hz=G.byId.get(u.mount);if(hz)h+=`<span>Mount</span><span>🐎 ${hz.sex?'Stallion':'Mare'}${u.riding?'':' <span class="dim">(on its way)</span>'}</span>`;}
+  if(u.sp!=='human'&&u.tameV){const v=G.villages.get(u.tameV);h+=`<span>Tamed</span><span>${v?'Belongs to '+lnk('village',v.id,v.name):'Tame'}${u.owner&&G.people.get(u.owner)?' · owner '+personLink(u.owner):''}${u.rider&&G.people.get(u.rider)?' · ridden by '+personLink(u.rider):''}</span>`;}
+  return h;
+}
+function extrasVillageRows(v){
+  let h='';
+  const L=luxOf(v);if(L)h+=`<span>Luxury</span><span>${LUX[L]}</span>`;
+  const t=[];
+  if(v.drought>G.tick)t.push('<span style="color:#e8b430">drought</span>');
+  if(v.flood>G.tick)t.push('<span style="color:#6aa8e8">flooded</span>');
+  if(v.silt>G.tick)t.push('<span style="color:#8ad060">rich silt (+30% harvest)</span>');
+  if(v.fest&&v.fest.until>G.tick)t.push('🎉 '+FEST_NAMES[v.fest.kind]);
+  if((v.crimeT||-1e9)>G.tick-TPY)t.push('<span style="color:#ff7a6a">outlaws nearby</span>');
+  if(t.length)h+=`<span>Now</span><span>${t.join(' · ')}</span>`;
+  const c=tameCounts(v.id);if(c.dog||c.horse)h+=`<span>Animals</span><span>${c.horse?c.horse+' horse'+(c.horse>1?'s':''):''}${c.horse&&c.dog?' · ':''}${c.dog?c.dog+' dog'+(c.dog>1?'s':''):''}</span>`;
+  return h;
+}
+function extrasCountryRows(k){
+  let h='';
+  const s=luckOf(k);if(s)h+=`<span>Fortune</span><span style="color:${s>0?'#ffe14a':'#c87ad8'}">${s>0?'✨ Blessed':'☠ Cursed'} until Y${k.luck.until}</span>`;
+  if(k.debt>0){const L=G.countries.get(k.lender);h+=`<span>Debt</span><span style="color:#ff9a6a">${Math.round(k.debt)} gold${L&&L.alive?' owed to the '+lnk('country',L.id,L.name):' owed to bankers'}</span>`;}
+  if(k.bankruptY&&k.bankruptY>G.year-10)h+=`<span>Bankrupt</span><span>Defaulted in Y${k.bankruptY}</span>`;
+  const w=countryWonders(k);if(w.length)h+=`<span>Wonders</span><span>🏛 ${esc(w.join(', '))}</span>`;
+  const lx=k.luxHave||[];if(lx.length)h+=`<span>Luxuries</span><span>${lx.map(x=>LUX[x]).join(', ')}</span>`;
+  const m=mercsOf(k).length;if(m)h+=`<span>Mercenaries</span><span>${m} hired soldiers</span>`;
+  if(k.civilOf){const o=G.countries.get(k.civilOf);if(o)h+=`<span>Civil war</span><span>Claims the throne of the ${lnk('country',o.id,o.name)}</span>`;}
+  return h;
+}
+function diploTags(k,o){
+  let h='';
+  if(k.pacts&&k.pacts.has(o.id))h+=`<span class="tag ally">TRADE PACT</span>`;
+  if(k.ties&&k.ties.has(o.id))h+=`<span class="tag royaltag">ROYAL TIES</span>`;
+  if(k.grudge&&k.grudge[o.id]>G.year-30)h+=`<span class="tag war">BETRAYED US</span>`;
+  if(k.lender===o.id&&k.debt>0)h+=`<span class="tag truce">OUR LENDER</span>`;
+  if(o.lender===k.id&&o.debt>0)h+=`<span class="tag truce">OWES US</span>`;
+  return h;
+}
+
+/* =====================================================================
+   Korean strings for floods, taming, heroes, festivals, outlaws, skills,
+   statecraft, wonders, warfare, money, fortune and the spectator camera
+   ===================================================================== */
+var KO_EPI={'the Bold':'대담한','the Brave':'용감한','the Lionhearted':'사자심장','the Unbroken':'불굴의','the Red':'붉은','the Fearless':'두려움 없는',
+  'the Iron':'강철의','Giant-slayer':'거인 사냥꾼','the Valiant':'용맹한','the Wolf':'늑대','the Wise':'현명한','the Learned':'박식한','the Sage':'현자',
+  'the Scholar':'학자','the Great':'위대한','the Brief':'단명한','the Conqueror':'정복자','the Old':'늙은','the Just':'정의로운','the Good':'선한',
+  'the Builder':'건설자','the Mad':'미치광이','the Ancient':'장수한','the Prophet':'예언자'};
+const KO_FEST={'harvest festival':'추수 축제','coronation festival':'즉위 축제','victory celebration':'승전 축하연','great celebration':'성대한 축제'};
+const KO_ENGN={'catapult':'투석기','cannon':'대포','artillery gun':'야포'};
+const KO_TRADE={farmer:'농부',woodcutter:'나무꾼',mason:'석공',miner:'광부',smith:'대장장이',builder:'목수',warrior:'전사',merchant:'상인',scribe:'서기',priest:'사제',prospector:'탐광꾼'};
+const KO_LUXW={silk:'비단',spice:'향신료',wine:'포도주',dyes:'염료',furs:'모피',incense:'향'};
+const KO_BETRAY={'ally':'동맹','trade partner':'무역 상대','kin by royal marriage':'왕실 혼인으로 맺은 친척'};
+const KO_OUTLAW={'turned outlaw':'무법자가 되어','grew desperate':'절망에 빠져','was left homeless':'집을 잃고','deserted, unpaid,':'급료를 받지 못해 탈영하여'};
+const koWilds=s=>s==='the wilds'?'황야':s;
+const koFloodExtra=s=>s.replace(/(\d+) buildings? lost/,'건물 $1채 유실').replace(/(\d+) drowned/,'$1명 익사');
+const koLuxList=s=>{const a=s.split(' and ').map(w=>KO_LUXW[w]||w);return a.slice(0,-1).map(gwawa).concat(a.slice(-1)).join(' ');};
+const KO_WONDER={'Great Library':'대도서관','Colossus':'거상','Hanging Gardens':'공중정원','Grand Temple':'대신전','Great Observatory':'대천문대'};
+const KO_LUXN={Silk:'비단',Spice:'향신료',Wine:'포도주',Dyes:'염료',Furs:'모피',Incense:'향'};
+
+Object.assign(KO,{
+  /* tools, buttons, hints */
+  'Flood':'홍수','Drought':'가뭄','Prophet':'예언자','Horse':'말','Dog':'개','Horses':'말','Dogs':'개',
+  'Spectate':'관전','Spectate: On':'관전: 켬',
+  'Spectator camera: the view follows battles, disasters and great events by itself':'관전 카메라: 화면이 전투, 재해, 큰 사건을 알아서 따라갑니다',
+  'Send a flood over the low land beside a river, lake or coast':'강, 호수, 바닷가의 낮은 땅에 홍수를 보냅니다',
+  'Withhold the rain: a drought withers grass and halves harvests':'비를 거둡니다: 가뭄은 풀을 말리고 수확을 반으로 줄입니다',
+  'Click a person to make them a prophet who founds a new religion':'사람을 눌러 새 종교를 세우는 예언자로 만듭니다',
+  'Wild horses — towns with Horseback Riding tame them as mounts':'야생 말 — 승마를 아는 도시가 길들여 탈것으로 씁니다',
+  'Dogs follow and guard their owners':'개는 주인을 따르고 지킵니다',
+  'Click on a person to make them a prophet.':'예언자로 만들 사람을 누르세요.',
+  'Bless Nation':'나라 축복','Curse Nation':'나라 저주',
+  'Click a country to give it ten years of good fortune':'나라를 눌러 10년 동안의 행운을 내립니다',
+  'Click a country to give it ten years of misfortune':'나라를 눌러 10년 동안의 불운을 내립니다',
+  /* buildings */
+  'Jail':'감옥','Great Library':'대도서관','Colossus':'거상','Hanging Gardens':'공중정원','Grand Temple':'대신전','Great Observatory':'대천문대',
+  /* titles */
+  'Outlaw':'무법자','Prisoner':'죄수','Mercenary':'용병','Spy':'첩자','Cavalry':'기병',
+  /* activities */
+  'Celebrating the festival':'축제를 즐기는 중','Locked in jail':'감옥에 갇혀 있음','Slipping home':'몰래 집으로 돌아가는 중',
+  'Taming a wolf':'늑대를 길들이는 중','Taming a wild horse':'야생 말을 길들이는 중','Taming an animal':'동물을 길들이는 중',
+  /* panel rows */
+  'Legend':'전설','Occupation':'직업','Prison':'감옥','Mount':'탈것','Stallion':'수말','Mare':'암말','(on its way)':'(오는 중)','Tamed':'길들여짐','Tame':'길들여짐',
+  'Luxury':'사치품','Now':'지금','drought':'가뭄','flooded':'홍수','rich silt (+30% harvest)':'기름진 흙 (수확 +30%)','outlaws nearby':'근처에 무법자',
+  'Fortune':'운수','✨ Blessed':'✨ 축복받음','☠ Cursed':'☠ 저주받음','Debt':'빚','owed to bankers':'은행가들에게 진 빚','Bankrupt':'파산',
+  'Wonders':'불가사의','Luxuries':'사치품','Mercenaries':'용병','Civil war':'내전','Fights for pay':'돈을 받고 싸움',
+  'TRADE PACT':'무역 협정','ROYAL TIES':'왕실 인척','BETRAYED US':'우리를 배신함','OUR LENDER':'우리의 채권국','OWES US':'우리에게 빚짐',
+  'Silk':'비단','Spice':'향신료','Wine':'포도주','Dyes':'염료','Furs':'모피','Incense':'향',
+  'harvest festival':'추수 축제','coronation festival':'즉위 축제','victory celebration':'승전 축하연','great celebration':'성대한 축제',
+  /* mood reasons */
+  'suffered a flood':'홍수를 겪음','famine':'기근','a hero rose among them':'영웅이 나옴','became a hero':'영웅이 됨','became a prophet':'예언자가 됨',
+  'outlaws raided the stores':'무법자가 창고를 털어 감','was robbed by outlaws':'무법자에게 털림','settled down':'정착함','was set free':'풀려남',
+  'were betrayed':'배신당함','was stirred up by foreign agents':'외국 첩자에게 선동당함','took pride in the Hanging Gardens':'공중정원을 자랑스러워함',
+  'worshipped at the Grand Temple':'대신전에서 예배함','the state went bankrupt':'나라가 파산함','felt the favour of the gods':'신들의 은총을 느낌',
+  'felt the wrath of the gods':'신들의 진노를 느낌','enjoyed the favour of the gods':'신들의 은총을 누림','suffered under the curse':'저주에 시달림',
+  'tamed a dog':'개를 길들임','tamed a horse':'말을 길들임',
+  /* exact log lines */
+  "The claimant's side won the civil war and reunited the realm":'왕위 요구자 편이 내전에서 이겨 나라를 다시 하나로 묶었습니다',
+  'A flood swept the lowlands':'홍수가 저지대를 휩쓸었습니다',
+  'The gods sent a flood upon the lowlands':'신들이 저지대에 홍수를 보냈습니다','The gods withheld the rain from the wilds':'신들이 황야에서 비를 거두었습니다',
+});
+
+KO_RX.unshift(
+  /* panel rows and activities */
+  [/^(?:Great Library|Colossus|Hanging Gardens|Grand Temple|Great Observatory)(?:, (?:Great Library|Colossus|Hanging Gardens|Grand Temple|Great Observatory))+$/,m=>m[0].split(', ').map(w=>KO_WONDER[w]).join(', ')],
+  [/^(?:Silk|Spice|Wine|Dyes|Furs|Incense)(?:, (?:Silk|Spice|Wine|Dyes|Furs|Incense))+$/,m=>m[0].split(', ').map(w=>KO_LUXN[w]).join(', ')],
+  [/^Lives by robbery in the wilds since Y(\d+)$/,m=>`${m[1]}년부터 황야에서 도둑질로 살아감`],
+  [/^In jail for (\d+) more months?$/,m=>`앞으로 ${m[1]}달 더 감옥살이`],
+  [/^Blessed until Y(\d+)$/,m=>`${m[1]}년까지 축복받음`],[/^Cursed until Y(\d+)$/,m=>`${m[1]}년까지 저주받음`],
+  [/^Defaulted in Y(\d+)$/,m=>`${m[1]}년에 채무 불이행`],
+  [/^(\d+) gold owed to the$/,m=>`빚 ${m[1]} 골드 — 채권국:`],[/^(\d+) gold owed to bankers$/,m=>`은행가들에게 진 빚 ${m[1]} 골드`],
+  [/^(\d+) hired soldiers$/,m=>`고용 병사 ${m[1]}명`],
+  [/^(\d+) (horse|dog)s?$/,m=>`${m[2]==='horse'?'말':'개'} ${m[1]}마리`],
+  [/^(\d+) horses? · (\d+) dogs?$/,m=>`말 ${m[1]}마리 · 개 ${m[2]}마리`],
+  [/^Claims the throne of the$/,m=>'왕좌를 요구하는 나라:'],
+  [/^Fights for pay for the$/,m=>'돈을 받고 싸우는 나라:'],
+  [/^Belongs to$/,m=>'소속:'],[/^· owner$/,m=>'· 주인'],[/^· ridden by$/,m=>'· 기수'],
+  [/^\(hero · (\d+) foes slain\)$/,m=>`(영웅 · 적 ${m[1]}명 처치)`],
+  [/^· skill (\d+)%(?: · taught by)?$/,m=>`· 숙련도 ${m[1]}%${/taught/.test(m[0])?' · 스승':''}`],
+  [/^(Apprentice|Skilled|Master) ([a-z]+)$/i,m=>KO_TRADE[m[2].toLowerCase()]?`${{apprentice:'견습',skilled:'숙련',master:'장인'}[m[1].toLowerCase()]} ${KO_TRADE[m[2].toLowerCase()]}`:null],
+  [/^(Farmer|Mason|Smith|Builder|Warrior|Scribe|Priest|Prospector)$/,m=>KO_TRADE[m[1].toLowerCase()]],
+  [/^became a master ([a-z]+)$/,m=>`장인 ${iga(KO_TRADE[m[1]]||m[1])} 됨`],
+  [/^enjoyed an? (.+)$/,m=>KO_FEST[m[1]]?`${KO_FEST[m[1]]}를 즐김`:null],
+  [/^enjoyed fine (.+)$/,m=>`좋은 ${eulreul(koLuxList(m[1]))} 누림`],
+  [/^Hauling supplies to the ((?:(?! aboard the | by )[^()])+)$/,m=>`${NM(m[1])}에 보급품을 나르는 중`],
+  [/^Travelling in secret to ((?:(?! aboard the | by )[^()])+)$/,m=>`몰래 ${euro(m[1])} 가는 중`],
+  [/^Spying in (.+)$/,m=>`${m[1]}에서 첩보 활동 중`],
+  [/^Lying in wait to rob (.+)$/,m=>`${eulreul(m[1])} 털려고 숨어 기다리는 중`],
+  [/^Raiding the stores of (.+)$/,m=>`${m[1]}의 창고를 터는 중`],
+  /* climate */
+  [/^Floodwaters swept through (.+?)(?: \(((?:\d+ buildings? lost)?(?:, )?(?:\d+ drowned)?)\))?$/,m=>`홍수가 ${eulreul(m[1])} 휩쓸었습니다${m[2]?' ('+koFloodExtra(m[2])+')':''}`],
+  [/^A flood swept the lowlands \((.+)\)$/,m=>`홍수가 저지대를 휩쓸었습니다 (${koFloodExtra(m[1])})`],
+  [/^The floodwaters around (.+) have receded, leaving rich silt on the fields$/,m=>`${m[1]} 주변의 물이 빠지고 들판에 기름진 흙이 남았습니다`],
+  [/^Famine grips (.+) as the drought withers the crops$/,m=>`가뭄으로 작물이 말라 ${m[1]}에 기근이 들었습니다`],
+  [/^The gods sent a flood upon (.+)$/,m=>`신들이 ${m[1]}에 홍수를 보냈습니다`],
+  [/^The gods withheld the rain from (.+)$/,m=>`신들이 ${m[1]}에서 비를 거두었습니다`],
+  /* taming */
+  [/^(.+) of (.+) tamed a wolf — the town has its first dog$/,m=>`${m[2]}의 ${iga(NM(m[1]))} 늑대를 길들였습니다 — 마을의 첫 개입니다`],
+  [/^(.+) of (.+) tamed a wild horse — the town has its first mount$/,m=>`${m[2]}의 ${iga(NM(m[1]))} 야생 말을 길들였습니다 — 마을의 첫 탈것입니다`],
+  /* heroes */
+  [/^(.+) of (.+) is hailed as (.+) after slaying (\d+) foes$/,m=>`${koWilds(m[2])}의 ${iga(m[1])} 적 ${m[4]}명을 쓰러뜨리고 '${NM(m[3])}'라는 이름으로 칭송받습니다`],
+  [/^Songs are sung in (.+) of the fallen hero (.+)$/,m=>`${m[1]}에서 쓰러진 영웅 ${NM(m[2])}의 노래가 불립니다`],
+  [/^(.+) became a master smith in (.+)$/,m=>`${iga(m[1])} ${m[2]}에서 장인 대장장이가 되었습니다`],
+  /* festivals */
+  [/^(.+) held an? (harvest festival|coronation festival|victory celebration|great celebration)$/,m=>`${iga(m[1])} ${eulreul(KO_FEST[m[2]])} 열었습니다`],
+  /* outlaws */
+  [/^(.+) of (.+) (turned outlaw|grew desperate|was left homeless|deserted, unpaid,) and took to the wilds$/,m=>`${m[2]}의 ${iga(m[1])} ${KO_OUTLAW[m[3]]} 황야로 떠났습니다`],
+  [/^Outlaws robbed (.+) of (.+) on the road$/,m=>`무법자들이 길에서 ${m[2]}의 ${eulreul(m[1])} 털었습니다`],
+  [/^Outlaws raided the stores of (.+)$/,m=>`무법자들이 ${m[1]}의 창고를 털었습니다`],
+  [/^(.+) captured the outlaw (.+) and threw them in the jail of (.+)$/,m=>`${iga(m[1])} 무법자 ${eulreul(m[2])} 붙잡아 ${m[3]}의 감옥에 가두었습니다`],
+  /* treaties */
+  [/^The (.+) and the (.+) signed a trade pact$/,m=>`${gwawa(NM(m[1]))} ${iga(NM(m[2]))} 무역 협정을 맺었습니다`],
+  [/^The trade pact between the (.+) and the (.+) has lapsed$/,m=>`${gwawa(NM(m[1]))} ${NM(m[2])}의 무역 협정이 끝났습니다`],
+  [/^Royal marriage: (.+) of the (.+) wed (.+) of the (.+)$/,m=>`왕실 혼인: ${NM(m[2])}의 ${iga(NM(m[1]))} ${NM(m[4])}의 ${gwawa(NM(m[3]))} 혼인했습니다`],
+  [/^Betrayal! The (.+) turned on its (ally|trade partner|kin by royal marriage), the (.+)$/,m=>`배신! ${iga(NM(m[1]))} ${KO_BETRAY[m[2]]}인 ${eulreul(NM(m[3]))} 배신했습니다`],
+  /* spies */
+  [/^A spy of the (.+) was caught in (.+) and executed$/,m=>`${NM(m[1])}의 첩자가 ${m[2]}에서 붙잡혀 처형되었습니다`],
+  [/^Spies of the (.+) stole the secret of (.+) from the (.+)$/,m=>`${NM(m[1])}의 첩자들이 ${NM(m[3])}에게서 ${TT(m[2])}의 비밀을 훔쳤습니다`],
+  [/^Agents of the (.+) stirred up unrest in (.+)$/,m=>`${NM(m[1])}의 첩자들이 ${m[2]}에서 불안을 부추겼습니다`],
+  [/^(.+) of the (.+) was assassinated!?$/,m=>`${NM(m[2])}의 ${iga(NM(m[1]))} 암살당했습니다!`],
+  [/^The assassin was traced to the (.+)$/,m=>`암살자의 배후가 ${euro(NM(m[1]))} 밝혀졌습니다`],
+  /* civil war */
+  [/^Civil war! (.+?) of (.+?) claims the throne of the (.+?) and raises the (.+?)(?: — (.+?) sides? with the claimant)?$/,m=>`내전! ${m[2]}의 ${iga(m[1])} ${NM(m[3])}의 왕좌를 요구하며 ${eulreul(NM(m[4]))} 일으켰습니다${m[5]?` — ${m[5]}도 요구자 편에 섰습니다`:''}`],
+  [/^The crown won the civil war; the rebel towns return to the (.+)$/,m=>`왕실이 내전에서 이겼습니다. 반란 도시들이 ${euro(NM(m[1]))} 돌아갑니다`],
+  /* wonders and colonies */
+  [/^(?:The )?(.+) completed the (.+) in (.+) — a wonder of the world!?$/,m=>`${iga(NM(m[1]))} ${m[3]}에 ${eulreul(TT(m[2]))} 완성했습니다 — 세계의 불가사의입니다!`],
+  [/^The (.+) sent (\d+) settlers from (.+) across the sea to found a colony$/,m=>`${iga(NM(m[1]))} ${m[3]}에서 정착민 ${m[2]}명을 바다 건너 보내 식민지를 세우게 했습니다`],
+  /* warfare */
+  [/^The (.+) of the (.+) built an? (catapult|cannon|artillery gun) to besiege (.+)$/,m=>`${NM(m[2])}의 ${iga(NM(m[1]))} ${eulreul(m[4])} 포위하려고 ${eulreul(KO_ENGN[m[3]])} 만들었습니다`],
+  [/^The (catapult|cannon|artillery gun) of the (.+) was destroyed$/,m=>`${NM(m[2])}의 ${iga(KO_ENGN[m[1]])} 부서졌습니다`],
+  [/^The (catapult|cannon|artillery gun) of the (.+) breached the walls of (.+?)!?$/,m=>`${NM(m[2])}의 ${iga(KO_ENGN[m[1]])} ${m[3]}의 성벽을 뚫었습니다!`],
+  [/^The (.+) launched a naval invasion of (.+) with the (.+)$/,m=>`${iga(NM(m[1]))} ${euro(NM(m[3]))} ${m[2]}에 바다 건너 침공했습니다`],
+  [/^The (.+) of the (.+) is starving — its supply lines are cut$/,m=>`${NM(m[2])}의 ${iga(NM(m[1]))} 굶주리고 있습니다 — 보급로가 끊겼습니다`],
+  [/^Unpaid mercenaries deserted the (.+)$/,m=>`급료를 받지 못한 용병들이 ${eulreul(NM(m[1]))} 떠났습니다`],
+  [/^The (.+) paid off its mercenaries, who went their way$/,m=>`${iga(NM(m[1]))} 용병들에게 품삯을 주어 돌려보냈습니다`],
+  [/^The (.+) hired (\d+) (.+) mercenaries$/,m=>`${iga(NM(m[1]))} ${TT(m[3])} 용병 ${m[2]}명을 고용했습니다`],
+  /* money */
+  [/^The (.+) paid off its debts$/,m=>`${iga(NM(m[1]))} 빚을 모두 갚았습니다`],
+  [/^The (.+) borrowed (\d+) gold from (?:the (.+)|its bankers)$/,m=>`${iga(NM(m[1]))} ${m[3]?NM(m[3])+'에게서':'은행가들에게서'} ${m[2]} 골드를 빌렸습니다`],
+  [/^The (.+?) went bankrupt and defaulted on (\d+) gold of debt(?: owed to the (.+?))?!?$/,m=>`${iga(NM(m[1]))} 파산하여 ${m[3]?NM(m[3])+'에 진 ':''}빚 ${m[2]} 골드를 갚지 못했습니다!`],
+  /* fortune */
+  [/^The gods blessed the (.+) with ten years of good fortune$/,m=>`신들이 ${NM(m[1])}에 10년 동안의 행운을 내렸습니다`],
+  [/^The gods cursed the (.+) with ten years of misfortune$/,m=>`신들이 ${NM(m[1])}에 10년 동안의 불운을 내렸습니다`],
+  [/^The blessing on the (.+) has faded$/,m=>`${NM(m[1])}에 내린 축복이 사라졌습니다`],
+  [/^The curse on the (.+) has lifted$/,m=>`${NM(m[1])}에 내린 저주가 풀렸습니다`],
+  [/^A bountiful year in (.+), blessed by the gods$/,m=>`신들의 축복으로 ${m[1]}에 풍년이 들었습니다`],
+  [/^Fire broke out in cursed (.+)$/,m=>`저주받은 ${m[1]}에 불이 났습니다`],
+  [/^Sickness came to cursed (.+)$/,m=>`저주받은 ${m[1]}에 병이 돌았습니다`],
+  [/^The rains failed in cursed (.+)$/,m=>`저주받은 ${m[1]}에 비가 내리지 않았습니다`],
+  /* war causes */
+  [/^A spy of the (.+) was caught in (.+)$/,m=>`${NM(m[1])}의 첩자가 ${m[2]}에서 붙잡힘`],
+  [/^Their ruler was murdered by a spy of the (.+)$/,m=>`${NM(m[1])}의 첩자가 통치자를 살해함`],
+  [/^Civil war: a rival claim to the throne of the (.+)$/,m=>`내전: ${NM(m[1])}의 왕좌를 둘러싼 다툼`],
+  [/^Control of the ([a-z]+) trade of (.+)$/,m=>`${m[2]}의 ${KO_LUXW[m[1]]||m[1]} 무역을 둘러싼 다툼`],
+);
+/* new log lines open with an emoji: translate what follows it */
+KO_RX.unshift([/^([⭐🎵🎉🗡⛓⚒📜💍🕵🏛⛵💰💸✨☠🐎]\uFE0F?\s+)(.+)$/u,m=>{const r=tr(m[2]);return r!==m[2]?m[1]+r:null;}]);
+
+/* =====================================================================
    MAIN: world setup & loop
    ===================================================================== */
 function randomLand(pred,tries){
@@ -11601,7 +13024,7 @@ function randomLand(pred,tries){
 }
 function spawnWildlife(){
   const scale=N/(192*128);
-  const groups={sheep:5,cow:4,deer:6,rabbit:6,chicken:4,wolf:2,bear:1};
+  const groups={sheep:5,cow:4,deer:6,rabbit:6,chicken:4,wolf:2,bear:1,horse:3};
   for(const sp in groups){
     const n=Math.max(1,Math.round(groups[sp]*scale));
     for(let g=0;g<n;g++){
@@ -11627,7 +13050,7 @@ function spawnBands(){
 }
 function newWorld(o){
   rnd=mulberry32(o.seed||((Math.random()*2e9)|0));
-  resetState();G.roadVer=2;GENERIC_LANG=makeLang();
+  resetState();G.roadVer=2;G.extVer=EXT_VER;GENERIC_LANG=makeLang();
   humanCache.clear();bldCache.clear();vehCache.clear();SEA_ROUTES.clear();
   allocWorld(o.w,o.h);genTerrain(o.type);terVer++;renderAllTiles();flushTerrain();
   computeTerritory();renderOverlay();
@@ -11648,6 +13071,7 @@ function simTick(){
   ferryTick();
   armyTick();
   if(G.tick%30===0)weatherTick();
+  extrasTick();
   worldTick();
   if(G.tick%30===0)census();
   for(const v of G.villages.values())if(v.alive&&(G.tick+v.mgrT)%60===0)manageVillage(v);
