@@ -1292,6 +1292,8 @@ function onTerrainChanged(i){
 function displaceUnits(cx,cy,r){
   forNear(cx,cy,r+2,u=>{
     const i=idxOf(u);if(walkable(i)||onWaterOrAir(u))return;
+    /* people caught by the water swim for it */
+    if(u.sp==='human'&&ter[i]<=SHALLOW){if(!u.swim)u.swim={t:0,g:-1};u.path=null;return;}
     const j=findTile(u.x,u.y,3,k=>walkable(k));
     if(j>=0){u.x=j%W+.5;u.y=((j/W)|0)+.5;u.path=null;}
     else killUnit(u,ter[i]<=SHALLOW?'drowned':'crushed by rocks');
@@ -2670,7 +2672,9 @@ function findPath(s,g,budget,walkFn,K){
    wallM marks every standing section (1) and gate (2), wallK the country holding it. Rebuilt at the start
    of each tick from the buildings, so a wall blocks from the tick it is finished until it is broken. */
 let wallM=new Uint8Array(1),wallK=new Int32Array(1),pfClimb=false,pfRoad=false;const wallTiles=[];
-function allocWalls(){wallM=new Uint8Array(N);wallK=new Int32Array(N);wallTiles.length=0;}
+function allocWalls(){wallM=new Uint8Array(N);wallK=new Int32Array(N);wallTiles.length=0;ladAt=new Int32Array(N);ladTiles.length=0;}
+/* sections with a besieger's ladder or siege tower against them: open to that country's soldiers */
+let ladAt=new Int32Array(1);const ladTiles=[];
 function refreshWalls(){
   for(let k=0;k<wallTiles.length;k++){const i=wallTiles[k];wallM[i]=0;wallK[i]=0;}
   wallTiles.length=0;
@@ -2680,12 +2684,14 @@ function refreshWalls(){
     const v=G.villages.get(b.v);
     wallM[i]=b.type==='gate'?2:1;wallK[i]=v&&v.alive&&v.country?v.country:0;wallTiles.push(i);
   }
+  refreshLadders();
 }
 /* does the wall on tile i stop someone of country K (a country object, or null)?
    A gate stops only the town's enemies; a section stops everyone, except a soldier of the town's side
    climbing up to a post on it (climb) */
 function wallStop(i,K,climb){
   const m=wallM[i];if(!m)return false;
+  if(K&&ladAt[i]===K.id)return false;
   const o=wallK[i],foe=!!(K&&o&&o!==K.id&&K.wars.has(o));
   return m===2?foe:climb?foe||!K||o!==K.id:true;
 }
@@ -3294,12 +3300,14 @@ function humanTick(u,extra){
     if(u.trip&&u.trip.mode==='aboard'&&ferryById(u.ferry)){u.hidden=true;if(u.food<30)u.food=30;return;}
     landUnit(u);u.ferry=0;u.hidden=false;if(u.trip)u.trip.mode='last';
   }
+  /* in the water without a boat: swim for the shore */
+  if(!u.veh&&!u.held&&(u.swim||ter[idxOf(u)]<=SHALLOW)){swimTick(u);return;}
   if(!extra){
   if((G.tick+u.id)%8===0&&u.village&&!u.veh&&u.age>=6){const v=villageOf(u);if(v)discoverLand(u,v);}
   /* soldiers inside an enemy town's land raid its buildings */
   if(u.soldier&&(G.tick+u.id)%20===0){const ov=G.villages.get(owner[idxOf(u)]);if(ov&&ov.alive&&ov.country&&ov.country!==countryOf(u)){const k=G.countries.get(countryOf(u));if(k&&k.wars.has(ov.country))raidBuilding(u,ov);}}
-  /* safety net: nobody stands on water without a boat */
-  if((G.tick+u.id)%60===0&&!u.veh&&!walkable(idxOf(u))){const j=findTile(u.x,u.y,40,walkable);if(j>=0){u.x=j%W+.5;u.y=((j/W)|0)+.5;u.path=null;u.pgoal=-1;if(u.trip)u.trip=null;}}
+  /* safety net: nobody is stuck inside rock (the water is swum) */
+  if((G.tick+u.id)%60===0&&!u.veh&&!walkable(idxOf(u))&&ter[idxOf(u)]>SHALLOW){const j=findTile(u.x,u.y,40,walkable);if(j>=0){u.x=j%W+.5;u.y=((j/W)|0)+.5;u.path=null;u.pgoal=-1;if(u.trip)u.trip=null;}}
   if(u.sex===0&&u.spouse&&(G.tick+u.id)%60===0){const v=villageOf(u);if(v)tryConceive(u,v);}
   }
   if(u.task){
@@ -4506,16 +4514,16 @@ function hitShipsAt(x,y,r,frac,why){
 /* a passenger ship goes down: those aboard swim for a shore close by, or drown */
 function sinkFerry(f,why){
   const F=G.ferries,i=F?F.indexOf(f):-1;if(i<0)return;
-  const pax=ferryPax(f);let saved=0,lost=0;
+  const pax=ferryPax(f);let saved=0,lost=0,swam=0;
   for(const u of pax){
     const L=findTile(f.x,f.y,3,walkable);
-    if(L>=0&&chance(why==='ran aground'?1:.6)){putAshore(u,L);u.trip.mode='failed';saved++;}
-    else{u.veh=null;u.ferry=0;u.hidden=false;killUnit(u,'drowned when the '+f.name+' sank');lost++;}
+    if(L>=0&&why==='ran aground'){putAshore(u,L);u.trip.mode='failed';saved++;}
+    else{intoWater(u,f.x,f.y);swam++;}
   }
   F.splice(i,1);
   addFx('splash',f.x,f.y);addFx('boom',f.x,f.y,{r:.7,small:true});
   const how=why==='ran aground'?'ran aground and was wrecked':'sank, struck '+why;
-  log(`⚓ The ${f.name} ${how}${lost?` — ${lost} drowned`:''}${saved?`${lost?',':' —'} ${saved} reached the shore`:''}`,'disaster',f.x,f.y);
+  log(`⚓ The ${f.name} ${how}${lost?` — ${lost} drowned`:''}${saved?`${lost?',':' —'} ${saved} reached the shore`:''}${swam?` — ${swam} in the water`:''}`,'disaster',f.x,f.y);
 }
 /* the land was raised under ships: they are wrecked where they lie */
 function groundShips(cx,cy,r){
@@ -4936,6 +4944,8 @@ function computeCraftNeed(v,c){
   /* the soldiers are served first */
   if(bw>0&&soldiersLacking(v,'w',bw)>v.arm.w[bw]&&afford(v.stock,W_COST[bw])){v.craftNeed={kind:'w',tier:bw,sold:true};return;}
   if(ba>0&&soldiersLacking(v,'a',ba)>v.arm.a[ba]&&afford(v.stock,A_COST[ba])){v.craftNeed={kind:'a',tier:ba,sold:true};return;}
+  /* the best is out of reach: something lesser for the soldiers who have nothing */
+  {const f=fallbackArms(v,c,bw,ba);if(f){v.craftNeed=f;return;}}
   if(bw>0){const lack=v.members.filter(m=>m.age>=16&&m.age<65&&m.weapon<bw).length-v.arm.w[bw];if(lack>0&&afford(v.stock,W_COST[bw])){v.craftNeed={kind:'w',tier:bw};return;}}
   if(ba>0){const lack=v.members.filter(m=>m.age>=16&&m.age<65&&m.armor<ba).length-v.arm.a[ba];if(lack>0&&afford(v.stock,A_COST[ba])){v.craftNeed={kind:'a',tier:ba};return;}}
   /* a town with a smithy and plenty to spare forges a few more, for friends abroad to buy */
@@ -7095,7 +7105,14 @@ function standingForts(v){return fortsOf(v).filter(fortStands);}
 function onFort(o){return !!(o&&o.task&&o.task.type==='garrison'&&o.task.on);}
 /* soldiers with swords and spears can't reach the men on the walls: they have to break in */
 function canEngage(u,o){return !(onFort(o)&&!isRanged(u));}
-const usableWallTile=(v,i)=>walkable(i)&&!(owner[i]&&owner[i]!==v.id);
+/* ground of another town of the same country can carry the wall too, if nothing of that town stands there */
+function kinGround(v,i){
+  if(!owner[i]||owner[i]===v.id||!v.country)return false;
+  const o=G.villages.get(owner[i]);if(!o||o.country!==v.country)return false;
+  const b=bldAt[i]?G.buildings.get(bldAt[i]):null;return !b||b.v===v.id||b.type==='rubble';
+}
+const usableWallTile=(v,i)=>walkable(i)&&!(owner[i]&&owner[i]!==v.id&&!kinGround(v,i));
+function takeWallGround(v,i){if(!owner[i]||owner[i]===v.id)return;const o=G.villages.get(owner[i]);if(o)o.land--;owner[i]=0;claimTile(v,i);}
 /* a building of the town's own standing where the wall must run: it comes down for the wall
    (never the town's heart; rubble is left for the builders to clear) */
 function wallBlocker(v,i){const b=G.buildings.get(bldAt[i]);return !!(b&&b.v===v.id&&!isWallB(b)&&b.type!=='rubble'&&b.id!==v.centerB)?b:null;}
@@ -7179,6 +7196,8 @@ function wallHolds(v){
     if(!b){ok=false;break;}
     /* anything but a standing section of its own is a way through */
     if(!isWallB(b)||b.v!==v.id||!fortStands(b)){ok=false;break;}
+    /* an enemy ladder or siege tower on the section is a way in */
+    if(ladAt[i]&&ladAt[i]!==v.country){ok=false;break;}
   }
   HOLD_CACHE.set(v,{t:G.tick,ok});return ok;
 }
@@ -7204,15 +7223,18 @@ function placeWall(v){
     if(placed>=4)break;
     if(!P.tiles.includes(i)||!usableWallTile(v,i))continue;
     const blk=bldAt[i]?wallBlocker(v,i):null;if(bldAt[i]&&!blk)continue;
-    const gate=P.gates.includes(i),cost=wallCost(gate,tier);
+    const gate=P.gates.includes(i);
+    /* short of stone: a palisade now, raised to stone later */
+    let t=tier,cost=wallCost(gate,t);
+    if(!afford(v.stock,cost)&&t>1){t=1;cost=wallCost(gate,1);}
     if(!afford(v.stock,cost)){if(!placed)v.want='wall';break;}
-    pay(v.stock,cost);
+    pay(v.stock,cost);takeWallGround(v,i);
     /* whatever stands in the line is pulled down to finish the circuit */
     if(blk){demolishForWall(v,blk);if(bldAt[i])continue;}
     const rd=road[i];
     const b=addBuilding(v,gate?'gate':'wall',i%W,(i/W)|0);
     if(gate&&rd){road[i]=rd;renderTileN(i);}
-    b.tier=tier;b.tower=!gate&&P.towers.includes(i);b.maxHp=wallMaxHp(b,tier);b.hp=b.maxHp;
+    b.tier=t;b.tower=!gate&&P.towers.includes(i);b.maxHp=wallMaxHp(b,t);b.hp=b.maxHp;
     placed++;
   }
   return placed>0;
@@ -8493,6 +8515,7 @@ function drawEngines(ctx,z){
     const s=engineSprite(e.type,e.dir||1);
     ctx.drawImage(s,Math.round((px-s.width/2)*z)/z,Math.round((py-s.height+3)*z)/z);
   }
+  drawSiegeClimb(ctx,z);
 }
 
 /* ---------------- naval invasions ---------------- */
@@ -8550,14 +8573,15 @@ function mercYear(){
     if(!k.wars.size||ms.length>=6||treasuryGold(k)<300||!chance(.4))continue;
     const cap=G.villages.get(k.capital);if(!cap||!cap.alive)continue;
     const c=G.cultures.get(k.culture),pool=HERITAGE_IDS.filter(h=>h!==(c&&c.eth)),eth=pool.length?pick(pool):pick(HERITAGE_IDS);
-    let n=0;
+    let n=0;const kit=mercKit(eth,mercHomeCulture(eth,c));
     for(let i=0;i<4;i++){
       const gi=findTile(cap.x+rand(-cap.radius,cap.radius),cap.y+rand(-cap.radius,cap.radius),4,j=>walkable(j)&&!bldAt[j]);if(gi<0)continue;
       const u=spawnHuman(gi%W,(gi/W)|0,{sex:chance(.8)?1:0,age:randi(20,34),eth});if(!u)break;
       u.culture=cap.culture;joinVillage(u,cap);u.merc=true;u.soldier=true;u.job='soldier';u.mercK=k.id;
-      u.weapon=Math.max(u.weapon||0,bestWeapon(cap,c));u.armor=Math.max(u.armor||0,bestArmor(cap,c));u.happy=55;n++;
+      /* they come with the arms and dress of their own people and age */
+      outfitMerc(u,kit,cap);u.happy=55;n++;
     }
-    if(n){treasuryAdd(k,-n*20);log(`⚔ The ${k.name} hired ${n} ${HERITAGE[eth].name} mercenaries`,'merc',cap.x,cap.y);}
+    if(n){treasuryAdd(k,-n*20);log(`⚔ The ${k.name} hired ${n} ${HERITAGE[eth].name} mercenaries (${kit.label})`,'merc',cap.x,cap.y);}
   }
 }
 
@@ -8818,9 +8842,9 @@ function wreckVehicle(b,a){
     endTrip(b);return;
   }
   if(WATER_VEH.has(kind)){
-    const L=findTile(b.x,b.y,3,walkable);
-    if(L>=0&&chance(.6)){b.trip=null;b.veh=null;b.x=L%W+.5;b.y=((L/W)|0)+.5;b.path=null;b.pgoal=-1;}
-    else{b.veh=null;b.trip=null;killUnit(b,`drowned when their ${VEH_WORD[kind]} was ${how}`,a&&a.sp==='human'?a:null);}
+    /* overboard: they swim for it */
+    if(b.sp==='human'){b.trip=null;intoWater(b,b.x,b.y);return;}
+    b.veh=null;b.trip=null;killUnit(b,`drowned when their ${VEH_WORD[kind]} was ${how}`,a&&a.sp==='human'?a:null);
     return;
   }
   if(kind==='cart'&&b.carry)b.carry=null;
@@ -8888,6 +8912,235 @@ function shellFerry(f,D){
 function shipTargetOk(o){return !o.hidden&&o.veh!=='plane';}
 
 /* =====================================================================
+   ESCALADE, SWIMMING, MAKESHIFT ARMS AND MERCENARY KIT
+   Besiegers lash together ladders (Carpentry) and roll up siege towers (Engineering, against
+   stone walls). A ladder or a docked tower opens that wall section to the attacker's soldiers
+   only: they climb over it into the town, while the defenders try to throw the ladders down
+   and burn the tower. People who end up in the water swim for the nearest land; if it is too
+   far, they tire and drown. Soldiers no longer wait unarmed: the smiths make what they can,
+   and a soldier with nothing at all cuts himself a spear. Mercenaries arrive with the arms of
+   their own people and era, and some bring their own horses.
+   ===================================================================== */
+
+/* ---------------- ladders and siege towers ---------------- */
+function refreshLadders(){
+  if(ladAt.length!==N){ladAt=new Int32Array(N);ladTiles.length=0;}
+  for(let k=0;k<ladTiles.length;k++)ladAt[ladTiles[k]]=0;
+  ladTiles.length=0;
+  if(!G.ladders||!G.ladders.length)return;
+  for(const L of G.ladders){if(L.until<G.tick||!wallM[L.i])continue;ladAt[L.i]=L.k;ladTiles.push(L.i);}
+}
+function laddersOf(a){return G.ladders?G.ladders.filter(L=>L.aid===a.id):[];}
+function dropLadder(L,why){
+  const i=G.ladders.indexOf(L);if(i>=0)G.ladders.splice(i,1);
+  const x=L.i%W+.5,y=((L.i/W)|0)+.5;addFx('poof',x,y-.3);
+  if(why==='thrown')forNear(x,y,.8,o=>{if(o.sp==='human'&&!o.dead&&countryOf(o)===L.k){o.hp-=8;o.hitT=G.tick;if(o.hp<=0)killUnit(o,'fell from a siege ladder');}});
+}
+/* the plain wall sections of a town nearest a point (gates and towers are harder to scale) */
+function scaleTargets(tv,x,y,n){
+  return standingForts(tv).filter(b=>b.type==='wall').sort((p,q)=>(p.tower-q.tower)||dist(x,y,p.x+.5,p.y+.5)-dist(x,y,q.x+.5,q.y+.5)).slice(0,n);
+}
+function siegeClimbStep(a){
+  if(!G.ladders)G.ladders=[];
+  const k=G.countries.get(a.k);
+  const tv=a.tv?G.villages.get(a.tv):null;
+  const mine=laddersOf(a);
+  const active=k&&k.alive&&tv&&tv.alive&&tv.country&&k.wars.has(tv.country)&&!a.sea&&(a.state==='siege'||a.state==='battle')&&a.mem.length>=3;
+  if(!active){
+    for(const L of mine)dropLadder(L,'');
+    if(a.stower&&(!k||!k.alive||a.state==='home'||!tv||!tv.alive)){addFx('poof',a.stower.x,a.stower.y);a.stower=null;}
+    a.ladT=0;return;
+  }
+  /* sections that came down, or a ladder left too long */
+  for(const L of mine){const b=G.buildings.get(bldAt[L.i]);if(!fortStands(b)||L.until<G.tick)dropLadder(L,'');}
+  const c=G.cultures.get(k.culture),home=G.villages.get(a.v);
+  if(a.stower)towerStep(a,k,tv);
+  /* the defenders push the ladders off the wall */
+  for(const L of laddersOf(a)){
+    if(L.kind!=='ladder')continue;
+    const x=L.i%W+.5,y=((L.i/W)|0)+.5;let def=0,att=0;
+    forNear(x,y,1.9,o=>{if(o.sp!=='human'||o.dead||o.age<14)return;if(countryOf(o)===k.id)att++;else if(isEnemyOf(k,o))def++;});
+    if(def&&att<=def&&chance(.18)){dropLadder(L,'thrown');a.ladCd=G.tick+50;a.ladDown=(a.ladDown||0)+1;}
+  }
+  if(!wallHolds(tv))return;
+  const near=scaleTargets(tv,a.ax,a.ay,2);if(!near.length)return;
+  if(dist(a.ax,a.ay,near[0].x+.5,near[0].y+.5)>10)return;
+  /* ladders: a little while to cut and lash them, then up they go */
+  if(has(c,'carpentry')&&!laddersOf(a).some(L=>L.kind==='ladder')&&G.tick>=(a.ladCd||0)){
+    if(!a.ladT){a.ladT=G.tick+60;return;}
+    if(G.tick>=a.ladT){
+      a.ladT=0;
+      for(const b of near)G.ladders.push({i:b.y*W+b.x,k:k.id,v:tv.id,aid:a.id,kind:'ladder',until:G.tick+Math.round(TPY*.3),out:outsideDir(tv,b)});
+      if(a.ladLog!==tv.id){a.ladLog=tv.id;log(`The ${a.name} of the ${k.name} raised ladders against the walls of ${tv.name}`,'fort',near[0].x,near[0].y);}
+    }
+  }
+  /* a siege tower against stone walls */
+  if(!a.stower&&G.tick>=(a.towerCd||0)&&has(c,'engineering')&&(near[0].tier||1)>=2&&a.mem.length>=6&&home&&afford(home.stock,{wood:25})&&!laddersOf(a).some(L=>L.kind==='tower')){
+    pay(home.stock,{wood:25});
+    a.stower={x:a.ax,y:a.ay,hp:70,b:near[0].id,dir:1,docked:false};
+    log(`The ${a.name} of the ${k.name} built a siege tower to storm ${tv.name}`,'fort',a.ax,a.ay);
+  }
+}
+function outsideDir(tv,b){const dx=b.x-tv.x,dy=b.y-tv.y,d=Math.hypot(dx,dy)||1;return [dx/d,dy/d];}
+function towerStep(a,k,tv){
+  const s=a.stower,b=G.buildings.get(s.b);
+  if(!fortStands(b)||b.v!==tv.id){
+    /* its section came down: roll on to the next */
+    const nb=scaleTargets(tv,s.x,s.y,1)[0];
+    for(const L of laddersOf(a))if(L.kind==='tower')dropLadder(L,'');
+    if(!nb){addFx('poof',s.x,s.y);a.stower=null;return;}
+    s.b=nb.id;s.docked=false;return;
+  }
+  const g=wallOutside(tv,b,1.05);
+  if(!s.docked){
+    const d=dist(s.x,s.y,g.x,g.y);
+    if(d<=.25){s.docked=true;s.x=g.x;s.y=g.y;G.ladders.push({i:b.y*W+b.x,k:k.id,v:tv.id,aid:a.id,kind:'tower',until:G.tick+TPY*2,out:outsideDir(tv,b)});
+      log(`The siege tower of the ${a.name} reached the walls of ${tv.name}`,'fort',b.x,b.y);}
+    else{const st=Math.min(d,.035*5);s.x+=(g.x-s.x)/d*st;s.y+=(g.y-s.y)/d*st;if(Math.abs(g.x-s.x)>.05)s.dir=g.x>s.x?1:-1;}
+  }
+  /* defenders shoot fire arrows and hack at it */
+  let hits=0;
+  forNear(s.x,s.y,6,o=>{if(o.sp!=='human'||o.dead||o.age<14||!isEnemyOf(k,o))return;const d=dist(o.x,o.y,s.x,s.y);if(d<=1.7||isRanged(o)&&d<=rangeOf(o)+1)hits++;});
+  if(hits){s.hp-=Math.min(6,hits)*1.1;if(chance(.3))addFx('fire',s.x+rand(-.4,.4),s.y-rand(.5,1.5));}
+  if(s.hp<=0){
+    for(const L of laddersOf(a))if(L.kind==='tower')dropLadder(L,'');
+    addFx('boom',s.x,s.y-.5,{r:.8,small:true});addFx('fire',s.x,s.y-.8);
+    log(`The siege tower of the ${a.name} was burned`,'fort',s.x,s.y);a.stower=null;a.towerCd=G.tick+Math.round(TPY*.6);
+  }
+}
+const towerCache=new Map();
+function towerSprite(dir){
+  let c=towerCache.get(dir);if(c)return c;
+  const p=painter(16,30);
+  p.rect(2,2,12,24,'#7a5230');p.rect(2,2,12,1,'#a07040');
+  for(let y=5;y<26;y+=4)p.rect(2,y,12,1,'#5a3a1e');
+  p.rect(3,3,1,22,'#5a3a1e');p.rect(12,3,1,22,'#5a3a1e');
+  p.rect(5,7,6,3,'#2a1a0e');p.rect(1,1,14,2,'#6b4423');p.rect(0,0,2,2,'#6b4423');p.rect(14,0,2,2,'#6b4423');
+  p.rect(1,25,4,4,'#3a2614');p.rect(2,26,2,2,'#8a5a30');p.rect(11,25,4,4,'#3a2614');p.rect(12,26,2,2,'#8a5a30');
+  p.rect(dir>0?13:0,10,3,2,'#a07040');
+  c=p.c;towerCache.set(dir,c);return c;
+}
+function drawSiegeClimb(ctx,z){
+  if(G.ladders)for(const L of G.ladders){
+    if(L.kind!=='ladder')continue;
+    const tx=L.i%W+.5,ty=((L.i/W)|0)+.5,o=L.out||[0,1];
+    const bx=(tx+o[0]*.75)*T,by=(ty+o[1]*.75)*T+3,topx=tx*T+o[0]*2,topy=ty*T-9;
+    if(bx<cam.x-40||by<cam.y-40||bx>cam.x+viewW()+40||by>cam.y+viewH()+40)continue;
+    const nx=-(topy-by),ny=topx-bx,nl=Math.hypot(nx,ny)||1,sx=nx/nl*1.6,sy=ny/nl*1.6;
+    ctx.strokeStyle='#8a5a30';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(bx-sx,by-sy);ctx.lineTo(topx-sx,topy-sy);ctx.moveTo(bx+sx,by+sy);ctx.lineTo(topx+sx,topy+sy);ctx.stroke();
+    ctx.strokeStyle='#c09060';ctx.beginPath();
+    for(let f=.15;f<1;f+=.2){const x=bx+(topx-bx)*f,y=by+(topy-by)*f;ctx.moveTo(x-sx,y-sy);ctx.lineTo(x+sx,y+sy);}
+    ctx.stroke();
+  }
+  if(G.armies)for(const a of G.armies.values()){
+    const s=a.stower;if(!s)continue;
+    const px=s.x*T,py=s.y*T;if(px<cam.x-40||py<cam.y-60||px>cam.x+viewW()+40||py>cam.y+viewH()+60)continue;
+    const spr=towerSprite(s.dir||1);
+    ctx.drawImage(spr,Math.round((px-spr.width/2)*z)/z,Math.round((py-spr.height+3)*z)/z);
+  }
+}
+
+/* ---------------- swimming ---------------- */
+const SWIM_SPEED=SPECIES.human.speed*.4;
+/* thrown into the water from a boat: they swim from here */
+function intoWater(u,x,y){
+  u.veh=null;u.ferry=0;u.hidden=false;u.vehK=null;u.vdmg=0;u.path=null;u.pgoal=-1;
+  u.x=clamp(x+rand(-.3,.3),.5,W-.5);u.y=clamp(y+rand(-.3,.3),.5,H-.5);
+  if(u.trip)u.trip.mode='failed';
+  u.swim={t:0,g:-1};addFx('splash',u.x,u.y);
+}
+/* how far someone can swim before tiring, in tiles */
+function swimReach(u){return u.age<10?2.5:u.age<16||u.age>60?4.5:7;}
+function swimTick(u){
+  if(walkable(idxOf(u))){u.swim=null;return;}
+  const S=u.swim||(u.swim={t:0,g:-1});
+  S.t++;u.path=null;u.pgoal=-1;u.moving=true;
+  if(S.g<0||!walkable(S.g)||S.t%40===0)S.g=findTile(u.x,u.y,14,i=>walkable(i)&&!wallM[i]);
+  if(S.g>=0){
+    const gx=S.g%W+.5,gy=((S.g/W)|0)+.5,dx=gx-u.x,dy=gy-u.y,d=Math.hypot(dx,dy);
+    if(d<=SWIM_SPEED){u.x=gx;u.y=gy;}else{u.x+=dx/d*SWIM_SPEED;u.y+=dy/d*SWIM_SPEED;}
+    if(Math.abs(dx)>.05)u.dir=dx>0?1:-1;
+  }else{
+    /* no shore in sight: paddle about in the hope of one */
+    const a=(u.id*1.7+S.t*.01)%(Math.PI*2),nx=clamp(u.x+Math.cos(a)*SWIM_SPEED,.5,W-.5),ny=clamp(u.y+Math.sin(a)*SWIM_SPEED,.5,H-.5);u.x=nx;u.y=ny;
+  }
+  if(walkable(idxOf(u))){
+    u.swim=null;addFx('splash',u.x,u.y);
+    if(u.trip)u.trip.mode='failed';
+    return;
+  }
+  if(S.t%18===0)addFx('splash',u.x,u.y+.1);
+  if(S.t*SWIM_SPEED>swimReach(u)){
+    u.hp-=u.maxHp*.05;u.hitT=G.tick;
+    if(u.hp<=0){addFx('splash',u.x,u.y);killUnit(u,'drowned');}
+  }
+}
+
+/* ---------------- arms for every soldier ---------------- */
+const W_TECH=[null,'tools','archery','bronze','iron','crossbows','steel','gunpowder','rifling','automatics','lasers','plasma'];
+const A_TECH=[null,'hunting','warfare','iron','steel','kevlar','powerArmor'];
+function hasSmithy(v){return v.bids.some(id=>{const b=G.buildings.get(id);return b&&b.done&&b.type==='smithy';});}
+function weaponTierOK(v,c,t){return t>0&&has(c,W_TECH[t])&&(t<=2||hasSmithy(v));}
+function armorTierOK(v,c,t){return t>0&&has(c,A_TECH[t])&&(t<=1||hasSmithy(v)&&has(c,'warfare'));}
+/* the best piece is out of reach (no ore?): forge the best one the town can make for its unarmed soldiers */
+function fallbackArms(v,c,bw,ba){
+  const stockW=v.arm.w.reduce((n,x,t)=>t?n+(x||0):n,0),stockA=v.arm.a.reduce((n,x,t)=>t?n+(x||0):n,0);
+  if(soldiersLacking(v,'w',1)>stockW)for(let t=bw-1;t>=1;t--)if(weaponTierOK(v,c,t)&&afford(v.stock,W_COST[t]))return {kind:'w',tier:t,sold:true};
+  if(soldiersLacking(v,'a',1)>stockA)for(let t=ba-1;t>=1;t--)if(armorTierOK(v,c,t)&&afford(v.stock,A_COST[t]))return {kind:'a',tier:t,sold:true};
+  return null;
+}
+/* every so often: soldiers at home pick up what the armoury holds, and nobody stays empty-handed for long */
+function armsUpkeep(v,c){
+  if(!v.arm)return;
+  for(const m of v.members){
+    if(m.dead||!m.soldier||m.age<16||m.age>=65||m.veh||m.swim)continue;
+    if(!inVillage(m,v))continue;
+    if(hasUpgrade(m,v)&&!(m.task&&['fight','march','fort','buyarms','equip'].includes(m.task.type)))takeUpgrades(m,v);
+    if(m.weapon>0){m.unarmedT=0;continue;}
+    if(!m.unarmedT){m.unarmedT=G.tick;continue;}
+    if(G.tick-m.unarmedT<TPY*.3||craftComing(m,v)||m.task&&m.task.type==='buyarms')continue;
+    /* nothing to be had: he cuts a spear (or strings a bow) himself */
+    m.weapon=weaponTierOK(v,c,2)?2:1;m.wear=30;m.unarmedT=0;armsChanged();addFx('spark',m.x,m.y-.6);
+  }
+}
+
+/* ---------------- mercenaries: their own people's arms ---------------- */
+const MERC_STYLE={
+  european:{w:['blade','crossbow'],horse:true},persian:{w:['bow'],horse:true},jewish:{w:['blade','bow']},
+  japanese:{w:['blade','bow']},korean:{w:['bow'],horse:true},chinese:{w:['crossbow','blade']},indian:{w:['blade','bow']},
+  arab:{w:['blade'],horse:true},african:{w:['spear']},mesoamerican:{w:['spear'],light:true},polynesian:{w:['spear'],light:true},
+};
+const MERC_KIND={spear:'spearmen',bow:'archers',blade:'swordsmen',crossbow:'crossbowmen',musket:'musketeers',rifle:'riflemen',mg:'machine gunners',laser:'laser troopers',plasma:'plasma troopers'};
+/* the most advanced culture of that people, or failing that the hiring one */
+function mercHomeCulture(eth,fallback){
+  let best=null;for(const c of G.cultures.values())if(c.alive&&c.eth===eth&&(!best||c.techs.size>best.techs.size))best=c;
+  return best||fallback;
+}
+function mercKit(eth,c){
+  const st=MERC_STYLE[eth]||{w:['blade']};
+  /* the best their people can make, unless their own kind of weapon is nearly as good */
+  let B=0;for(let t=WEAPONS.length-1;t>=1;t--)if(c&&has(c,W_TECH[t])){B=t;break;}
+  if(!B)B=1;
+  let w=B;
+  if(B<7)for(let t=B;t>=1;t--)if(c&&has(c,W_TECH[t])&&st.w.includes(WEAPONS[t].kind)&&WEAPONS[t].dmg>=WEAPONS[B].dmg*.55){w=t;break;}
+  let a=0;for(let t=ARMORS.length-1;t>=1;t--)if(c&&has(c,A_TECH[t])){a=t;break;}
+  if(st.light&&a>1)a--;
+  const horse=!!(st.horse&&c&&has(c,'horseback'));
+  const kind=WEAPONS[w].kind;
+  const label=horse?({bow:'horse archers',crossbow:'mounted crossbowmen'}[kind]||'cavalry'):(MERC_KIND[kind]||'soldiers');
+  return {w,a,horse,label,jewel:['arab','indian','persian'].includes(eth)};
+}
+function outfitMerc(u,kit,v){
+  u.weapon=kit.w;u.armor=kit.a;u.wear=0;u.awear=0;
+  u.own=Object.assign({},u.own||{},{clothes:G.year});if(kit.jewel)u.own.jewel=1;
+  if(kit.horse){
+    const h=spawnAnimal('horse',u.x+rand(-.6,.6),u.y+rand(-.6,.6),{sex:1,age:4});
+    if(h){h.tameV=v.id;h.rider=u.id;h.mounted=false;h.task=null;u.mount=h.id;u.mercHorse=true;}
+  }
+}
+
+/* =====================================================================
    EXTRAS: the yearly, per-village and per-tick hooks of the newer systems
    ===================================================================== */
 const EXT_VER=1;
@@ -8910,6 +9163,7 @@ function extrasVillage(v,c){
   crimeVillage(v);
   apprenticeVillage(v);
   repairVillage(v);
+  armsUpkeep(v,c);
 }
 function extrasTick(){
   if(G.tick%6===3)shoreAttackTick();
@@ -8917,6 +9171,8 @@ function extrasTick(){
   if(G.tick%20===0)for(const v of G.villages.values())if(v.alive&&v.fest)festTick(v);
   if(G.armies){
     if(G.tick%5===0)for(const a of G.armies.values())engineStep(a);
+    if(G.tick%5===1){for(const a of G.armies.values())siegeClimbStep(a);
+      if(G.ladders&&G.ladders.length)G.ladders=G.ladders.filter(L=>L.until>=G.tick&&G.armies.has(L.aid));}
     if(G.tick%30===0)for(const a of G.armies.values())supplyStep(a);
     if(G.tick%60===0)for(const a of G.armies.values())navalStep(a);
   }
@@ -9249,10 +9505,17 @@ function drawUnit(ctx,u,z){
   const bob=(u.working&&!po&&animStep(1.5,u.id)&1?1:0)+(love&&(animStep(1.5,u.sex?1:0)&1)?2:0)+(po==='happy'&&!frame?2:0);
   /* in the god's hand: lifted off the ground, its shadow below */
   let lift=u.held?8:u.task&&u.task.type==='garrison'&&u.task.on?u.task.lift||6:0;
-  if(u.riding&&u.mount&&!u.held)lift+=drawMount(ctx,u,ux,uy,z);
+  if(u.riding&&u.mount&&!u.held&&!u.swim)lift+=drawMount(ctx,u,ux,uy,z);
   if(u.held){ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(ux*T,uy*T+2,4,1.6,0,0,Math.PI*2);ctx.fill();}
   const px=snap(spr.ax!==undefined?ux*T-5.5-spr.ax:ux*T-w/2),py=snap(uy*T-h+3)-bob-lift;
-  ctx.drawImage(spr,px,py,w,h);
+  if(u.swim&&!u.held){
+    /* swimming: only the head and shoulders above the water, ripples round them */
+    const sh=Math.round(spr.height*.42),dh=Math.round(h*.42),sy=py+h-dh-1+(((G.frame>>4)+u.id)&1);
+    ctx.drawImage(spr,0,0,spr.width,sh,px,sy,w,dh);
+    const rx=Math.round(px+w/2),ry=py+h-1,f=(G.frame>>3)&1;
+    ctx.fillStyle='rgba(220,240,255,.75)';ctx.fillRect(rx-4-f,ry,3,1);ctx.fillRect(rx+2+f,ry,3,1);ctx.fillRect(rx-1,ry+1,3,1);
+    if(u.hp<u.maxHp*.5&&f){ctx.fillStyle='#d8f0ff';ctx.fillRect(rx-1,sy-2,1,1);ctx.fillRect(rx+1,sy-3,1,1);}
+  }else ctx.drawImage(spr,px,py,w,h);
   if(u.sick){const D=DISEASES[disOf(u)];ctx.fillStyle=D.col;const f=((G.frame>>3)+u.id)&1;ctx.fillRect(px+w-3,py+2+f,2,2);ctx.fillRect(px+1,py+Math.round(h/2)-f,2,2);ctx.fillStyle=D.dark;ctx.fillRect(px+w-2,py+3+f,1,1);}
   /* caffeine: a jittery little coffee-coloured spark over the head */
   if(u.caf>G.tick){const f=((G.frame>>1)+u.id)&3;ctx.fillStyle='#e8a030';ctx.fillRect(px+Math.round(w/2)-3+f,py-4-(f&1),1,1);ctx.fillStyle='#fff2c0';ctx.fillRect(px+Math.round(w/2)+2-f,py-3+(f&1),1,1);}
@@ -9925,6 +10188,7 @@ function vehText(u){
   return u.veh?' by '+(VEH_MODEL_NAME[vehModel(u)]||u.veh):(u.trip&&u.trip.mode==='toShore'?' (heading for the coast)':u.trip&&u.trip.mode==='toStation'?' (heading for the station)':'');}
 function activityOf(u){
   if(u.dead)return `Died in year ${u.deathYear} (${u.cause})`;
+  if(u.swim)return u.swim.t*SWIM_SPEED>swimReach(u)?'Drowning':'Swimming for the shore';
   const t=u.task;if(!t)return 'Thinking';
   const nm=id=>{const p=G.byId.get(id)||G.people.get(id);return p?p.name:'someone';};
   const vn=id=>{const v=G.villages.get(id);return v?v.name:'a village';};
@@ -10467,6 +10731,9 @@ function helpModal(){
   • <b>Wear and repair</b>: weapons and armour wear down in battle (their condition shows in a person's panel) and may break. After the fighting, people take them to the smithy or mend them at home.<br>
   • <b>Wrecks</b>: in war, carts, cars, trains, boats, ships and planes can be destroyed. Soldiers on the shore attack enemy warships and passenger ships, and warships hunt enemy passenger ships.<br>
   • The <b>Wars</b> map view colours countries by war and peace and joins every pair of enemies with a line. The <b>Revolutions</b> law stops riots toppling rulers, revolutions and civil wars. A fallen country's panel lists all its rulers.<br>
+  • <b>Storming walls</b>: besiegers who know Carpentry raise <b>ladders</b> against a wall, and with Engineering roll a <b>siege tower</b> up to stone walls. A ladder or tower opens that section to the attackers; defenders throw ladders down and set towers on fire. Short of stone, towns build a palisade first and raise it to stone later.<br>
+  • <b>Swimming</b>: anyone who ends up in the water (a sunk ship, a flood, the god's hand) swims for the nearest land. Children, teenagers and the old tire sooner; too far out, they drown.<br>
+  • <b>Mercenaries</b> come armed in their own people's way and age: Korean and Persian horse archers, European knights, Chinese crossbowmen, African and Polynesian spearmen, and so on.<br>
   <div class="sec">CONTROLS</div>
   <div class="kv"><span>Pan</span><span>Right/middle-drag, or drag with Inspect, or <kbd>WASD</kbd></span><span>Zoom</span><span>Mouse wheel, pinch, or <kbd>+</kbd> <kbd>-</kbd></span><span>Pause</span><span><kbd>Space</kbd> or the Pause button — you can still use every tool while paused</span><span>Speed</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½x, 1x, 3x, 10x, 30x, 100x, 250x. At 1x three days pass every second (a year takes two minutes)</span><span>Close panel</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">Let there be life</button></div>`);
@@ -12864,6 +13131,9 @@ const HELP_KO=`<h2>픽셀 제네시스</h2>
   • <b>마모와 수리</b>: 무기와 갑옷은 싸울수록 닳고(사람 패널에 상태가 나옵니다) 부서지기도 합니다. 싸움이 끝나면 대장간에서 고치거나 집에서 손봅니다.<br>
   • <b>파괴</b>: 전쟁 중에는 수레, 자동차, 기차, 배, 비행기가 부서질 수 있습니다. 해안의 병사들은 적 군함과 여객선을 공격하고, 군함은 적 여객선을 쫓습니다.<br>
   • 지도의 <b>전쟁</b> 보기는 나라를 전쟁과 평화로 칠하고 적국끼리 선으로 잇습니다. <b>혁명</b> 법은 폭동으로 통치자가 쫓겨나는 일, 혁명, 내전을 막습니다. 멸망한 나라의 패널에는 모든 통치자가 나옵니다.<br>
+  • <b>성벽 공격</b>: 목공을 아는 포위군은 성벽에 <b>사다리</b>를 걸고, 공학을 알면 돌 성벽에 <b>공성탑</b>을 굴려 붙입니다. 사다리나 공성탑이 붙은 구간은 공격군에게 열립니다. 수비군은 사다리를 밀어 넘어뜨리고 공성탑에 불을 지릅니다. 돌이 모자란 마을은 먼저 목책을 세우고 나중에 돌로 올립니다.<br>
+  • <b>수영</b>: 물에 빠진 사람(배가 가라앉거나, 홍수가 나거나, 신의 손에 떨어진 사람)은 가장 가까운 땅으로 헤엄칩니다. 아이와 청소년, 노인은 빨리 지칩니다. 너무 멀면 익사합니다.<br>
+  • <b>용병</b>은 자기 민족과 시대의 방식으로 무장하고 옵니다: 한국과 페르시아의 기마 궁수, 유럽의 기사, 중국의 쇠뇌병, 아프리카와 폴리네시아의 창병 등.<br>
   <div class="sec">조작</div>
   <div class="kv"><span>지도 이동</span><span>오른쪽/가운데 드래그, 살펴보기로 드래그, 또는 <kbd>WASD</kbd></span><span>확대/축소</span><span>마우스 휠, 핀치, 또는 <kbd>+</kbd> <kbd>-</kbd></span><span>일시정지</span><span><kbd>Space</kbd> 또는 일시정지 버튼 — 멈춘 동안에도 모든 도구를 쓸 수 있습니다</span><span>속도</span><span><kbd>1</kbd>–<kbd>7</kbd> = ½배, 1배, 3배, 10배, 30배, 100배, 250배. 1배속에서는 1초에 3일이 흐릅니다</span><span>패널 닫기</span><span><kbd>Esc</kbd></span></div>
   <div class="btns"><button id="mClose">생명이 있으라</button></div>`;
@@ -12948,7 +13218,8 @@ function grabDrop(g){
   if(g.kind==='unit'){
     const ok=k=>walkable(k)&&!wallM[k];
     const j=ok(i)?i:findTile(o.x,o.y,12,ok);
-    if(j<0){addFx('splash',o.x,o.y);killUnit(o,'drowned');}
+    if(o.sp==='human'&&!ok(i)&&ter[i]<=SHALLOW){o.ox=o.x;o.oy=o.y;o.path=null;o.swim={t:0,g:-1};addFx('splash',o.x,o.y);}
+    else if(j<0){addFx('splash',o.x,o.y);killUnit(o,'drowned');}
     else{if(j!==i){o.x=j%W+.5;o.y=((j/W)|0)+.5;}o.ox=o.x;o.oy=o.y;addFx('poof',o.x,o.y);}
   }else{
     const ok=g.kind==='ship'?seaOk:k=>canSail(k,o.kind);
@@ -13187,7 +13458,7 @@ KO_RX.unshift(
   [/^The (.+) of the (.+) is starving — its supply lines are cut$/,m=>`${NM(m[2])}의 ${iga(NM(m[1]))} 굶주리고 있습니다 — 보급로가 끊겼습니다`],
   [/^Unpaid mercenaries deserted the (.+)$/,m=>`급료를 받지 못한 용병들이 ${eulreul(NM(m[1]))} 떠났습니다`],
   [/^The (.+) paid off its mercenaries, who went their way$/,m=>`${iga(NM(m[1]))} 용병들에게 품삯을 주어 돌려보냈습니다`],
-  [/^The (.+) hired (\d+) (.+) mercenaries$/,m=>`${iga(NM(m[1]))} ${TT(m[3])} 용병 ${m[2]}명을 고용했습니다`],
+  [/^The (.+) hired (\d+) (.+?) mercenaries(?: \((.+)\))?$/,m=>`${iga(NM(m[1]))} ${TT(m[3])} 용병 ${m[2]}명${m[4]?'('+(KO_MERCK[m[4]]||m[4])+')':''}을 고용했습니다`],
   /* money */
   [/^The (.+) paid off its debts$/,m=>`${iga(NM(m[1]))} 빚을 모두 갚았습니다`],
   [/^The (.+) borrowed (\d+) gold from (?:the (.+)|its bankers)$/,m=>`${iga(NM(m[1]))} ${m[3]?NM(m[3])+'에게서':'은행가들에게서'} ${m[2]} 골드를 빌렸습니다`],
@@ -13294,6 +13565,21 @@ KO_RX.unshift(
   [/^⚓ The (.+?) sank, struck by enemy fire(?: — (\d+) drowned)?(?:,? —? ?(\d+) reached the shore)?$/,m=>{const n=koShipName(m[1]);return `⚓ ${iga(n)} 적의 공격으로 침몰했습니다${m[2]||m[3]?' — ':''}${m[2]?m[2]+'명 익사':''}${m[2]&&m[3]?', ':''}${m[3]?m[3]+'명은 뭍에 닿음':''}`;}],
   [/^⚓ The\s+(?:(.+)'s )?(warship|battleship) (.+?) was sunk by enemy soldiers!$/,m=>`⚓ ${m[1]?NM(m[1])+'의 ':''}${m[2]==='warship'?'군함':'전함'} ${iga(m[3])} 적 병사들에게 격침되었습니다!`],
   [/^(died when their plane was shot down|drowned when their (boat|sloop|ship|steamship) was sunk)$/,m=>m[2]?`타고 있던 ${{boat:'배',sloop:'범선',ship:'배',steamship:'증기선'}[m[2]]}가 격침되어 익사함`:'타고 있던 비행기가 격추되어 사망함'],
+);
+
+/* Korean for ladders, siege towers, swimming and mercenary kit */
+const KO_MERCK={spearmen:'창병',archers:'궁수',swordsmen:'검병',crossbowmen:'쇠뇌병',musketeers:'머스킷병',riflemen:'소총병','machine gunners':'기관총병',
+  'laser troopers':'레이저병','plasma troopers':'플라스마병','horse archers':'기마 궁수','mounted crossbowmen':'기마 쇠뇌병',cavalry:'기병',soldiers:'병사'};
+Object.assign(KO,{
+  'Swimming for the shore':'뭍으로 헤엄치는 중','Drowning':'물에 빠져 허우적거리는 중',
+});
+Object.assign(KO_CAUSES,{'fell from a siege ladder':'공성 사다리에서 떨어짐'});
+KO_RX.unshift(
+  [/^The (.+) of the (.+) raised ladders against the walls of (.+)$/,m=>`${NM(m[2])}의 ${iga(NM(m[1]))} ${m[3]}의 성벽에 사다리를 걸었습니다`],
+  [/^The (.+) of the (.+) built a siege tower to storm (.+)$/,m=>`${NM(m[2])}의 ${iga(NM(m[1]))} ${eulreul(m[3])} 치려고 공성탑을 세웠습니다`],
+  [/^The siege tower of the (.+) reached the walls of (.+)$/,m=>`${NM(m[1])}의 공성탑이 ${m[2]}의 성벽에 닿았습니다`],
+  [/^The siege tower of the (.+) was burned$/,m=>`${NM(m[1])}의 공성탑이 불탔습니다`],
+  [/^(⚓ The .+?) — (\d+) in the water$/,m=>{const r=tr(m[1]);return r!==m[1]?`${r} — ${m[2]}명이 물에 빠짐`:null;}],
 );
 
 /* =====================================================================
